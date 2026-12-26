@@ -70,7 +70,7 @@
       border-bottom: 2px solid var(--season-accent) !important;
       box-shadow: 0 6px 30px -8px var(--season-glow);
     }
-    body[data-theme-arch="cyber"] .anime-card {
+    body[data-theme-arch="cyber"] .anime-card .card-surface {
       clip-path: polygon(0 0, calc(100% - 16px) 0, 100% 16px, 100% 100%, 16px 100%, 0 calc(100% - 16px));
       border-width: 1.5px !important;
     }
@@ -91,12 +91,12 @@
       border: 1px solid var(--card-border) !important;
       box-shadow: 0 14px 36px -10px var(--season-glow);
     }
-    body[data-theme-arch="soft"] .anime-card {
+    body[data-theme-arch="soft"] .anime-card .card-surface {
       box-shadow: 0 16px 36px -14px var(--season-glow);
     }
 
     body[data-theme-arch="zen"] #heroBannerSection,
-    body[data-theme-arch="zen"] .anime-card {
+    body[data-theme-arch="zen"] .anime-card .card-surface {
       border-style: double !important;
       border-width: 3px !important;
     }
@@ -295,7 +295,7 @@
       box-shadow: 0 20px 45px rgba(0, 0, 0, 0.95), 0 0 0 2px #e50914 !important;
       z-index: 20;
     }
-    body[data-ui-morph="netflix"] .anime-card > div:first-child::after {
+    body[data-ui-morph="netflix"] .anime-card .card-poster-wrap::after {
       content: "N SERIES";
       position: absolute;
       top: 10px;
@@ -359,7 +359,7 @@
       border-color: #f47521 !important;
       box-shadow: 0 18px 38px rgba(244, 117, 33, 0.28), 0 0 0 1.5px #f47521 !important;
     }
-    body[data-ui-morph="crunchyroll"] .anime-card > div:first-child::after {
+    body[data-ui-morph="crunchyroll"] .anime-card .card-poster-wrap::after {
       content: "◆ СУБ | ОЗВ";
       position: absolute;
       top: 10px;
@@ -416,7 +416,7 @@
       box-shadow: 13px 13px 0px #ffffff, 6px 6px 0px #000000 !important;
       z-index: 25;
     }
-    body[data-ui-morph="persona5"] .anime-card > div:first-child::after {
+    body[data-ui-morph="persona5"] .anime-card .card-poster-wrap::after {
       content: "TAKE YOUR HEART ★";
       position: absolute;
       bottom: 34px;
@@ -460,7 +460,7 @@
       border-color: #00f0ff !important;
       box-shadow: -6px -3px 0 #ff003c, 6px 3px 0 #fcee0a, 0 0 32px rgba(0, 240, 255, 0.5) !important;
     }
-    body[data-ui-morph="edgerunners"] .anime-card > div:first-child::after {
+    body[data-ui-morph="edgerunners"] .anime-card .card-poster-wrap::after {
       content: "BD // 2077.NC";
       position: absolute;
       top: 10px;
@@ -532,7 +532,7 @@
       border-top: 5px solid #e11d48 !important;
       box-shadow: none !important;
     }
-    body[data-ui-morph="shaft"] .anime-card > div:first-child::after {
+    body[data-ui-morph="shaft"] .anime-card .card-poster-wrap::after {
       content: "【 壱 // КАДР 】";
       position: absolute;
       top: 10px;
@@ -691,18 +691,18 @@
         gap: 1.15rem !important;
       }
     }
-    body[data-card-layout="wide_banners"] #animeCatalogGrid > article {
+    body[data-card-layout="wide_banners"] #animeCatalogGrid > article .card-surface {
       display: flex !important;
       flex-direction: row !important;
       align-items: stretch !important;
       height: 176px !important;
     }
-    body[data-card-layout="wide_banners"] #animeCatalogGrid > article > div:first-child {
+    body[data-card-layout="wide_banners"] #animeCatalogGrid > article .card-poster-wrap {
       width: 132px !important;
       aspect-ratio: auto !important;
       flex-shrink: 0 !important;
     }
-    body[data-card-layout="wide_banners"] #animeCatalogGrid > article > div:last-child {
+    body[data-card-layout="wide_banners"] #animeCatalogGrid > article .card-meta-wrap {
       padding: 1.1rem 1.25rem !important;
       justify-content: center !important;
     }
@@ -719,13 +719,15 @@
       }
       body[data-card-layout="bento_grid"] #animeCatalogGrid > article:nth-child(5n+1) {
         grid-column: span 2 !important;
+      }
+      body[data-card-layout="bento_grid"] #animeCatalogGrid > article:nth-child(5n+1) .card-surface {
         display: grid !important;
         grid-template-columns: 1.1fr 1fr !important;
         background: linear-gradient(135deg, var(--season-surface-2), var(--season-surface)) !important;
         border: 1.5px solid var(--season-accent) !important;
         box-shadow: 0 20px 50px -12px var(--season-glow) !important;
       }
-      body[data-card-layout="bento_grid"] #animeCatalogGrid > article:nth-child(5n+1) > div:first-child {
+      body[data-card-layout="bento_grid"] #animeCatalogGrid > article:nth-child(5n+1) .card-poster-wrap {
         aspect-ratio: auto !important;
         height: 100% !important;
         min-height: 300px !important;
@@ -959,7 +961,7 @@
       border-color: #fde047 !important;
       box-shadow: 0 0 42px -2px rgba(56, 189, 248, 0.72), 0 0 28px -4px rgba(250, 204, 21, 0.55) !important;
     }
-    body[data-ui-morph="frieren_moon"] .anime-card > div:first-child::after {
+    body[data-ui-morph="frieren_moon"] .anime-card .card-poster-wrap::after {
       content: "✦ ZOLTRAAK // 魔";
       position: absolute;
       top: 10px;
@@ -1106,7 +1108,7 @@
       border-color: #38bdf8 !important;
       box-shadow: 0 0 46px -2px rgba(168, 85, 247, 0.82), 0 0 28px -4px rgba(56, 189, 248, 0.65) !important;
     }
-    body[data-ui-morph="solo_monarch"] .anime-card > div:first-child::after {
+    body[data-ui-morph="solo_monarch"] .anime-card .card-poster-wrap::after {
       content: "[ARISE // 起きろ]";
       position: absolute;
       top: 10px;
@@ -1152,7 +1154,7 @@
       border-color: #fde047 !important;
       box-shadow: 0 0 45px -2px rgba(249, 115, 22, 0.75), 0 0 28px -4px rgba(250, 204, 21, 0.55) !important;
     }
-    body[data-ui-morph="demon_infinity"] .anime-card > div:first-child::after {
+    body[data-ui-morph="demon_infinity"] .anime-card .card-poster-wrap::after {
       content: "🔥 ヒノカミ神楽";
       position: absolute;
       top: 10px;
@@ -1226,7 +1228,7 @@
       border-color: #fbcfe8 !important;
       box-shadow: 0 0 44px -2px rgba(244, 114, 182, 0.72), 0 0 28px -4px rgba(192, 132, 252, 0.55) !important;
     }
-    body[data-ui-morph="bleach_bankai"] .anime-card > div:first-child::after {
+    body[data-ui-morph="bleach_bankai"] .anime-card .card-poster-wrap::after {
       content: "卍解 // 千本桜景厳";
       position: absolute;
       top: 10px;
@@ -1306,14 +1308,12 @@
       color: var(--season-accent);
       opacity: 0.14;
       text-shadow: 0 0 40px var(--season-glow);
-      transition: all 0.45s var(--ease-60fps);
+      transition: opacity 0.3s ease, color 0.3s ease;
     }
 
-    /* Градиентный акцент заголовков под текущую тему */
+    /* Чистый контрастный заголовок Hero (без градиентной размывки) */
     #heroTitle {
-      background: linear-gradient(135deg, #ffffff 35%, var(--brand-300) 100%);
-      -webkit-background-clip: text;
-      -webkit-text-fill-color: transparent;
+      color: #ffffff;
     }
 
     /* === ЖИВЫЕ ФОНОВЫЕ СЛОИ (AMBIENT BACKDROP ENGINE — GPU ISOLATED) === */
@@ -1327,16 +1327,19 @@
       transform: translateZ(0);
       backface-visibility: hidden;
     }
+    /* 16x меньшая площадь размытия + GPU-масштабирование = плавные 60 FPS */
     #ambientPosterBlur {
       position: absolute;
-      inset: 0;
-      width: 100%;
-      height: 100%;
+      top: 0;
+      left: 0;
+      width: 25%;
+      height: 25%;
       object-fit: cover;
-      filter: blur(28px) brightness(0.36);
+      filter: blur(10px) brightness(0.36);
       opacity: var(--poster-bg-opacity, 0.28);
-      transform: translateZ(0) scale(1.04);
-      transition: opacity 0.4s ease;
+      transform-origin: 0 0;
+      transform: scale(4.2) translateZ(0);
+      transition: opacity 0.45s var(--ease-60fps);
     }
     .ambient-orb {
       position: absolute;
@@ -1370,7 +1373,15 @@
       inset: 0;
       overflow: hidden;
       opacity: 0;
-      transition: opacity 0.5s ease;
+      visibility: hidden;
+      transition: opacity 0.5s ease, visibility 0.5s ease;
+    }
+    #cyberGridLayer.bg-layer-active {
+      opacity: 1;
+      visibility: visible;
+    }
+    #cyberGridLayer:not(.bg-layer-active) #cyberGridPlane {
+      animation-play-state: paused;
     }
     #cyberGridPlane {
       position: absolute;
@@ -1425,12 +1436,17 @@
       position: absolute;
       inset: 0;
       opacity: 0;
-      transition: opacity 0.5s ease;
+      visibility: hidden;
+      transition: opacity 0.5s ease, visibility 0.5s ease;
       background-image:
         radial-gradient(circle at 100% 150%, transparent 24%, rgba(255,255,255,0.045) 25%, rgba(255,255,255,0.045) 28%, transparent 29%, transparent 36%, rgba(255,255,255,0.045) 36%, rgba(255,255,255,0.045) 40%, transparent 40%, transparent),
         radial-gradient(circle at 0 150%, transparent 24%, rgba(255,255,255,0.045) 25%, rgba(255,255,255,0.045) 28%, transparent 29%, transparent 36%, rgba(255,255,255,0.045) 36%, rgba(255,255,255,0.045) 40%, transparent 40%, transparent),
         radial-gradient(circle at 50% 100%, transparent 10%, rgba(255,255,255,0.045) 11%, rgba(255,255,255,0.045) 23%, transparent 24%, transparent 30%, rgba(255,255,255,0.045) 31%, rgba(255,255,255,0.045) 43%, transparent 44%, transparent);
       background-size: 64px 32px;
+    }
+    #seigaihaLayer.bg-layer-active {
+      opacity: 1;
+      visibility: visible;
     }
 
     /* Интерактивный ореол за курсором мыши (без тяжёлого blur-фильтра) */
@@ -1454,12 +1470,20 @@
       inset: 0;
       pointer-events: none;
       opacity: 0;
-      transition: opacity 0.7s cubic-bezier(0.22, 1, 0.36, 1);
+      visibility: hidden;
+      transition: opacity 0.7s cubic-bezier(0.22, 1, 0.36, 1), visibility 0.7s ease;
       background:
         radial-gradient(ellipse 90% 55% at 50% 108%, rgba(251, 146, 60, 0.34), rgba(244, 63, 94, 0.22) 45%, transparent 75%),
         radial-gradient(ellipse 75% 50% at 15% 10%, rgba(168, 85, 247, 0.22), transparent 65%),
         radial-gradient(ellipse 65% 45% at 85% 18%, rgba(245, 158, 11, 0.18), transparent 65%),
         linear-gradient(180deg, #07060e 0%, #12091c 48%, #240e24 82%, #140914 100%);
+    }
+    #tokyoTwilightLayer.bg-layer-active {
+      opacity: 1;
+      visibility: visible;
+    }
+    #tokyoTwilightLayer:not(.bg-layer-active) .sunset-ray {
+      animation-play-state: paused;
     }
     .sunset-ray {
       position: absolute;
@@ -1513,47 +1537,44 @@
     }
 
     .gear-btn svg {
-      transition: transform 0.55s cubic-bezier(0.34, 1.56, 0.64, 1), color 0.25s ease;
-      will-change: transform;
+      transition: transform 0.45s cubic-bezier(0.16, 1, 0.3, 1), color 0.2s ease;
     }
     .gear-btn:hover svg { transform: rotate(45deg); }
-    .gear-btn:active svg { transform: rotate(135deg) scale(0.88); }
+    .gear-btn:active svg { transform: rotate(120deg) scale(0.9); }
     .gear-btn.gear-open svg { transform: rotate(180deg); color: var(--brand-400); }
 
     .anime-card {
       content-visibility: auto;
       contain-intrinsic-size: 0 340px;
-      contain: layout paint;
+      contain: layout style;
       backface-visibility: hidden;
-      transition: transform 0.18s ease, border-color 0.18s ease;
-    }
-    .anim-60fps .anime-card:hover {
-      transform: translate3d(0, -4px, 0);
-      box-shadow: 0 14px 28px -10px rgba(0, 0, 0, 0.75), 0 0 0 1px var(--season-accent);
     }
 
     .card-glare {
       background: radial-gradient(circle at var(--mx, 50%) var(--my, 50%), rgba(255, 255, 255, 0.22), transparent 60%);
       opacity: 0;
-      transition: opacity 0.25s ease;
+      transition: opacity 0.22s ease;
     }
     .anime-card:hover .card-glare { opacity: 1; }
 
     .anim-60fps .modal-panel {
-      animation: modalPopIn 0.26s var(--ease-60fps) forwards;
-      will-change: transform, opacity;
+      animation: modalPopIn 0.24s cubic-bezier(0.16, 1, 0.3, 1) both;
     }
     .anim-60fps .page-view {
-      animation: pageSlideIn 0.3s var(--ease-60fps) forwards;
+      animation: pageSlideIn 0.24s cubic-bezier(0.16, 1, 0.3, 1) both;
     }
 
     @keyframes cardReveal60fps {
-      from { opacity: 0; transform: translate3d(0, 14px, 0) scale(0.985); }
+      from { opacity: 0; transform: translate3d(0, 12px, 0) scale(0.985); }
       to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
     }
     @keyframes modalPopIn {
-      from { opacity: 0; transform: translate3d(0, 10px, 0) scale(0.97); }
+      from { opacity: 0; transform: translate3d(0, 12px, 0) scale(0.975); }
       to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+    }
+    @keyframes modalPopOut {
+      from { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+      to { opacity: 0; transform: translate3d(0, 8px, 0) scale(0.98); }
     }
     @keyframes pageSlideIn {
       from { opacity: 0; transform: translate3d(0, 8px, 0); }
@@ -2022,3 +2043,527 @@ body:is([data-ui-morph="cosmos"], [data-ui-morph="liquidgold"], [data-ui-morph="
 }
 body[data-ui-morph="liquidgold"] #heroBannerSection { outline: 1px solid rgba(224, 180, 65, 0.25); outline-offset: 6px; }
 body[data-ui-morph="curse"] .anime-card { clip-path: polygon(0 0, calc(100% - 14px) 0, 100% 14px, 100% 100%, 14px 100%, 0 calc(100% - 14px)); border-radius: 0 !important; }
+
+
+/* =========================================================================
+   KITSUNE // PREMIUM CINEMA EDITION — ELEVATED SURFACES, PLAYER & SKIP UI
+   ========================================================================= */
+
+:root {
+  --ambi-r: 244;
+  --ambi-g: 63;
+  --ambi-b: 94;
+}
+
+/* Luxury scrollbars, selection & keyboard focus */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.14) transparent;
+}
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.14);
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: var(--brand-500);
+}
+
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: 2px solid var(--brand-400);
+  outline-offset: 2px;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Refined scrolled header surface separation */
+header#siteHeader {
+  background: rgba(7, 8, 12, 0.72);
+  backdrop-filter: blur(20px) saturate(150%);
+  -webkit-backdrop-filter: blur(20px) saturate(150%);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  transition: background-color 0.25s var(--ease-60fps), border-color 0.25s ease, box-shadow 0.25s ease;
+}
+header#siteHeader.is-scrolled {
+  background: rgba(7, 8, 12, 0.92);
+  border-bottom-color: rgba(255, 255, 255, 0.11);
+  box-shadow: 0 12px 36px -14px rgba(0, 0, 0, 0.85);
+}
+
+/* Editorial navigation links */
+.top-nav-pill {
+  position: relative;
+  border-radius: 0.75rem;
+  transition: color 0.18s ease, background-color 0.18s ease;
+}
+.top-nav-pill.nav-active {
+  background: rgba(255, 255, 255, 0.09);
+  color: #ffffff;
+}
+.top-nav-pill.nav-active::after {
+  content: "";
+  position: absolute;
+  left: 20%;
+  right: 20%;
+  bottom: 2px;
+  height: 2px;
+  border-radius: 9999px;
+  background: var(--brand-500);
+}
+
+/* Cinematic full-bleed Hero stage */
+#heroBannerSection {
+  min-height: 360px;
+  background: linear-gradient(135deg, #0b0d14 0%, #07080c 100%);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow: 0 28px 72px -28px rgba(0, 0, 0, 0.92);
+}
+@media (min-width: 1024px) {
+  #heroBannerSection {
+    min-height: 430px;
+  }
+}
+#heroPosterBg {
+  transition: opacity 0.45s var(--ease-60fps), transform 0.7s var(--ease-60fps);
+}
+#heroBannerSection:hover #heroPosterBg {
+  transform: scale(1.025);
+}
+body:not([data-ui-morph]) #heroThemeWatermark {
+  display: none;
+}
+
+/* Deterministic Studio tab states + GPU sliding pill */
+.studio-tab-btn {
+  position: relative;
+  z-index: 1;
+  transition: color 0.18s ease;
+}
+.studio-tab-btn[data-active="true"] {
+  color: #ffffff !important;
+  font-weight: 700 !important;
+}
+.studio-tab-btn[data-active="false"] {
+  color: #a1a1aa !important;
+  font-weight: 600 !important;
+}
+.studio-tab-btn[data-active="false"]:hover {
+  color: #ffffff !important;
+}
+.sliding-tab-pill {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 0;
+  border-radius: 0.75rem;
+  background-color: var(--brand-600);
+  pointer-events: none;
+  transform-origin: left top;
+  transition: transform 0.26s cubic-bezier(0.16, 1, 0.3, 1), width 0.24s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.18s ease;
+}
+
+/* Focal Cinema Stage Hero transitions (GPU transform + opacity only) */
+@keyframes heroPosterReveal {
+  from { opacity: 0.35; transform: scale(1.045) translateZ(0); }
+  to { opacity: 0.55; transform: scale(1) translateZ(0); }
+}
+@keyframes heroCopyReveal {
+  from { opacity: 0; transform: translate3d(0, 10px, 0); }
+  to { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+.anim-60fps .hero-poster-swap {
+  animation: heroPosterReveal 0.46s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+.anim-60fps .hero-copy-swap {
+  animation: heroCopyReveal 0.32s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+/* Dropdown unfold & modal smooth exit */
+@keyframes dropdownUnfold {
+  from { opacity: 0; transform: translate3d(0, -6px, 0) scale(0.97); }
+  to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+}
+.anim-60fps .dropdown-unfold:not(.hidden) {
+  transform-origin: top center;
+  animation: dropdownUnfold 0.18s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+.modal-closing {
+  pointer-events: none !important;
+  opacity: 0 !important;
+  transition: opacity 0.16s ease-out !important;
+}
+.modal-closing .modal-panel {
+  animation: modalPopOut 0.16s ease-out forwards !important;
+}
+
+/* Tactile micro-feedback animations (GPU-only) */
+@keyframes heartPop {
+  0% { transform: scale(1); }
+  38% { transform: scale(1.32); }
+  72% { transform: scale(0.92); }
+  100% { transform: scale(1); }
+}
+@keyframes bookmarkPop {
+  0% { transform: scale(1); }
+  45% { transform: scale(1.22); }
+  100% { transform: scale(1); }
+}
+@keyframes hudPop {
+  from { opacity: 0; transform: scale(0.88) translateZ(0); }
+  to { opacity: 1; transform: scale(1) translateZ(0); }
+}
+.anim-heart-pop {
+  animation: heartPop 0.28s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.anim-bookmark-pop {
+  animation: bookmarkPop 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.hud-pop {
+  animation: hudPop 0.16s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+/* Tactile button press compression */
+button:not(:disabled) {
+  transition-property: transform, opacity, background-color, border-color, color;
+  transition-duration: 150ms;
+  transition-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
+}
+button:active:not(:disabled) {
+  transform: scale(0.975);
+}
+
+.hero-slide-thumb {
+  position: relative;
+  overflow: hidden;
+  transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.2s ease, opacity 0.2s ease;
+}
+.hero-slide-thumb[data-active="true"] {
+  border-color: var(--brand-400);
+  opacity: 1;
+}
+.hero-slide-thumb[data-active="false"] {
+  opacity: 0.58;
+}
+.hero-slide-thumb[data-active="false"]:hover {
+  opacity: 0.92;
+  transform: translate3d(0, -2px, 0);
+}
+@keyframes heroProgressFill {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
+.hero-progress-bar {
+  transform-origin: left center;
+  animation: heroProgressFill 7.5s linear forwards;
+}
+
+/* Luxury streaming poster cards — stable hitbox + GPU-composited inner lift (zero pointer flicker, zero box-shadow paint) */
+.anime-card {
+  position: relative;
+  background: transparent;
+  border: 0 !important;
+  box-shadow: none !important;
+}
+.anime-card::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: var(--card-radius, 1rem);
+  pointer-events: none;
+  box-shadow: 0 22px 42px -14px rgba(0, 0, 0, 0.92);
+  opacity: 0;
+  transform: translate3d(0, 0, 0);
+  transition: opacity 0.22s ease, transform 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.anime-card:hover::before {
+  opacity: 1;
+  transform: translate3d(0, -4px, 0);
+}
+.anime-card.card-entering {
+  animation: cardReveal60fps 0.32s cubic-bezier(0.16, 1, 0.3, 1) var(--stagger, 0ms) backwards;
+}
+.anime-card .card-surface {
+  position: relative;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  border-radius: var(--card-radius, 1rem);
+  overflow: hidden;
+  background: rgba(13, 16, 24, 0.9);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  transform: translate3d(0, 0, 0);
+  transition: transform 0.22s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.2s ease;
+}
+.anime-card .card-surface::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 15;
+  border-radius: inherit;
+  pointer-events: none;
+  box-shadow: inset 0 0 0 1px var(--brand-400);
+  opacity: 0;
+  transition: opacity 0.22s ease;
+}
+.anime-card:hover .card-surface {
+  transform: translate3d(0, -4px, 0);
+  border-color: rgba(255, 255, 255, 0.2);
+}
+.anime-card:hover .card-surface::after {
+  opacity: 1;
+}
+/* Preserve all custom UI morph themes (Netflix, Crunchyroll, Manga, Persona 5, Kintsugi, etc.) with zero double-frame conflict */
+body[data-ui-morph] .anime-card::before,
+body[data-ui-morph] .anime-card .card-surface::after {
+  display: none;
+}
+body[data-ui-morph] .anime-card .card-surface {
+  background: transparent;
+  border: 0;
+  border-radius: inherit;
+  transform: none !important;
+}
+.anime-card .card-poster-img {
+  transition: transform 0.38s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.anime-card:hover .card-poster-img {
+  transform: scale(1.045) translateZ(0);
+}
+.anime-card .card-quick-play {
+  opacity: 0;
+  transform: scale(0.86) translateZ(0);
+  transition: opacity 0.18s ease, transform 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.anime-card:hover .card-quick-play {
+  opacity: 1;
+  transform: scale(1) translateZ(0);
+}
+.anime-card .card-hover-actions {
+  opacity: 0;
+  transition: opacity 0.16s ease;
+}
+.anime-card:hover .card-hover-actions,
+.anime-card .card-hover-actions.has-active-state {
+  opacity: 1;
+}
+
+/* Scroll boost: pause cursor spotlight and ambient particles during active scroll for locked 60fps */
+body.is-scrolling #cursorAuraGlow {
+  opacity: 0.2;
+}
+body.is-scrolling #seasonParticlesLayer * {
+  animation-play-state: paused !important;
+}
+
+/* Real dynamic Ambilight & Theater Mode */
+#playerCinemaBox.ambilight-active {
+  box-shadow:
+    0 0 95px -10px rgba(var(--ambi-r), var(--ambi-g), var(--ambi-b), 0.55),
+    0 0 180px -25px rgba(var(--ambi-r), var(--ambi-g), var(--ambi-b), 0.32),
+    0 30px 80px -20px rgba(0, 0, 0, 0.95);
+  border-color: rgba(var(--ambi-r), var(--ambi-g), var(--ambi-b), 0.42) !important;
+}
+#playerModal.theater-active {
+  padding: 0.5rem !important;
+  background: rgba(2, 3, 6, 0.97) !important;
+}
+#playerModal.theater-active #playerCinemaBox {
+  max-width: min(96vw, 1760px) !important;
+}
+
+/* Floating Skip Opening / Skip Ending Cinema Pill (Normal + Fullscreen) */
+#skipOpeningOverlayBox {
+  position: absolute;
+  right: 1rem;
+  bottom: 4.5rem;
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  transition: opacity 0.22s var(--ease-60fps), transform 0.24s var(--ease-60fps);
+}
+@media (min-width: 640px) {
+  #skipOpeningOverlayBox {
+    right: 1.5rem;
+    bottom: 5rem;
+  }
+}
+#skipOpeningOverlayBox.skip-hidden {
+  opacity: 0;
+  transform: translate3d(0, 12px, 0) scale(0.96);
+  pointer-events: none;
+}
+.skip-pill-btn {
+  position: relative;
+  overflow: hidden;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.625rem;
+  padding: 0.65rem 1.1rem;
+  border-radius: 0.875rem;
+  background: rgba(9, 11, 18, 0.88);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  color: #ffffff;
+  font-weight: 700;
+  font-size: 0.8125rem;
+  letter-spacing: -0.01em;
+  box-shadow: 0 18px 42px -10px rgba(0, 0, 0, 0.9);
+  cursor: pointer;
+  transition: transform 0.18s var(--ease-60fps), background-color 0.18s ease, border-color 0.18s ease;
+}
+.skip-pill-btn:hover {
+  background: var(--brand-600);
+  border-color: var(--brand-300);
+  transform: translateY(-2px);
+}
+.skip-pill-btn:active {
+  transform: scale(0.97);
+}
+.skip-pill-progress {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 2.5px;
+  background: var(--brand-400);
+  transform-origin: left center;
+  transform: scaleX(0);
+  transition: transform 0.12s linear;
+}
+
+/* Tier list drag-and-drop highlight */
+.tier-drop-zone.drag-over {
+  background: rgba(244, 63, 94, 0.14) !important;
+  box-shadow: inset 0 0 0 2px var(--brand-500);
+}
+
+/* Episode card preview grid */
+.ep-preview-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(175px, 1fr));
+  gap: 0.65rem;
+  max-height: 240px;
+  overflow-y: auto;
+}
+
+/* Custom Cinema HUD Player (AniLibria HLS) */
+#customVideoControls {
+  background: linear-gradient(to top, rgba(0, 0, 0, 0.96) 0%, rgba(0, 0, 0, 0.78) 58%, transparent 100%) !important;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.85);
+}
+#customVideoControls.hud-idle {
+  opacity: 0;
+  pointer-events: none;
+}
+#playerVideoContainer:hover #customVideoControls:not(.hud-idle),
+#customVideoControls.hud-pinned {
+  opacity: 1;
+  pointer-events: auto;
+}
+/* Position floating Skip pill cleanly above our custom HUD */
+#skipOpeningOverlayBox {
+  bottom: 5.25rem;
+}
+@media (min-width: 640px) {
+  #skipOpeningOverlayBox {
+    bottom: 5.75rem;
+  }
+}
+
+/* Night & cinema color filters on native video */
+#animeVideoElement[data-vfilter="warm_night"] {
+  filter: sepia(0.18) saturate(0.92) brightness(0.91) contrast(1.04);
+}
+#animeVideoElement[data-vfilter="oled_cinema"] {
+  filter: contrast(1.12) saturate(1.15) brightness(0.97);
+}
+#animeVideoElement[data-vfilter="bright"] {
+  filter: brightness(1.15) contrast(1.03);
+}
+
+/* Streaming shelves & GPU-only shimmer skeletons */
+.shelf-track {
+  scroll-snap-type: x proximity;
+  scroll-behavior: smooth;
+}
+.shelf-card {
+  scroll-snap-align: start;
+  width: 162px;
+  flex: 0 0 auto;
+}
+@media (min-width: 640px) {
+  .shelf-card {
+    width: 186px;
+  }
+}
+@keyframes shimmerSlide {
+  from { transform: translate3d(-100%, 0, 0); }
+  to { transform: translate3d(100%, 0, 0); }
+}
+.skeleton-box {
+  position: relative;
+  overflow: hidden;
+  background: rgba(255, 255, 255, 0.05);
+}
+.skeleton-box::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.08), transparent);
+  animation: shimmerSlide 1.35s linear infinite;
+}
+
+/* Command palette active row */
+.cmd-item[data-selected="true"] {
+  background: rgba(244, 63, 94, 0.16);
+  border-color: rgba(244, 63, 94, 0.45);
+}
+
+/* Reduced motion & GPU Shield hardening */
+body.player-open #seasonParticlesLayer,
+body.player-open #specialBgEffectsLayer,
+body.player-open #animeUniverseBgLayer *,
+body.tab-hidden #seasonParticlesLayer,
+body.tab-hidden #specialBgEffectsLayer,
+body.tab-hidden #animeUniverseBgLayer * {
+  animation-play-state: paused !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation: none !important;
+    scroll-behavior: auto !important;
+  }
+  /* Preserve subtle opacity/color state cues while eliminating spatial travel */
+  button, a, .top-nav-pill, .studio-tab-btn, .skip-pill-btn, #toast, #skipOpeningOverlayBox {
+    transition: opacity 0.14s ease, background-color 0.14s ease, border-color 0.14s ease, color 0.14s ease !important;
+    transform: none !important;
+  }
+  .anime-card:hover .card-surface,
+  .anime-card:hover .card-poster-img,
+  .hero-slide-thumb:hover,
+  #heroBannerSection:hover #heroPosterBg {
+    transform: none !important;
+  }
+  #seasonParticlesLayer,
+  #cursorAuraGlow {
+    display: none !important;
+  }
+  .hero-progress-bar {
+    transform: scaleX(1) !important;
+  }
+}
