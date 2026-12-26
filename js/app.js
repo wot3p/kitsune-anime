@@ -7706,6 +7706,7 @@ function switchAuthMode(mode) {
   const regBtn = document.getElementById('authModeRegBtn');
   const logBtn = document.getElementById('authModeLoginBtn');
   const nickInp = document.getElementById('authNickInput');
+  document.getElementById('authLoginHintBox')?.classList.add('hidden');
   if (regBtn) regBtn.className = isReg ? 'flex-1 py-1.5 rounded-lg bg-brand-600 text-white text-xs font-bold cursor-pointer' : 'flex-1 py-1.5 rounded-lg text-zinc-400 text-xs font-semibold cursor-pointer';
   if (logBtn) logBtn.className = !isReg ? 'flex-1 py-1.5 rounded-lg bg-brand-600 text-white text-xs font-bold cursor-pointer' : 'flex-1 py-1.5 rounded-lg text-zinc-400 text-xs font-semibold cursor-pointer';
   if (nickInp) nickInp.classList.toggle('hidden', !isReg);
@@ -7716,6 +7717,8 @@ async function handleEmailAuth(e) {
   const nick = document.getElementById('authNickInput').value.trim();
   const email = document.getElementById('authEmailInput').value.trim().toLowerCase();
   const pass = document.getElementById('authPassInput').value;
+  const hintBox = document.getElementById('authLoginHintBox');
+  if (hintBox) hintBox.classList.add('hidden');
   if (!email || !pass) return;
 
   const hashed = await hashPasswordSha256(pass);
@@ -7742,13 +7745,25 @@ async function handleEmailAuth(e) {
     showToast(`Профиль ${state.user.name} создан`);
   } else {
     const existing = state.accountsDb[email];
-    const matchesHashed = existing && existing.passHash === hashed;
-    const matchesLegacy = existing && existing.passHash === pass;
-    if (!existing || (!matchesHashed && !matchesLegacy)) {
-      showToast('Неверный Email или пароль');
+    if (!existing) {
+      if (hintBox) {
+        hintBox.classList.remove('hidden');
+        hintBox.innerHTML = '<strong>На этом устройстве аккаунт ещё не найден.</strong> Аккаунты KITSUNE хранятся локально в памяти браузера/приложения — перенеси профиль с ПК или браузера по <strong>коду переноса ниже</strong>, либо создай профиль во вкладке <strong>«Регистрация»</strong>.';
+      }
+      showToast('На этом устройстве аккаунт не найден — перенеси его по коду ниже');
       return;
     }
-    // Upgrade legacy plaintext password transparently to SHA-256
+    const matchesHashed = existing.passHash === hashed;
+    const matchesLegacy = existing.passHash === pass || existing.passHash === `raw:${pass}`;
+    if (!matchesHashed && !matchesLegacy) {
+      if (hintBox) {
+        hintBox.classList.remove('hidden');
+        hintBox.textContent = 'Неверный пароль для этого Email на данном устройстве.';
+      }
+      showToast('Неверный пароль');
+      return;
+    }
+    // Upgrade legacy plaintext/raw password transparently to SHA-256
     if (matchesLegacy) {
       existing.passHash = hashed;
       localStorage.setItem('kitsune_accounts_db', JSON.stringify(state.accountsDb));
@@ -7936,10 +7951,14 @@ function switchProfileTab(tab) {
   if (tab === 'friends') renderFriendsTab();
 }
 
-function exportFullKitsuneBackupJson() {
+function buildFullKitsuneBackupPayload(compactForClipboard = false) {
   const prefix = getStoragePrefix();
-  const payload = {
-    version: 'KITSUNE_PRO_V20',
+  const rawAvatar = state.customAvatar || '';
+  const safeAvatar = compactForClipboard && rawAvatar.length > 35000
+    ? (typeof getCompactAvatarForP2p === 'function' ? getCompactAvatarForP2p() : '')
+    : rawAvatar;
+  return {
+    version: 'KITSUNE_PRO_V26',
     exportedAt: new Date().toISOString(),
     user: state.user,
     accountsDb: state.accountsDb,
@@ -7957,8 +7976,54 @@ function exportFullKitsuneBackupJson() {
     episodeComments: state.episodeComments || {},
     dmChats: safeJsonParse(localStorage.getItem(`${prefix}_dm_chats`), {}),
     socialNick: localStorage.getItem('kitsune_quick_social_nick') || '',
-    customAvatar: state.customAvatar || ''
+    customAvatar: safeAvatar
   };
+}
+
+function applyFullKitsuneBackupPayload(data, toastText = 'Бэкап успешно восстановлен') {
+  if (!data || typeof data !== 'object') throw new Error('Invalid backup payload');
+  if (data.user) { state.user = data.user; localStorage.setItem('kitsune_user', JSON.stringify(data.user)); }
+  if (data.accountsDb) { state.accountsDb = Object.assign(state.accountsDb || {}, data.accountsDb); localStorage.setItem('kitsune_accounts_db', JSON.stringify(state.accountsDb)); }
+  if (data.siteSettings) { state.siteSettings = Object.assign(state.siteSettings, data.siteSettings); persistSiteSettings(); }
+  if (data.myList) state.myList = data.myList;
+  if (data.favorites) state.favorites = data.favorites;
+  if (data.watchHistory) state.watchHistory = data.watchHistory;
+  if (data.watchedEpisodes) state.watchedEpisodes = data.watchedEpisodes;
+  if (data.tierList) state.tierList = data.tierList;
+  if (data.collectionNotes) state.collectionNotes = data.collectionNotes;
+  if (data.collectionShowcase) state.collectionShowcase = data.collectionShowcase;
+  if (data.friendsList) state.friendsList = data.friendsList;
+  if (data.animeDubMemory) state.animeDubMemory = data.animeDubMemory;
+  if (data.momentBookmarks) state.momentBookmarks = data.momentBookmarks;
+  if (data.episodeComments) state.episodeComments = data.episodeComments;
+  if (data.dmChats && typeof data.dmChats === 'object') {
+    localStorage.setItem(`${getStoragePrefix()}_dm_chats`, JSON.stringify(data.dmChats));
+    if (typeof loadSocialDmChats === 'function') loadSocialDmChats();
+  }
+  if (typeof data.socialNick === 'string' && data.socialNick.trim()) {
+    localStorage.setItem('kitsune_quick_social_nick', data.socialNick.trim());
+  }
+  if (typeof data.customAvatar === 'string') state.customAvatar = data.customAvatar;
+  saveUserScopedData();
+  applySeasonTheme(state.siteSettings.seasonTheme || 'default', false);
+  if (state.siteSettings.uiMorph) applyUiMorphMode(state.siteSettings.uiMorph, false);
+  setSiteCardLayout(state.siteSettings.cardLayout || 'posters', false);
+  setSiteButtonStyle(state.siteSettings.btnStyle || 'default', false);
+  syncProfileUI();
+  syncMyListBadge();
+  syncFavoritesCountBadge();
+  renderCatalogGrid();
+  renderContinueWatching();
+  renderUserCollection();
+  renderUserFavorites();
+  renderUserShowcase();
+  renderFriendsTab();
+  if (typeof syncSocialSelfCardUI === 'function') syncSocialSelfCardUI();
+  if (toastText) showToast(toastText);
+}
+
+function exportFullKitsuneBackupJson() {
+  const payload = buildFullKitsuneBackupPayload(false);
   const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
@@ -7979,40 +8044,7 @@ function importFullKitsuneBackupJson(event) {
   reader.onload = (e) => {
     try {
       const data = JSON.parse(e.target.result);
-      if (!data || typeof data !== 'object') throw new Error('Invalid JSON');
-      if (data.user) { state.user = data.user; localStorage.setItem('kitsune_user', JSON.stringify(data.user)); }
-      if (data.accountsDb) { state.accountsDb = Object.assign(state.accountsDb || {}, data.accountsDb); localStorage.setItem('kitsune_accounts_db', JSON.stringify(state.accountsDb)); }
-      if (data.siteSettings) { state.siteSettings = Object.assign(state.siteSettings, data.siteSettings); persistSiteSettings(); }
-      if (data.myList) state.myList = data.myList;
-      if (data.favorites) state.favorites = data.favorites;
-      if (data.watchHistory) state.watchHistory = data.watchHistory;
-      if (data.watchedEpisodes) state.watchedEpisodes = data.watchedEpisodes;
-      if (data.tierList) state.tierList = data.tierList;
-      if (data.collectionNotes) state.collectionNotes = data.collectionNotes;
-      if (data.collectionShowcase) state.collectionShowcase = data.collectionShowcase;
-      if (data.friendsList) state.friendsList = data.friendsList;
-      if (data.animeDubMemory) state.animeDubMemory = data.animeDubMemory;
-      if (data.momentBookmarks) state.momentBookmarks = data.momentBookmarks;
-      if (data.episodeComments) state.episodeComments = data.episodeComments;
-      if (data.dmChats && typeof data.dmChats === 'object') {
-        localStorage.setItem(`${getStoragePrefix()}_dm_chats`, JSON.stringify(data.dmChats));
-        if (typeof loadSocialDmChats === 'function') loadSocialDmChats();
-      }
-      if (typeof data.socialNick === 'string' && data.socialNick.trim()) {
-        localStorage.setItem('kitsune_quick_social_nick', data.socialNick.trim());
-      }
-      if (typeof data.customAvatar === 'string') state.customAvatar = data.customAvatar;
-      saveUserScopedData();
-      applySeasonTheme(state.siteSettings.seasonTheme || 'default', false);
-      if (state.siteSettings.uiMorph) applyUiMorphMode(state.siteSettings.uiMorph, false);
-      setSiteCardLayout(state.siteSettings.cardLayout || 'posters', false);
-      setSiteButtonStyle(state.siteSettings.btnStyle || 'default', false);
-      syncProfileUI();
-      syncMyListBadge();
-      syncFavoritesCountBadge();
-      renderCatalogGrid();
-      renderContinueWatching();
-      showToast('Бэкап успешно восстановлен');
+      applyFullKitsuneBackupPayload(data, 'Бэкап успешно восстановлен');
     } catch (err) {
       showToast('Ошибка чтения файла .JSON');
     }

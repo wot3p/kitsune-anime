@@ -4734,3 +4734,254 @@ function syncProfileBackdropArt() {
     img.classList.add('hidden');
   }
 }
+
+// =========================================================================
+// 21. INSTANT DEVICE ACCOUNT TRANSFER (6-CHAR P2P CODE + SAME-PHONE KEY)
+// =========================================================================
+const accountTransferState = {
+  senderPeer: null,
+  receiverPeer: null,
+  code: '',
+  timeoutTimer: null
+};
+
+function generateShortTransferCode() {
+  const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  let out = '';
+  for (let i = 0; i < 6; i++) {
+    out += alphabet[Math.floor(Math.random() * alphabet.length)];
+  }
+  return out;
+}
+
+function stopAccountTransferSender(hideBox = true) {
+  if (accountTransferState.senderPeer) {
+    try { accountTransferState.senderPeer.destroy(); } catch (e) {}
+    accountTransferState.senderPeer = null;
+  }
+  accountTransferState.code = '';
+  if (hideBox) document.getElementById('xferSenderCodeBox')?.classList.add('hidden');
+}
+
+function startAccountTransferSender() {
+  if (typeof window.Peer === 'undefined') {
+    showToast('P2P-модуль ещё загружается, попробуй через секунду');
+    return;
+  }
+  stopAccountTransferSender(false);
+  const code = generateShortTransferCode();
+  const peerId = `kitsune-xfer-${code.toLowerCase()}`;
+  const box = document.getElementById('xferSenderCodeBox');
+  const codeEl = document.getElementById('xferSenderCodeValue');
+  const stEl = document.getElementById('xferSenderStatus');
+  if (box) box.classList.remove('hidden');
+  if (codeEl) codeEl.textContent = code;
+  if (stEl) stEl.textContent = 'Открываем защищённый P2P-канал...';
+
+  const peer = new window.Peer(peerId);
+  accountTransferState.senderPeer = peer;
+  accountTransferState.code = code;
+
+  peer.on('open', () => {
+    if (stEl) stEl.textContent = 'Канал готов! Введи этот код на телефоне (не закрывай эту вкладку).';
+    try { navigator.clipboard.writeText(code); } catch (e) {}
+    showToast(`Код переноса ${code} создан и скопирован`);
+  });
+
+  peer.on('connection', (conn) => {
+    if (stEl) stEl.textContent = 'Устройство подключилось — передаём аккаунт и списки...';
+    conn.on('open', () => {
+      try {
+        const payload = buildFullKitsuneBackupPayload(false);
+        conn.send({ type: 'kitsune_xfer_payload', payload });
+      } catch (err) {
+        if (stEl) stEl.textContent = 'Ошибка подготовки данных профиля.';
+      }
+    });
+    conn.on('data', (msg) => {
+      if (msg && msg.type === 'kitsune_xfer_ack') {
+        if (stEl) stEl.textContent = 'Готово! Профиль и все списки успешно перенесены на второе устройство ✓';
+        showToast('Аккаунт успешно передан на второе устройство!');
+        setTimeout(() => stopAccountTransferSender(false), 1800);
+      }
+    });
+  });
+
+  peer.on('error', () => {
+    if (stEl) stEl.textContent = 'Ошибка P2P-соединения. Нажми «Получить 6-значный код» ещё раз или используй «Ключ в буфер».';
+  });
+}
+
+function copyAccountTransferCode() {
+  const code = accountTransferState.code || document.getElementById('xferSenderCodeValue')?.textContent || '';
+  if (!code || code.includes('-')) return;
+  try {
+    navigator.clipboard.writeText(code);
+    showToast(`Код ${code} скопирован`);
+  } catch (e) {}
+}
+
+function bytesToBase64Url(bytes) {
+  let bin = '';
+  const chunk = 0x8000;
+  for (let i = 0; i < bytes.length; i += chunk) {
+    bin += String.fromCharCode.apply(null, bytes.subarray(i, i + chunk));
+  }
+  return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+
+function base64UrlToBytes(str) {
+  const pad = '='.repeat((4 - (str.length % 4)) % 4);
+  const b64 = (str + pad).replace(/-/g, '+').replace(/_/g, '/');
+  const bin = atob(b64);
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
+}
+
+async function encodeTransferKeyString(payload) {
+  const jsonBytes = new TextEncoder().encode(JSON.stringify(payload));
+  if (typeof CompressionStream !== 'undefined') {
+    try {
+      const cs = new CompressionStream('gzip');
+      const writer = cs.writable.getWriter();
+      writer.write(jsonBytes);
+      writer.close();
+      const buf = await new Response(cs.readable).arrayBuffer();
+      return 'KTS1:' + bytesToBase64Url(new Uint8Array(buf));
+    } catch (e) {}
+  }
+  return 'KTS0:' + bytesToBase64Url(jsonBytes);
+}
+
+async function decodeTransferKeyString(raw) {
+  const clean = String(raw || '').trim();
+  if (clean.startsWith('KTS1:') && typeof DecompressionStream !== 'undefined') {
+    const gzBytes = base64UrlToBytes(clean.slice(5));
+    const ds = new DecompressionStream('gzip');
+    const writer = ds.writable.getWriter();
+    writer.write(gzBytes);
+    writer.close();
+    const txt = await new Response(ds.readable).text();
+    return JSON.parse(txt);
+  }
+  if (clean.startsWith('KTS0:')) {
+    const rawBytes = base64UrlToBytes(clean.slice(5));
+    const txt = new TextDecoder().decode(rawBytes);
+    return JSON.parse(txt);
+  }
+  throw new Error('Неизвестный формат ключа переноса');
+}
+
+async function copySameDeviceTransferKey() {
+  try {
+    const payload = buildFullKitsuneBackupPayload(true);
+    const keyStr = await encodeTransferKeyString(payload);
+    if (navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(keyStr);
+      showToast('Ключ переноса скопирован! Открой приложение и вставь его в поле входа.');
+    } else {
+      window.prompt('Скопируй этот ключ и вставь в приложении:', keyStr);
+    }
+    const stEl = document.getElementById('xferSenderStatus');
+    const box = document.getElementById('xferSenderCodeBox');
+    if (box && stEl) {
+      box.classList.remove('hidden');
+      const codeEl = document.getElementById('xferSenderCodeValue');
+      if (codeEl && !accountTransferState.code) codeEl.textContent = 'KTS1...';
+      stEl.textContent = 'Ключ скопирован в буфер! Теперь открой установленное приложение и вставь его в поле справа.';
+    }
+  } catch (err) {
+    showToast('Не удалось сформировать ключ переноса');
+  }
+}
+
+async function receiveAccountTransferByCode() {
+  const inp = document.getElementById('accountTransferCodeInput');
+  const stEl = document.getElementById('xferReceiveStatus');
+  const btn = document.getElementById('xferReceiveBtn');
+  const raw = (inp?.value || '').trim();
+  if (!raw) {
+    showToast('Введи 6-значный код или вставь ключ KTS1:...');
+    return;
+  }
+
+  // Mode 1: Same-phone clipboard key (KTS1:... / KTS0:...)
+  if (/^KTS[01]:/i.test(raw)) {
+    try {
+      const normalized = raw.slice(0, 5).toUpperCase() + raw.slice(5);
+      const data = await decodeTransferKeyString(normalized);
+      const name = data.user?.name || data.socialNick || 'Гость';
+      applyFullKitsuneBackupPayload(data, `Аккаунт ${name} перенесён! С возвращением!`);
+      if (inp) inp.value = '';
+      if (stEl) stEl.textContent = `Профиль «${name}» успешно перенесён!`;
+      document.getElementById('authLoginHintBox')?.classList.add('hidden');
+    } catch (err) {
+      if (stEl) stEl.textContent = 'Ключ повреждён или скопирован не полностью. Попробуй скопировать его заново.';
+      showToast('Неверный ключ переноса');
+    }
+    return;
+  }
+
+  // Mode 2: Live 6-character P2P code (PC <-> Phone)
+  const cleanCode = raw.replace(/[^a-z0-9]/gi, '').toUpperCase();
+  if (cleanCode.length !== 6) {
+    if (stEl) stEl.textContent = 'Код переноса должен состоять из 6 букв/цифр (или начни с KTS1:... для переноса с того же телефона).';
+    showToast('Введи 6-значный код переноса');
+    return;
+  }
+  if (typeof window.Peer === 'undefined') {
+    showToast('P2P-модуль ещё загружается, попробуй через секунду');
+    return;
+  }
+
+  if (accountTransferState.receiverPeer) {
+    try { accountTransferState.receiverPeer.destroy(); } catch (e) {}
+    accountTransferState.receiverPeer = null;
+  }
+  clearTimeout(accountTransferState.timeoutTimer);
+  if (btn) btn.disabled = true;
+  if (stEl) stEl.textContent = `Подключаемся к коду ${cleanCode}...`;
+
+  const peer = new window.Peer();
+  accountTransferState.receiverPeer = peer;
+
+  const finish = (errMsg = '') => {
+    clearTimeout(accountTransferState.timeoutTimer);
+    if (btn) btn.disabled = false;
+    if (errMsg && stEl) stEl.textContent = errMsg;
+    setTimeout(() => {
+      try { peer.destroy(); } catch (e) {}
+      if (accountTransferState.receiverPeer === peer) accountTransferState.receiverPeer = null;
+    }, 800);
+  };
+
+  accountTransferState.timeoutTimer = setTimeout(() => {
+    finish('Не удалось подключиться за 12 сек. Убедись, что на первом устройстве открыта вкладка с кодом, или используй «Ключ в буфер».');
+  }, 12000);
+
+  peer.on('open', () => {
+    const conn = peer.connect(`kitsune-xfer-${cleanCode.toLowerCase()}`, { reliable: true });
+    conn.on('data', (msg) => {
+      if (!msg || msg.type !== 'kitsune_xfer_payload' || !msg.payload) return;
+      try {
+        const name = msg.payload.user?.name || msg.payload.socialNick || 'Гость';
+        applyFullKitsuneBackupPayload(msg.payload, `Аккаунт ${name} перенесён! С возвращением!`);
+        try { conn.send({ type: 'kitsune_xfer_ack' }); } catch (e) {}
+        if (inp) inp.value = '';
+        if (stEl) stEl.textContent = `Профиль «${name}» успешно перенесён с другого устройства ✓`;
+        document.getElementById('authLoginHintBox')?.classList.add('hidden');
+        finish();
+      } catch (err) {
+        finish('Ошибка при чтении полученных данных профиля.');
+      }
+    });
+    conn.on('error', () => {
+      finish('Не удалось соединиться с кодом. Проверь 6 символов.');
+    });
+  });
+
+  peer.on('error', () => {
+    finish('Код не найден — возможно, вкладка на первом устройстве уже закрыта.');
+  });
+}

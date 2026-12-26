@@ -8,7 +8,7 @@
   <link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32.png?v=2026.8" />
   <link rel="shortcut icon" href="favicon.ico?v=2026.8" />
   <link rel="apple-touch-icon" sizes="180x180" href="assets/apple-touch-icon.png?v=2026.8" />
-  <link rel="manifest" href="manifest.webmanifest?v=2026.25" />
+  <link rel="manifest" href="manifest.webmanifest?v=2026.26" />
   <meta name="theme-color" content="#09090b" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
@@ -56,7 +56,7 @@
     };
   </script>
 
-  <link rel="stylesheet" href="css/styles.css?v=2026.25" />
+  <link rel="stylesheet" href="css/styles.css?v=2026.26" />
 </head>
 <body class="min-h-screen flex flex-col font-sans selection:bg-brand-500 selection:text-white anim-60fps pb-20 lg:pb-0">
 
@@ -1729,12 +1729,70 @@
               <button type="submit" class="w-full py-2.5 rounded-xl bg-brand-600 hover:bg-brand-500 text-white text-xs font-bold cursor-pointer">
                 Продолжить
               </button>
+              <div id="authLoginHintBox" class="hidden p-3 rounded-xl bg-amber-500/15 border border-amber-400/35 text-[11px] text-amber-200 leading-relaxed"></div>
             </form>
           </div>
 
           <div id="loggedOutBar" class="hidden flex flex-wrap items-center justify-between gap-3 p-4 rounded-2xl bg-emerald-500/10 border border-emerald-500/25">
             <span class="text-xs text-emerald-300 font-semibold">Списки, история и настройки привязаны к твоему профилю (SHA-256 защита)</span>
             <button type="button" onclick="logoutAccount()" class="px-4 py-2 rounded-xl bg-rose-500/20 hover:bg-rose-500/30 text-rose-300 text-xs font-bold cursor-pointer">Выйти</button>
+          </div>
+
+          <!-- Мгновенный перенос аккаунта на телефон / PWA / другой ПК (P2P-код или ключ в буфер) -->
+          <div id="accountTransferCard" class="p-5 rounded-2xl bg-dark-800/80 border border-emerald-500/35 space-y-4">
+            <div class="flex flex-wrap items-start justify-between gap-2">
+              <div>
+                <div class="text-[10px] font-mono uppercase tracking-wider text-emerald-300 font-bold">ПК ↔ Телефон · Браузер ↔ Приложение</div>
+                <h4 class="font-display font-bold text-base text-white mt-0.5">Перенос аккаунта на другое устройство по коду</h4>
+                <p class="text-xs text-zinc-400 mt-0.5">Переносит логин, пароль, аватарку, списки, историю серий, друзей и настройки напрямую без файлов.</p>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <!-- Отдать профиль -->
+              <div class="p-4 rounded-xl bg-dark-900/90 border border-white/10 space-y-3">
+                <div class="text-xs font-bold text-white">1. Отдать профиль с этого устройства</div>
+                <div class="flex flex-wrap gap-2">
+                  <button type="button" id="xferStartSendBtn" onclick="startAccountTransferSender()" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold cursor-pointer">
+                    Получить 6-значный код
+                  </button>
+                  <button type="button" onclick="copySameDeviceTransferKey()" title="Если переносишь из Safari/Chrome в установленное приложение на ЭТОМ ЖЕ телефоне" class="px-3 py-2 rounded-xl bg-[#1c1f2b] hover:bg-[#272b3b] border border-white/20 text-zinc-100 text-xs font-semibold cursor-pointer">
+                    Ключ в буфер (тот же телефон)
+                  </button>
+                </div>
+
+                <div id="xferSenderCodeBox" class="hidden p-3 rounded-xl bg-emerald-500/10 border border-emerald-400/35 space-y-2">
+                  <div class="flex items-center justify-between gap-2">
+                    <span id="xferSenderCodeValue" class="font-mono font-black text-xl tracking-[0.22em] text-emerald-200 select-all">------</span>
+                    <div class="flex items-center gap-1.5">
+                      <button type="button" onclick="copyAccountTransferCode()" class="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-bold cursor-pointer">Коп.</button>
+                      <button type="button" onclick="stopAccountTransferSender()" class="px-2 py-1 rounded-lg bg-white/10 hover:bg-rose-500/25 text-zinc-200 text-[11px] font-semibold cursor-pointer">✕</button>
+                    </div>
+                  </div>
+                  <div id="xferSenderStatus" class="text-[11px] text-emerald-200/85">Открываем защищённый канал P2P...</div>
+                </div>
+              </div>
+
+              <!-- Получить профиль -->
+              <div class="p-4 rounded-xl bg-dark-900/90 border border-white/10 space-y-3">
+                <div class="text-xs font-bold text-white">2. Войти по коду на телефоне / новом ПК</div>
+                <div class="flex gap-2">
+                  <input
+                    type="text"
+                    id="accountTransferCodeInput"
+                    autocomplete="off"
+                    autocapitalize="characters"
+                    onkeydown="if(event.key==='Enter'){ event.preventDefault(); receiveAccountTransferByCode(); }"
+                    placeholder="Введи 6-значный код или вставь KTS1:..."
+                    class="flex-1 min-w-0 bg-dark-800 border border-white/15 focus:border-emerald-400 rounded-xl px-3 py-2 text-xs font-mono text-white placeholder-zinc-500 outline-none"
+                  />
+                  <button type="button" id="xferReceiveBtn" onclick="receiveAccountTransferByCode()" class="px-4 py-2 rounded-xl bg-brand-600 hover:bg-brand-500 text-white text-xs font-bold cursor-pointer shrink-0">
+                    Войти
+                  </button>
+                </div>
+                <div id="xferReceiveStatus" class="text-[11px] text-zinc-400">Для ПК → Телефон введи 6 символов; для браузера → PWA на одном телефоне вставь скопированный ключ <code class="text-zinc-300">KTS1:...</code>.</div>
+              </div>
+            </div>
           </div>
 
           <!-- Реальный импорт списка с AniList, Shikimori и MyAnimeList -->
@@ -2782,8 +2840,8 @@
     </div>
   </footer>
 
-  <script src="js/themes.js?v=2026.25"></script>
-  <script src="js/app.js?v=2026.25"></script>
-  <script src="js/cinema-pro.js?v=2026.25"></script>
+  <script src="js/themes.js?v=2026.26"></script>
+  <script src="js/app.js?v=2026.26"></script>
+  <script src="js/cinema-pro.js?v=2026.26"></script>
 </body>
 </html>
