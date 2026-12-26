@@ -2119,11 +2119,21 @@ body[data-ui-morph="curse"] .anime-card { clip-path: polygon(0 0, calc(100% - 14
 
 button:focus-visible,
 a:focus-visible,
-input:focus-visible,
 select:focus-visible,
 textarea:focus-visible {
-  outline: 2px solid var(--brand-400);
+  outline: 2px solid rgba(244, 244, 245, 0.45);
   outline-offset: 2px;
+}
+input:focus-visible {
+  outline: 1.5px solid rgba(244, 244, 245, 0.35);
+  outline-offset: 1px;
+}
+#searchInput:focus,
+#searchInput:focus-visible,
+#cmdPaletteInput:focus,
+#cmdPaletteInput:focus-visible {
+  outline: none !important;
+  box-shadow: none !important;
 }
 
 .tabular-nums {

@@ -49,8 +49,10 @@ function syncCustomHudVisibility() {
   const hud = document.getElementById('customVideoControls');
   const kodikDock = document.getElementById('kodikCinemaDock');
   const isExt = state.activeVoiceSource !== 'anilibria';
+  const activeExt = isExt && typeof getActiveExternalDub === 'function' ? getActiveExternalDub() : null;
+  const isKodik = Boolean(isExt && (!activeExt || activeExt.playerType !== 'embed'));
   if (hud) hud.classList.toggle('hidden', isExt);
-  if (kodikDock) kodikDock.classList.toggle('hidden', !isExt);
+  if (kodikDock) kodikDock.classList.toggle('hidden', !isKodik);
   if (!isExt) hideKodikLoadingCurtain();
 }
 
@@ -128,11 +130,29 @@ function syncKodikDockProgress() {
   const dur = Number(state.kodikDuration) || 0;
   const ratio = dur > 0 ? Math.max(0, Math.min(1, cur / dur)) : 0;
   const bar = document.getElementById('kodikPlayedBar');
+  const thumb = document.getElementById('kodikScrubThumb');
   const curEl = document.getElementById('kodikTimeCurrent');
   const durEl = document.getElementById('kodikTimeDuration');
+  const remEl = document.getElementById('kodikTimeRemaining');
+  const segEl = document.getElementById('kodikSegmentPill');
   if (bar) bar.style.transform = `scaleX(${ratio.toFixed(4)})`;
+  if (thumb) thumb.style.left = `${(ratio * 100).toFixed(2)}%`;
   if (curEl) curEl.textContent = formatClockTime(cur);
   if (durEl) durEl.textContent = dur > 0 ? formatClockTime(dur) : '--:--';
+  if (remEl) remEl.textContent = dur > 0 ? `(-${formatClockTime(Math.max(0, dur - cur))})` : '';
+  if (segEl) {
+    const op = state.activeEpisodeSkipData?.op;
+    const ed = state.activeEpisodeSkipData?.ed;
+    if (op && op.exact && cur >= op.start && cur < op.stop) {
+      segEl.textContent = 'Опенинг';
+      segEl.className = 'hidden md:inline-flex items-center px-1.5 py-0.5 rounded bg-amber-400/20 text-amber-300 font-sans text-[10px] font-bold ml-1';
+    } else if (ed && ed.exact && cur >= ed.start && cur < ed.stop) {
+      segEl.textContent = 'Эндинг';
+      segEl.className = 'hidden md:inline-flex items-center px-1.5 py-0.5 rounded bg-sky-400/20 text-sky-300 font-sans text-[10px] font-bold ml-1';
+    } else {
+      segEl.className = 'hidden';
+    }
+  }
   if (dur > 180 && ratio >= 0.85 && state.currentAnime) {
     markEpisodeWatched(state.currentAnime.id, state.currentEpisode, true);
   }
@@ -365,10 +385,26 @@ function syncCustomHudProgress() {
   const thumb = document.getElementById('videoScrubThumb');
   const curEl = document.getElementById('hudTimeCurrent');
   const durEl = document.getElementById('hudTimeDuration');
+  const remEl = document.getElementById('hudTimeRemaining');
+  const segEl = document.getElementById('hudSegmentBadge');
   if (played) played.style.transform = `scaleX(${ratio.toFixed(4)})`;
   if (thumb) thumb.style.left = `${(ratio * 100).toFixed(2)}%`;
   if (curEl) curEl.textContent = formatClockTime(cur);
   if (durEl) durEl.textContent = dur ? formatClockTime(dur) : '--:--';
+  if (remEl) remEl.textContent = dur > 0 ? `(-${formatClockTime(Math.max(0, dur - cur))})` : '';
+  if (segEl) {
+    const op = state.activeEpisodeSkipData?.op;
+    const ed = state.activeEpisodeSkipData?.ed;
+    if (op && op.exact && cur >= op.start && cur < op.stop) {
+      segEl.textContent = 'Опенинг';
+      segEl.className = 'hidden md:inline-flex items-center px-1.5 py-0.5 rounded bg-amber-400/20 text-amber-300 font-sans text-[10px] font-bold';
+    } else if (ed && ed.exact && cur >= ed.start && cur < ed.stop) {
+      segEl.textContent = 'Эндинг';
+      segEl.className = 'hidden md:inline-flex items-center px-1.5 py-0.5 rounded bg-sky-400/20 text-sky-300 font-sans text-[10px] font-bold';
+    } else {
+      segEl.className = 'hidden';
+    }
+  }
 
   // Auto-mark episode watched past 85% completion
   if (dur > 180 && ratio >= 0.85 && state.currentAnime) {
