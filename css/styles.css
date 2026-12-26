@@ -2140,13 +2140,17 @@ input:focus-visible {
   font-variant-numeric: tabular-nums;
 }
 
-/* Refined scrolled header surface separation + compact scroll geometry */
+/* Refined scrolled header surface separation + lightweight frosted glass */
 header#siteHeader {
-  background: rgba(9, 9, 11, 0.80);
-  backdrop-filter: blur(20px) saturate(135%);
-  -webkit-backdrop-filter: blur(20px) saturate(135%);
+  background: rgba(9, 9, 11, 0.86);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
   border-bottom: 1px solid rgba(255, 255, 255, 0.065);
   transition: background-color 0.25s var(--ease-60fps), border-color 0.25s ease, box-shadow 0.25s ease;
+}
+body.player-open header#siteHeader {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
 }
 header#siteHeader #siteHeaderInner {
   height: 4rem;
@@ -2285,12 +2289,13 @@ body.player-open #scrollToTopBtn {
   background: var(--brand-500);
 }
 
-/* Cinematic full-bleed Hero stage */
+/* Cinematic full-bleed Hero stage (paint-isolated for 60fps scrolling & video playback) */
 #heroBannerSection {
   min-height: 360px;
   background: linear-gradient(135deg, #0b0d14 0%, #07080c 100%);
   border: 1px solid rgba(255, 255, 255, 0.08);
   box-shadow: 0 28px 72px -28px rgba(0, 0, 0, 0.92);
+  contain: layout paint;
 }
 @media (min-width: 1024px) {
   #heroBannerSection {
@@ -2673,13 +2678,16 @@ body.is-scrolling #seasonParticlesLayer * {
   animation-play-state: paused !important;
 }
 
-/* Real dynamic Ambilight & Theater Mode */
+/* Real dynamic Ambilight & Theater Mode (tuned dual-layer shadow for smooth 60fps video) */
+#playerVideoContainer {
+  isolation: isolate;
+  contain: layout paint;
+}
 #playerCinemaBox.ambilight-active {
   box-shadow:
-    0 0 95px -10px rgba(var(--ambi-r), var(--ambi-g), var(--ambi-b), 0.55),
-    0 0 180px -25px rgba(var(--ambi-r), var(--ambi-g), var(--ambi-b), 0.32),
-    0 30px 80px -20px rgba(0, 0, 0, 0.95);
-  border-color: rgba(var(--ambi-r), var(--ambi-g), var(--ambi-b), 0.42) !important;
+    0 0 72px -12px rgba(var(--ambi-r), var(--ambi-g), var(--ambi-b), 0.50),
+    0 24px 64px -20px rgba(0, 0, 0, 0.95);
+  border-color: rgba(var(--ambi-r), var(--ambi-g), var(--ambi-b), 0.40) !important;
 }
 #playerModal.theater-active {
   padding: 0.5rem !important;
@@ -2750,9 +2758,7 @@ body.is-scrolling #seasonParticlesLayer * {
   gap: 0.625rem;
   padding: 0.65rem 1.1rem;
   border-radius: 0.875rem;
-  background: rgba(9, 11, 18, 0.88);
-  backdrop-filter: blur(18px);
-  -webkit-backdrop-filter: blur(18px);
+  background: rgba(9, 11, 18, 0.92);
   border: 1px solid rgba(255, 255, 255, 0.22);
   color: #ffffff;
   font-weight: 700;

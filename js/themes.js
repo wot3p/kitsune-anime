@@ -1490,19 +1490,20 @@
 
       let w = window.innerWidth;
       let h = window.innerHeight;
-      let dpr = Math.min(window.devicePixelRatio || 1, 2);
+      // Cap canvas DPR at 1.25 (soft radial flakes look identical while saving ~60% GPU fill-rate on 150%/200% DPI screens)
+      let dpr = Math.min(window.devicePixelRatio || 1, 1.25);
 
       const resize = () => {
         w = window.innerWidth;
         h = window.innerHeight;
-        dpr = Math.min(window.devicePixelRatio || 1, 2);
+        dpr = Math.min(window.devicePixelRatio || 1, 1.25);
         cv.width = Math.max(1, Math.round(w * dpr));
         cv.height = Math.max(1, Math.round(h * dpr));
         ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       };
       resize();
 
-      const count = w < 768 ? 58 : 112;
+      const count = w < 768 ? 42 : 76;
       const flakes = [];
       const rand = (min, max) => min + Math.random() * (max - min);
       for (let i = 0; i < count; i++) {
@@ -1591,9 +1592,14 @@
         if (!obsidianSnowState || obsidianSnowState !== st) return;
         const paused = document.hidden || document.body.classList.contains('player-open');
         if (!paused) {
-          const dt = Math.min(0.05, Math.max(0.001, (now - st.last) / 1000));
-          st.last = now;
-          drawFrame(dt, (now - st.t0) / 1000);
+          const heroPlaying = Boolean(typeof state !== 'undefined' && state.heroTrailerRevealed && state.heroInView !== false);
+          const minStepMs = heroPlaying ? 26 : 0;
+          const elapsedMs = now - st.last;
+          if (elapsedMs >= minStepMs) {
+            const dt = Math.min(0.05, Math.max(0.001, elapsedMs / 1000));
+            st.last = now;
+            drawFrame(dt, (now - st.t0) / 1000);
+          }
         } else {
           st.last = now;
         }

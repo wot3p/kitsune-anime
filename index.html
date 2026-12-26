@@ -48,7 +48,7 @@
     };
   </script>
 
-  <link rel="stylesheet" href="css/styles.css?v=2026.16" />
+  <link rel="stylesheet" href="css/styles.css?v=2026.17" />
 </head>
 <body class="min-h-screen flex flex-col font-sans selection:bg-brand-500 selection:text-white anim-60fps pb-20 lg:pb-0">
 
@@ -144,13 +144,11 @@
                 <stop offset="58%" stop-color="#e7eef7" stop-opacity="0.94"/>
                 <stop offset="100%" stop-color="#c6d2e1" stop-opacity="0.88"/>
               </linearGradient>
-              <filter id="kitsuneSnowCapShadow" x="-2%" y="-10%" width="104%" height="145%">
-                <feDropShadow dx="0" dy="1.4" stdDeviation="1.1" flood-color="#000000" flood-opacity="0.52"/>
-              </filter>
             </defs>
             <path
-              filter="url(#kitsuneSnowCapShadow)"
               fill="url(#kitsuneSnowCapGrad)"
+              stroke="rgba(9,9,11,0.38)"
+              stroke-width="0.7"
               d="M 5 11.4
                  C 9 6.2, 22 2.4, 42 2.8
                  C 62 3.1, 74 1.3, 96 2.5
@@ -473,7 +471,7 @@
 
       <!-- Компактное управление фоновым HD-трейлером -->
       <div id="heroTrailerControlBar" class="hidden absolute top-4 right-4 sm:top-6 sm:right-6 z-30 flex items-center gap-1.5">
-        <span id="heroTrailerLivePill" class="hidden sm:inline-flex items-center gap-1.5 px-2.5 h-8 rounded-xl bg-black/65 backdrop-blur-md border border-white/10 text-[11px] font-semibold text-zinc-200 select-none">
+        <span id="heroTrailerLivePill" class="hidden sm:inline-flex items-center gap-1.5 px-2.5 h-8 rounded-xl bg-[#09090b]/84 border border-white/12 text-[11px] font-semibold text-zinc-200 select-none">
           <span class="w-1.5 h-1.5 rounded-full bg-brand-400"></span>
           <span>HD-трейлер</span>
         </span>
@@ -483,7 +481,7 @@
           onclick="toggleHeroTrailerMute(event); this.blur();"
           title="Включить или выключить звук фонового трейлера"
           aria-label="Звук фонового трейлера"
-          class="w-8 h-8 rounded-xl bg-black/65 hover:bg-white/15 backdrop-blur-md border border-white/15 text-zinc-100 flex items-center justify-center transition-colors cursor-pointer"
+          class="w-8 h-8 rounded-xl bg-[#09090b]/84 hover:bg-[#1a1a20] border border-white/15 text-zinc-100 flex items-center justify-center transition-colors cursor-pointer"
         >
           <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg>
         </button>
@@ -492,7 +490,7 @@
           id="heroTrailerToggleBtn"
           onclick="toggleHeroAutoTrailer(event); this.blur();"
           title="Включить или отключить беззвучный трейлер на баннере"
-          class="px-2.5 h-8 rounded-xl bg-black/65 hover:bg-white/15 backdrop-blur-md border border-white/15 text-[11px] font-semibold text-zinc-200 transition-colors cursor-pointer"
+          class="px-2.5 h-8 rounded-xl bg-[#09090b]/84 hover:bg-[#1a1a20] border border-white/15 text-[11px] font-semibold text-zinc-200 transition-colors cursor-pointer"
         >Трейлер: Вкл</button>
       </div>
 
@@ -1517,7 +1515,7 @@
   </section>
 
   <!-- МОДАЛЬНОЕ ОКНО КИНОЗАЛА, ПЛЕЕРА И КАРТОЧКИ ТАЙТЛА -->
-  <div id="playerModal" onclick="if(event.target === this) closePlayerModal()" class="fixed inset-0 z-50 hidden bg-black/90 backdrop-blur-md overflow-y-auto p-2 sm:p-6">
+  <div id="playerModal" onclick="if(event.target === this) closePlayerModal()" class="fixed inset-0 z-50 hidden bg-[#040407]/94 overflow-y-auto p-2 sm:p-6">
     <div id="playerCinemaBox" class="modal-panel max-w-6xl mx-auto bg-dark-900 border border-white/10 rounded-3xl overflow-hidden shadow-2xl my-auto transition-shadow duration-500">
 
       <!-- Верхняя панель кинозала -->
@@ -1700,13 +1698,13 @@
         </div>
 
         <!-- Реальный индикатор загрузки потока (вместо подставного демо-видео) -->
-        <div id="playerLoadingOverlay" class="hidden absolute inset-0 z-20 bg-black/80 backdrop-blur-sm flex flex-col items-center justify-center gap-3 p-4 text-center">
+        <div id="playerLoadingOverlay" class="hidden absolute inset-0 z-20 bg-black/82 flex flex-col items-center justify-center gap-3 p-4 text-center">
           <div class="w-9 h-9 rounded-full border-2 border-brand-500 border-t-transparent animate-spin"></div>
           <div id="playerLoadingText" class="text-xs sm:text-sm font-semibold text-zinc-200">Загружаем поток AniLibria HLS...</div>
         </div>
 
         <!-- Честный экран ошибки/недоступности потока -->
-        <div id="playerErrorOverlay" class="hidden absolute inset-0 z-25 bg-black/90 backdrop-blur-md flex flex-col items-center justify-center gap-3 p-6 text-center">
+        <div id="playerErrorOverlay" class="hidden absolute inset-0 z-25 bg-[#060609]/95 flex flex-col items-center justify-center gap-3 p-6 text-center">
           <div class="w-11 h-11 rounded-2xl bg-rose-500/15 border border-rose-500/35 text-rose-400 flex items-center justify-center">
             <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
           </div>
@@ -1725,7 +1723,7 @@
           id="fullscreenEpisodeBar"
           class="opacity-0 transition-opacity duration-300 absolute top-3 left-3 right-3 z-30 flex items-center justify-between pointer-events-none"
         >
-          <div class="pointer-events-auto inline-flex items-center gap-1.5 rounded-2xl bg-black/80 backdrop-blur-md border border-white/15 p-1.5 shadow-2xl">
+          <div class="pointer-events-auto inline-flex items-center gap-1.5 rounded-2xl bg-[#09090d]/88 border border-white/15 p-1.5 shadow-2xl">
             <button type="button" id="fsPrevEpBtn" onclick="stepEpisode(-1); this.blur();" class="px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 disabled:opacity-35 text-xs font-bold text-white cursor-pointer">← Пред.</button>
             <div class="relative">
               <button type="button" onclick="toggleFullscreenEpDropdown(); this.blur();" class="px-3.5 py-1.5 rounded-xl bg-brand-600 hover:bg-brand-500 text-xs font-bold text-white inline-flex items-center gap-1.5 cursor-pointer tabular-nums">
@@ -1737,7 +1735,7 @@
             <button type="button" id="fsNextEpBtn" onclick="stepEpisode(1); this.blur();" class="px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 disabled:opacity-35 text-xs font-bold text-white cursor-pointer">След. →</button>
           </div>
 
-          <button type="button" id="fsToggleBtnLabel" onclick="togglePlayerFullscreen(); this.blur();" class="pointer-events-auto px-3.5 py-2 rounded-xl bg-black/80 hover:bg-brand-600 backdrop-blur-md border border-white/15 text-xs font-bold text-white cursor-pointer">Полный экран (F)</button>
+          <button type="button" id="fsToggleBtnLabel" onclick="togglePlayerFullscreen(); this.blur();" class="pointer-events-auto px-3.5 py-2 rounded-xl bg-[#09090d]/88 hover:bg-brand-600 border border-white/15 text-xs font-bold text-white cursor-pointer">Полный экран (F)</button>
         </div>
 
         <!-- ПЛАВАЮЩАЯ КНОПКА СКИПА ОПЕНИНГА / ЭНДИНГА (РАБОТАЕТ В ОБЫЧНОМ И ПОЛНОЭКРАННОМ РЕЖИМЕ) -->
@@ -1746,7 +1744,7 @@
             type="button"
             id="skipSegmentCancelBtn"
             onclick="cancelAutoSkipCountdown(event)"
-            class="hidden px-3 py-2.5 rounded-xl bg-black/80 hover:bg-white/15 backdrop-blur-md border border-white/20 text-xs font-semibold text-zinc-200 cursor-pointer"
+            class="hidden px-3 py-2.5 rounded-xl bg-[#09090d]/88 hover:bg-[#1a1a22] border border-white/20 text-xs font-semibold text-zinc-200 cursor-pointer"
           >Отмена</button>
           <button
             type="button"
@@ -1763,7 +1761,7 @@
 
         <!-- Центральный HUD -->
         <div id="playerHudFeedback" class="hidden pointer-events-none absolute inset-0 flex items-center justify-center z-30">
-          <div id="playerHudText" class="px-5 py-2.5 rounded-2xl bg-black/80 border border-white/15 text-white font-display font-bold text-sm sm:text-base shadow-2xl backdrop-blur-md"></div>
+          <div id="playerHudText" class="px-5 py-2.5 rounded-2xl bg-[#09090d]/90 border border-white/15 text-white font-display font-bold text-sm sm:text-base shadow-2xl"></div>
         </div>
       </div>
 
@@ -2194,8 +2192,9 @@
     <div class="relative max-w-2xl w-full">
       <svg class="search-snow-cap search-snow-cap-lg" viewBox="0 0 420 20" preserveAspectRatio="none" aria-hidden="true">
         <path
-          filter="url(#kitsuneSnowCapShadow)"
           fill="url(#kitsuneSnowCapGrad)"
+          stroke="rgba(9,9,11,0.38)"
+          stroke-width="0.7"
           d="M 5 11.4 C 9 6.2, 22 2.4, 42 2.8 C 62 3.1, 74 1.3, 96 2.5 C 118 3.7, 134 2.0, 156 5.0 C 174 7.4, 188 9.2, 212 9.4 C 234 9.5, 248 6.4, 270 4.6 C 292 2.8, 312 1.8, 336 3.0 C 356 4.0, 376 2.4, 396 4.6 C 407 5.8, 413 8.2, 415 11.4 C 406 11.8, 395 11.2, 386 12.6 C 378 13.8, 371 11.3, 360 11.5 C 348 11.7, 344 15.8, 338 15.6 C 332 15.4, 330 11.7, 316 11.4 C 296 11.1, 282 13.0, 268 11.8 C 254 10.7, 232 11.4, 212 11.4 C 190 11.4, 174 11.0, 158 12.2 C 145 13.2, 139 11.5, 128 11.6 C 118 11.7, 114 15.4, 108 15.2 C 102 15.0, 100 11.6, 86 11.5 C 70 11.4, 62 14.4, 54 14.1 C 46 13.8, 44 11.4, 30 11.6 C 20 11.8, 12 13.0, 5 11.4 Z"
         />
       </svg>
@@ -2229,7 +2228,7 @@
     onclick="scrollToPageTop()"
     title="Наверх"
     aria-label="Вернуться наверх"
-    class="fixed bottom-20 lg:bottom-6 right-6 z-40 w-10 h-10 rounded-full bg-[#141418]/92 hover:bg-[#1e1e24] backdrop-blur-md border border-white/15 hover:border-white/30 text-zinc-200 hover:text-white shadow-[0_14px_34px_rgba(0,0,0,0.75)] flex items-center justify-center cursor-pointer"
+    class="fixed bottom-20 lg:bottom-6 right-6 z-40 w-10 h-10 rounded-full bg-[#141418]/95 hover:bg-[#1e1e24] border border-white/15 hover:border-white/30 text-zinc-200 hover:text-white shadow-[0_14px_34px_rgba(0,0,0,0.75)] flex items-center justify-center cursor-pointer"
   >
     <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 15l-6-6-6 6"/></svg>
   </button>
@@ -2257,8 +2256,8 @@
     </div>
   </footer>
 
-  <script src="js/themes.js?v=2026.16"></script>
-  <script src="js/app.js?v=2026.16"></script>
-  <script src="js/cinema-pro.js?v=2026.16"></script>
+  <script src="js/themes.js?v=2026.17"></script>
+  <script src="js/app.js?v=2026.17"></script>
+  <script src="js/cinema-pro.js?v=2026.17"></script>
 </body>
 </html>

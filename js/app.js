@@ -525,22 +525,44 @@ function navigateTo(pageName, pushHash = true) {
 // Header scroll separation, compact progress hairline, Scroll-to-Top & 60fps scroll boost shield
 let scrollIdleTimer = null;
 let scrollUiRaf = false;
+let cachedScrollRange = 1;
+let lastHeaderScrolled = null;
+let lastTopBtnVisible = null;
+
+function refreshCachedScrollRange() {
+  cachedScrollRange = Math.max(1, (document.documentElement.scrollHeight || 0) - window.innerHeight);
+}
+window.addEventListener('resize', refreshCachedScrollRange, { passive: true });
+if (typeof ResizeObserver !== 'undefined') {
+  window.addEventListener('DOMContentLoaded', () => {
+    refreshCachedScrollRange();
+    try {
+      new ResizeObserver(refreshCachedScrollRange).observe(document.body);
+    } catch (e) {}
+  });
+}
+
 function syncScrollChromeUI() {
   scrollUiRaf = false;
   const y = window.scrollY || 0;
-  const header = document.getElementById('siteHeader');
-  if (header) header.classList.toggle('is-scrolled', y > 18);
+  const isScrolled = y > 18;
+  if (isScrolled !== lastHeaderScrolled) {
+    lastHeaderScrolled = isScrolled;
+    const header = document.getElementById('siteHeader');
+    if (header) header.classList.toggle('is-scrolled', isScrolled);
+  }
 
   const prog = document.getElementById('headerScrollProgress');
   if (prog) {
-    const docH = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
-    const pct = Math.max(0, Math.min(1, y / docH));
+    const pct = Math.max(0, Math.min(1, y / cachedScrollRange));
     prog.style.transform = `scaleX(${pct.toFixed(4)})`;
   }
 
-  const topBtn = document.getElementById('scrollToTopBtn');
-  if (topBtn) {
-    topBtn.classList.toggle('is-visible', y > 520 && !document.body.classList.contains('player-open'));
+  const topVisible = y > 520 && !document.body.classList.contains('player-open');
+  if (topVisible !== lastTopBtnVisible) {
+    lastTopBtnVisible = topVisible;
+    const topBtn = document.getElementById('scrollToTopBtn');
+    if (topBtn) topBtn.classList.toggle('is-visible', topVisible);
   }
 }
 
@@ -1274,7 +1296,7 @@ function updateHeroBanner(anime, animateSwap = false) {
           type="button"
           onclick="selectHeroSlide(${idx})"
           data-active="${active}"
-          class="hero-slide-thumb shrink-0 w-44 sm:w-52 p-2 rounded-xl bg-black/55 backdrop-blur-md border ${active ? 'border-brand-400' : 'border-white/10'} flex items-center gap-2.5 text-left cursor-pointer"
+          class="hero-slide-thumb shrink-0 w-44 sm:w-52 p-2 rounded-xl bg-[#09090b]/84 border ${active ? 'border-brand-400' : 'border-white/10'} flex items-center gap-2.5 text-left cursor-pointer"
         >
           <img src="${escapeHtml(slide.poster)}" onerror="this.src='${POSTER_FALLBACK_SVG}'" alt="" class="w-8 h-11 rounded-md object-cover shrink-0" />
           <div class="min-w-0 flex-1">
@@ -3238,7 +3260,7 @@ function renderEpisodesRibbon(total, activeEp, syncRangeToActive = true) {
           <div class="relative aspect-video bg-dark-900 overflow-hidden">
             <img src="${escapeHtml(previewUrl)}" onerror="this.src='${POSTER_FALLBACK_SVG}'" alt="" loading="lazy" decoding="async" class="w-full h-full object-cover ${imgPos} group-hover:scale-105 transition-transform duration-300" />
             <div class="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/85 via-black/15 to-black/20"></div>
-            <span class="absolute top-2 left-2 px-2 py-0.5 rounded-md text-[10px] font-bold tabular-nums ${isCurrent ? 'bg-brand-600 text-white shadow' : 'bg-black/75 backdrop-blur-sm text-zinc-100 border border-white/10'}">${isCurrent ? `▶ Эп. ${i}` : `Эп. ${i}`}</span>
+            <span class="absolute top-2 left-2 px-2 py-0.5 rounded-md text-[10px] font-bold tabular-nums ${isCurrent ? 'bg-brand-600 text-white shadow' : 'bg-[#09090b]/84 text-zinc-100 border border-white/10'}">${isCurrent ? `▶ Эп. ${i}` : `Эп. ${i}`}</span>
             ${isWatched ? `<span class="absolute top-2 right-2 w-5 h-5 rounded-full bg-emerald-500/90 text-black flex items-center justify-center shadow" title="Просмотрено"><svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg></span>` : ''}
             ${durStr ? `<span class="absolute bottom-2 right-2 px-1.5 py-0.5 rounded bg-black/80 text-[10px] font-mono text-zinc-200 tabular-nums">${escapeHtml(durStr)}</span>` : ''}
             ${showProg > 0 ? `<div class="absolute bottom-0 inset-x-0 h-[3px] bg-white/15"><div class="h-full bg-brand-500" style="width:${showProg}%"></div></div>` : ''}
@@ -3833,7 +3855,7 @@ function startAmbilightLoop() {
       stopAmbilightLoop();
       return;
     }
-    if (!corsBlocked && !video.paused && video.readyState >= 2 && now - lastSample > 140) {
+    if (!corsBlocked && !video.paused && video.readyState >= 2 && now - lastSample > 260) {
       lastSample = now;
       try {
         ctx.drawImage(video, 0, 0, 16, 9);
@@ -3847,12 +3869,13 @@ function startAmbilightLoop() {
         }
         if (count > 0) {
           const tr = r / count, tg = g / count, tb = b / count;
-          state.ambilightRgb = [
-            state.ambilightRgb[0] + (tr - state.ambilightRgb[0]) * 0.22,
-            state.ambilightRgb[1] + (tg - state.ambilightRgb[1]) * 0.22,
-            state.ambilightRgb[2] + (tb - state.ambilightRgb[2]) * 0.22
-          ];
-          setAmbilightRgb(...state.ambilightRgb);
+          const nr = state.ambilightRgb[0] + (tr - state.ambilightRgb[0]) * 0.25;
+          const ng = state.ambilightRgb[1] + (tg - state.ambilightRgb[1]) * 0.25;
+          const nb = state.ambilightRgb[2] + (tb - state.ambilightRgb[2]) * 0.25;
+          if (Math.abs(nr - state.ambilightRgb[0]) > 2.5 || Math.abs(ng - state.ambilightRgb[1]) > 2.5 || Math.abs(nb - state.ambilightRgb[2]) > 2.5) {
+            state.ambilightRgb = [nr, ng, nb];
+            setAmbilightRgb(nr, ng, nb);
+          }
         }
       } catch (err) {
         corsBlocked = true;
@@ -5904,7 +5927,7 @@ function renderContinueWatching() {
           />
           <div class="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#09090b] via-[#09090b]/30 to-black/25"></div>
 
-          <span class="absolute top-2.5 left-2.5 px-2.5 py-1 rounded-lg bg-black/75 backdrop-blur-md border border-white/15 text-[11px] font-bold text-white tabular-nums">
+          <span class="absolute top-2.5 left-2.5 px-2.5 py-1 rounded-lg bg-[#09090b]/84 border border-white/15 text-[11px] font-bold text-white tabular-nums">
             Серия ${Number(h.episode) || 1}
           </span>
 
