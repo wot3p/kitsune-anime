@@ -1389,7 +1389,7 @@ function getStaticCommandActions() {
     { group: 'Навигация', title: 'Подбор ИИ по вайбу', sub: 'Поиск по тропам и исключениям', run: () => navigateTo('ai') },
     { group: 'Навигация', title: 'Персональный Тир-лист', sub: 'Ранги S / A / B / C с экспортом в PNG', run: () => navigateTo('tierlist') },
     { group: 'Навигация', title: 'Студия дизайна и плеера', sub: '52 темы, авто-скип ОП, радио, озвучка по умолчанию', run: () => navigateTo('settings') },
-    { group: 'Действия', title: 'Зимняя ночь · Снег (вкл/выкл)', sub: 'Тёмный обсидиан и плавный 60 FPS снег', dot: '#e2e8f0', run: () => toggleWinterObsidianPreset() },
+    { group: 'Действия', title: 'Снег поверх всех тем и поиска (вкл/выкл)', sub: 'Плавный 60 FPS снег на любой теме', dot: '#e2e8f0', run: () => toggleGlobalSnowOverlay() },
     { group: 'Действия', title: 'Импорт списка с Shikimori / MAL', sub: 'Перенести просмотренное за 1 клик', run: () => { navigateTo('profile'); switchProfileTab('auth'); } },
     { group: 'Действия', title: 'Включить / выключить живое радио', sub: 'Nightwave Plaza / LISTEN.moe', run: () => toggleLofiRadio() },
     { group: 'Действия', title: 'Озвучка по умолчанию: AniDUB', sub: 'Автовыбор AniDUB в плеере', run: () => { updatePlayerPreference('preferredVoice', 'anidub'); syncSettingsUI(); } },

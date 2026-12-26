@@ -5,49 +5,49 @@
 
     const DESIGN_THEMES = {
       default: {
-        name: 'Багровый неон',
-        short: 'Неон',
-        desc: 'Кибер-стекло и алое северное сияние',
-        watermark: '狐 // NEON',
-        badgeText: 'CYBER GLASS • 60 FPS HLS',
+        name: 'Обсидиан',
+        short: 'Обсидиан',
+        desc: 'Матовый графит и спокойный кинозал без неона',
+        watermark: '狐 // KITSUNE',
+        badgeText: 'CINEMA EDITION • 60 FPS',
         arch: 'default',
-        dot: '#f43f5e',
-        bg: '#07080b',
-        surface: '#0c0f17',
-        surface2: '#141824',
-        glow: 'rgba(244, 63, 94, 0.24)',
-        secondary: 'rgba(99, 102, 241, 0.14)',
-        cardRadius: '1rem',
-        panelRadius: '1.5rem',
-        btnRadius: '0.75rem',
-        border: 'rgba(244, 63, 94, 0.24)',
+        dot: '#e4e4e7',
+        bg: '#09090b',
+        surface: '#111114',
+        surface2: '#18181c',
+        glow: 'rgba(255, 255, 255, 0.03)',
+        secondary: 'rgba(255, 255, 255, 0.015)',
+        cardRadius: '0.875rem',
+        panelRadius: '1.25rem',
+        btnRadius: '0.625rem',
+        border: 'rgba(255, 255, 255, 0.08)',
         font: "'Outfit', 'Inter', sans-serif",
-        pattern: 'radial-gradient(ellipse 85% 45% at 50% -10%, rgba(244, 63, 94, 0.20), transparent 70%)',
+        pattern: 'linear-gradient(180deg, rgba(255, 255, 255, 0.025) 0%, transparent 28%)',
         patternSize: '100% 100%',
-        b300: '#fda4af', b400: '#fb7185', b500: '#f43f5e', b600: '#e11d48'
+        b300: '#f3b0a8', b400: '#df6458', b500: '#c83e36', b600: '#ad2e27'
       },
       winter_obsidian: {
-        name: 'Зимняя ночь · Снег',
+        name: 'Зимняя ночь',
         short: 'Зима',
-        desc: 'Тёмный обсидиан, лёгкий иней и плавный 60 FPS снег',
+        desc: 'Глубокий обсидиан, лунный иней и тихая зима',
         watermark: '雪 // WINTER',
-        badgeText: 'OBSIDIAN SNOW • 60 FPS',
+        badgeText: 'OBSIDIAN WINTER • 60 FPS',
         arch: 'default',
         morph: 'winter_obsidian',
-        dot: '#e2e8f0',
-        bg: '#07080d',
-        surface: '#0c0f16',
-        surface2: '#131722',
-        glow: 'rgba(226, 232, 240, 0.14)',
-        secondary: 'rgba(244, 63, 94, 0.10)',
-        cardRadius: '1rem',
-        panelRadius: '1.5rem',
-        btnRadius: '0.75rem',
-        border: 'rgba(226, 232, 240, 0.16)',
+        dot: '#cbd5e1',
+        bg: '#08090e',
+        surface: '#0f1219',
+        surface2: '#161a24',
+        glow: 'rgba(226, 232, 240, 0.06)',
+        secondary: 'rgba(203, 213, 225, 0.03)',
+        cardRadius: '0.875rem',
+        panelRadius: '1.25rem',
+        btnRadius: '0.625rem',
+        border: 'rgba(226, 232, 240, 0.12)',
         font: "'Outfit', 'Inter', sans-serif",
-        pattern: 'radial-gradient(ellipse 85% 42% at 50% -12%, rgba(226, 232, 240, 0.12), transparent 68%), radial-gradient(ellipse 55% 35% at 88% 8%, rgba(225, 29, 72, 0.08), transparent 65%)',
+        pattern: 'radial-gradient(ellipse 85% 38% at 50% -14%, rgba(226, 232, 240, 0.09), transparent 66%)',
         patternSize: '100% 100%',
-        b300: '#fda4af', b400: '#fb7185', b500: '#e11d48', b600: '#be123c'
+        b300: '#f3b0a8', b400: '#df6458', b500: '#c83e36', b600: '#ad2e27'
       },
       cat: {
         name: 'Манэки-нэко',
@@ -1119,11 +1119,11 @@
 
     const UI_MORPH_PRESETS = {
       spatial: {
-        name: 'Spatial Cyber-Glass',
+        name: 'Обсидиан · Чистый кинозал',
         themeKey: 'default',
-        bgMode: 'aurora',
-        watermark: '狐 // NEON',
-        pill: 'SPATIAL GLASS • 60 FPS HLS'
+        bgMode: 'minimal',
+        watermark: '狐 // KITSUNE',
+        pill: 'CINEMA EDITION • 60 FPS'
       },
       winter_obsidian: {
         name: 'Зимняя ночь // Obsidian Snow',
@@ -1383,7 +1383,8 @@
       const layer = document.getElementById('seasonParticlesLayer');
       if (!layer) return;
       const reducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-      if (season === 'winter_obsidian' || state.siteSettings.smoothAnim === false || reducedMotion) {
+      const globalSnowOn = typeof state !== 'undefined' && state.siteSettings && state.siteSettings.snowOverlay !== false;
+      if (globalSnowOn || season === 'winter_obsidian' || season === 'default' || state.siteSettings.smoothAnim === false || reducedMotion) {
         layer.innerHTML = '';
         return;
       }
@@ -1444,7 +1445,8 @@
       const cv = document.createElement('canvas');
       cv.id = 'winterSnowCanvas';
       cv.setAttribute('aria-hidden', 'true');
-      cv.style.cssText = 'position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;z-index:35;opacity:0;transition:opacity 0.45s ease;';
+      // z-index: 80 floats snow delicately over ALL themes, header, live search dropdown & Ctrl+K palette (pointer-events:none; hidden when player-open)
+      cv.style.cssText = 'position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;z-index:80;opacity:0;transition:opacity 0.4s ease;';
       document.body.appendChild(cv);
 
       const ctx = cv.getContext('2d', { alpha: true });
@@ -1574,8 +1576,18 @@
       if (!reduced) st.raf = requestAnimationFrame(tick);
     }
 
+    function syncGlobalSnowOverlay(forceRestart = false) {
+      const enabled = typeof state === 'undefined' || !state.siteSettings || state.siteSettings.snowOverlay !== false;
+      if (enabled) {
+        if (forceRestart || !obsidianSnowState || !document.getElementById('winterSnowCanvas')) {
+          startObsidianSnow();
+        }
+      } else {
+        stopObsidianSnow();
+      }
+    }
+
     function stopShaderBg() {
-      stopObsidianSnow();
       if (!shaderBgState) return;
       cancelAnimationFrame(shaderBgState.raf);
       document.removeEventListener('visibilitychange', shaderBgState.onVis);
@@ -3497,17 +3509,16 @@ function renderAnimeUniverseBackdropAndEmblem(themeKey, morphKey) {
   if (stage && (activeKey === 'winter_obsidian' || themeKey === 'winter_obsidian')) {
     stage.innerHTML = `
       <div style="position:absolute;inset:0;background:
-        radial-gradient(ellipse 85% 42% at 50% -8%, rgba(226, 232, 240, 0.11) 0%, rgba(148, 163, 184, 0.04) 48%, transparent 74%),
-        radial-gradient(ellipse 52% 36% at 14% 96%, rgba(225, 29, 72, 0.075) 0%, transparent 68%),
-        radial-gradient(ellipse 48% 34% at 88% 12%, rgba(203, 213, 225, 0.06) 0%, transparent 65%),
-        linear-gradient(180deg, #07080d 0%, #0a0c14 50%, #06070b 100%);"></div>
+        radial-gradient(ellipse 85% 40% at 50% -10%, rgba(226, 232, 240, 0.09) 0%, rgba(148, 163, 184, 0.03) 48%, transparent 74%),
+        linear-gradient(180deg, #08090e 0%, #0b0d14 50%, #07080c 100%);"></div>
     `;
-    startObsidianSnow();
+    syncGlobalSnowOverlay();
     return;
   }
-  if (_renderV8Backdrop(themeKey, morphKey)) return;
-  if (_renderV5Backdrop(themeKey, morphKey)) return;
-  if (_renderV13Backdrop(themeKey, morphKey)) return;
-  if (_renderV10Backdrop(themeKey, morphKey)) return;
+  if (_renderV8Backdrop(themeKey, morphKey)) { syncGlobalSnowOverlay(); return; }
+  if (_renderV5Backdrop(themeKey, morphKey)) { syncGlobalSnowOverlay(); return; }
+  if (_renderV13Backdrop(themeKey, morphKey)) { syncGlobalSnowOverlay(); return; }
+  if (_renderV10Backdrop(themeKey, morphKey)) { syncGlobalSnowOverlay(); return; }
   _renderBaseBackdrop(themeKey, morphKey);
+  syncGlobalSnowOverlay();
 }

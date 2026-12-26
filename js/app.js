@@ -334,13 +334,14 @@ const state = {
     autoNextEp: true,
     ambilight: true,
     avatarFrame: '',
-    bgMode: 'aurora',
+    snowOverlay: true,
+    bgMode: 'minimal',
     eveningCozyGlow: false,
-    posterBgOpacity: 38,
-    cursorAura: true,
+    posterBgOpacity: 0,
+    cursorAura: false,
     cardLayout: 'posters',
     btnStyle: 'default',
-    customTheme: { accent: '#f43f5e', bg: '#07080b', arch: 'default' }
+    customTheme: { accent: '#c83e36', bg: '#09090b', arch: 'default' }
   }
 };
 
@@ -671,10 +672,12 @@ function updateHeroBanner(anime, animateSwap = false) {
   const metaText = document.getElementById('heroThemePillText');
   const dots = document.getElementById('heroDotsBar');
 
-  const cover = anime.backgroundCover || anime.poster || POSTER_FALLBACK_SVG;
+  const cover = anime.backgroundCover || anime.posterFull || anime.poster || POSTER_FALLBACK_SVG;
   if (bg) {
     bg.onerror = () => { bg.src = anime.poster || POSTER_FALLBACK_SVG; };
     bg.src = cover;
+    bg.classList.toggle('object-center', Boolean(anime.backgroundCover));
+    bg.classList.toggle('object-top', !anime.backgroundCover);
     if (animateSwap || changed) triggerElementPulse(bg, 'hero-poster-swap');
   }
   if (ambientPoster && anime.poster) ambientPoster.src = anime.poster;
@@ -789,9 +792,10 @@ async function fetchYaniJson(path, timeoutMs = 6000, skipCache = false) {
 function normalizeYaniAnime(r) {
   if (!r || !r.anime_id) return null;
   const p = r.poster || {};
-  let posterUrl = p.huge || p.big || p.fullsize || p.medium || p.small || '';
-  if (posterUrl.startsWith('//')) posterUrl = 'https:' + posterUrl;
-  if (!posterUrl) posterUrl = POSTER_FALLBACK_SVG;
+  // Prefer crisp high-res AVIF mega (570x800) / fullsize (1200x1694) over low-res huge/big/medium
+  const resolveYaniImg = (u) => (!u ? '' : (u.startsWith('//') ? 'https:' + u : u));
+  const posterUrl = resolveYaniImg(p.mega || p.fullsize || p.huge || p.big || p.medium || p.small) || POSTER_FALLBACK_SVG;
+  const posterFullUrl = resolveYaniImg(p.fullsize || p.mega || p.huge || p.big) || posterUrl;
 
   const malId = Number(r.remote_ids?.myanimelist_id || r.remote_ids?.shikimori_id) || null;
   // Reuse existing AniLibria/saved ID if already registered with same MAL ID (zero duplicates for existing users!)
@@ -854,6 +858,7 @@ function normalizeYaniAnime(r) {
     favoritesCount: existingMatch?.favoritesCount || Math.round((Number(r.views) || 0) / 100),
     genres: genres.length ? genres : (existingMatch?.genres || ['Аниме']),
     poster: posterUrl,
+    posterFull: posterFullUrl,
     backgroundCover: existingMatch?.backgroundCover || '',
     desc: cleanDesc || existingMatch?.desc || '',
     isOngoing: statusAlias === 'ongoing',
@@ -985,6 +990,41 @@ function buildFullCatalogYaniPath(page) {
   return `/anime?${params.join('&')}`;
 }
 
+async function enrichHeroBannersFromAniList(slides) {
+  if (!Array.isArray(slides) || !slides.length) return;
+  const malIds = slides.map(s => Number(s?.malId)).filter(id => Number.isFinite(id) && id > 0);
+  if (!malIds.length) return;
+  const gql = `query ($ids: [Int]) {
+    Page(perPage: 10) {
+      media(idMal_in: $ids, type: ANIME) {
+        idMal
+        bannerImage
+        coverImage { extraLarge }
+      }
+    }
+  }`;
+  const data = await fetchAniListGraphQL(gql, { ids: malIds }, `hero_banners_${malIds.join('_')}`);
+  const media = data?.Page?.media;
+  if (!Array.isArray(media) || !media.length) return;
+  const byMal = new Map(media.map(m => [Number(m.idMal), m]));
+  let updatedActive = false;
+  slides.forEach(s => {
+    const m = byMal.get(Number(s?.malId));
+    if (!m) return;
+    if (m.bannerImage) s.backgroundCover = m.bannerImage;
+    if (m.coverImage?.extraLarge && !s.posterFull) s.posterFull = m.coverImage.extraLarge;
+    if (state.heroAnime && state.heroAnime.id === s.id && m.bannerImage) updatedActive = true;
+  });
+  if (updatedActive && state.heroAnime) {
+    const bg = document.getElementById('heroPosterBg');
+    if (bg && state.heroAnime.backgroundCover) {
+      bg.src = state.heroAnime.backgroundCover;
+      bg.classList.add('object-center');
+      bg.classList.remove('object-top');
+    }
+  }
+}
+
 async function fetchAniLibriaCatalog(page = 1, append = false) {
   if (state.isFetchingMore) return;
   if (state.feedTab === 'mylist') {
@@ -1037,6 +1077,7 @@ async function fetchAniLibriaCatalog(page = 1, append = false) {
             state.heroSlides = heroCandidates;
             state.heroIndex = 0;
             updateHeroBanner(heroCandidates[0]);
+            enrichHeroBannersFromAniList(heroCandidates);
           }
         }
       }
@@ -1417,11 +1458,11 @@ function handleSearchInput(query) {
       }
 
       dd.innerHTML = `
-        <div class="px-4 py-2.5 bg-[#121624] border-b border-white/10 flex items-center justify-between text-xs">
+        <div class="px-4 py-2.5 bg-[#16161b] border-b border-white/[0.08] flex items-center justify-between text-xs">
           <span class="font-bold text-zinc-200 tabular-nums">Найдено: ${merged.length}</span>
           <span class="text-zinc-400">Полная база · AniDUB / AniLibria</span>
         </div>
-        <div class="bg-[#0b0e16] divide-y divide-white/[0.05] p-1.5">
+        <div class="bg-[#101014] divide-y divide-white/[0.05] p-1.5">
           ${merged.slice(0, 8).map(a => {
             const safeId = escapeHtml(a.id);
             const isFav = isAnimeFavorite(a.id);
@@ -1430,7 +1471,7 @@ function handleSearchInput(query) {
                 onclick="openAnimeById('${safeId}'); document.getElementById('liveSearchDropdown').classList.add('hidden');"
                 class="group flex items-center gap-3.5 p-2.5 rounded-xl hover:bg-white/[0.06] transition-colors cursor-pointer"
               >
-                <img src="${escapeHtml(a.poster)}" onerror="this.src='${POSTER_FALLBACK_SVG}'" alt="" class="w-12 h-16 rounded-lg object-cover shrink-0 bg-dark-800" />
+                <img src="${escapeHtml(a.poster)}" onerror="this.src='${POSTER_FALLBACK_SVG}'" alt="" decoding="async" class="w-12 h-16 rounded-lg object-cover shrink-0 bg-dark-800" />
                 <div class="min-w-0 flex-1 space-y-0.5">
                   <div class="font-display font-bold text-[13px] text-white group-hover:text-brand-300 truncate">
                     ${highlightSearchMatch(getAnimeDisplayTitle(a), q)}
@@ -1444,7 +1485,7 @@ function handleSearchInput(query) {
                   type="button"
                   data-fav-btn="${safeId}"
                   onclick="toggleFavoriteById(event, '${safeId}')"
-                  class="w-8 h-8 rounded-lg ${isFav ? 'bg-rose-600/80 text-white' : 'bg-white/[0.06] hover:bg-rose-500/30 text-zinc-300'} flex items-center justify-center shrink-0 cursor-pointer"
+                  class="w-8 h-8 rounded-lg ${isFav ? 'bg-rose-600/80 text-white' : 'bg-white/[0.06] hover:bg-white/[0.14] text-zinc-300'} flex items-center justify-center shrink-0 cursor-pointer"
                 >${isFav ? HEART_SVG_FILLED : HEART_SVG_OUTLINE}</button>
               </div>
             `;
@@ -2210,7 +2251,7 @@ function renderEpisodesRibbon(total, activeEp) {
     ribbon.innerHTML = eps.map((epObj, idx) => {
       const ord = epObj.ordinal || (idx + 1);
       const isCurrent = ord === activeEp;
-      const previewPath = epObj.preview?.optimized?.thumbnail || epObj.preview?.thumbnail || epObj.preview?.preview || '';
+      const previewPath = epObj.preview?.optimized?.preview || epObj.preview?.preview || epObj.preview?.optimized?.src || epObj.preview?.src || epObj.preview?.optimized?.thumbnail || epObj.preview?.thumbnail || '';
       const previewUrl = previewPath ? resolveAniLibriaAssetUrl(previewPath) : (state.currentAnime?.poster || POSTER_FALLBACK_SVG);
       const epName = epObj.name || `Серия ${ord}`;
       const durStr = epObj.duration ? formatClockTime(epObj.duration) : '';
@@ -3155,7 +3196,7 @@ async function loadAniListEnrichmentForModal(anime) {
               mediaRecommendation {
                 id idMal averageScore startDate { year } episodes
                 title { romaji english }
-                coverImage { large }
+                coverImage { extraLarge large }
                 genres
               }
             }
@@ -3174,7 +3215,7 @@ async function loadAniListEnrichmentForModal(anime) {
               mediaRecommendation {
                 id idMal averageScore startDate { year } episodes
                 title { romaji english }
-                coverImage { large }
+                coverImage { extraLarge large }
                 genres
               }
             }
@@ -3493,7 +3534,7 @@ async function renderModalSimilarFromAniList(recNodes) {
         onclick="openAnimeBySearchQuery('${safeTitleJs}')"
         class="p-2.5 rounded-2xl bg-dark-800/80 hover:bg-dark-800 border border-white/10 hover:border-brand-500/50 transition-colors cursor-pointer flex items-center gap-3 group"
       >
-        <img src="${escapeHtml(m.coverImage?.large || POSTER_FALLBACK_SVG)}" onerror="this.src='${POSTER_FALLBACK_SVG}'" alt="" class="w-12 h-16 rounded-lg object-cover shrink-0" />
+        <img src="${escapeHtml(m.coverImage?.extraLarge || m.coverImage?.large || POSTER_FALLBACK_SVG)}" onerror="this.src='${POSTER_FALLBACK_SVG}'" alt="" decoding="async" class="w-12 h-16 rounded-lg object-cover shrink-0" />
         <div class="min-w-0 flex-1 space-y-0.5">
           <div class="text-xs font-bold text-white line-clamp-2 group-hover:text-brand-300 leading-tight">${escapeHtml(title)}</div>
           <div class="text-[11px] text-amber-300 font-semibold tabular-nums">${score ? '★ ' + score : ''} ${m.startDate?.year || ''}</div>
@@ -3949,7 +3990,7 @@ async function runAiMoodPick(preset) {
           // Resolve real posters & real scores from AniList in parallel!
           const enriched = await Promise.all(picks.map(async p => {
             const al = await fetchAniListGraphQL(
-              `query ($s: String) { Media(search: $s, type: ANIME) { averageScore startDate { year } episodes coverImage { large } studios(isMain:true){nodes{name}} } }`,
+              `query ($s: String) { Media(search: $s, type: ANIME) { averageScore startDate { year } episodes bannerImage coverImage { extraLarge large } studios(isMain:true){nodes{name}} } }`,
               { s: p.title_en || p.title_ru },
               `ai_pick_${p.title_en || p.title_ru}`
             );
@@ -3957,7 +3998,8 @@ async function runAiMoodPick(preset) {
             return {
               title: p.title_ru || p.title_en,
               altTitle: p.title_en || '',
-              poster: m?.coverImage?.large || POSTER_FALLBACK_SVG,
+              poster: m?.bannerImage || m?.coverImage?.extraLarge || m?.coverImage?.large || POSTER_FALLBACK_SVG,
+              isWidePoster: Boolean(m?.bannerImage),
               score: m?.averageScore ? (m.averageScore / 10).toFixed(1) : '',
               year: m?.startDate?.year || '',
               studio: m?.studios?.nodes?.[0]?.name || '',
@@ -3993,7 +4035,8 @@ async function runAiMoodPick(preset) {
       media(${argParts.join(', ')}) {
         id idMal averageScore startDate { year } episodes
         title { romaji english }
-        coverImage { large }
+        bannerImage
+        coverImage { extraLarge large }
         genres
         tags { name rank }
         studios(isMain: true) { nodes { name } }
@@ -4007,7 +4050,7 @@ async function runAiMoodPick(preset) {
 
   // Broaden if combination was too strict
   if (!mediaList.length && filters.tag_in.length) {
-    const fallbackGql = `query { Page(perPage: 6) { media(type: ANIME, sort: SCORE_DESC${filters.genre_in.length ? `, genre_in: ${JSON.stringify(filters.genre_in)}` : ''}${filters.genre_not_in.length ? `, genre_not_in: ${JSON.stringify(filters.genre_not_in)}` : ''}) { id idMal averageScore startDate { year } episodes title { romaji english } coverImage { large } genres studios(isMain: true) { nodes { name } } description(asHtml: false) } } }`;
+    const fallbackGql = `query { Page(perPage: 6) { media(type: ANIME, sort: SCORE_DESC${filters.genre_in.length ? `, genre_in: ${JSON.stringify(filters.genre_in)}` : ''}${filters.genre_not_in.length ? `, genre_not_in: ${JSON.stringify(filters.genre_not_in)}` : ''}) { id idMal averageScore startDate { year } episodes title { romaji english } bannerImage coverImage { extraLarge large } genres studios(isMain: true) { nodes { name } } description(asHtml: false) } } }`;
     const fb = await fetchAniListGraphQL(fallbackGql);
     mediaList = fb?.Page?.media || [];
   }
@@ -4022,7 +4065,8 @@ async function runAiMoodPick(preset) {
   const cards = mediaList.slice(0, 6).map(m => ({
     title: m.title?.english || m.title?.romaji || 'Anime',
     altTitle: m.title?.romaji || '',
-    poster: m.coverImage?.large || POSTER_FALLBACK_SVG,
+    poster: m.bannerImage || m.coverImage?.extraLarge || m.coverImage?.large || POSTER_FALLBACK_SVG,
+    isWidePoster: Boolean(m.bannerImage),
     score: m.averageScore ? (m.averageScore / 10).toFixed(1) : '',
     year: m.startDate?.year || '',
     studio: m.studios?.nodes?.[0]?.name || '',
@@ -4045,7 +4089,7 @@ function renderCuratorCards(cards) {
     return `
       <div onclick="openAnimeBySearchQuery('${searchName}')" class="bg-dark-800 border border-white/10 hover:border-brand-500/70 rounded-2xl overflow-hidden cursor-pointer transition-colors flex flex-col group shadow-xl">
         <div class="relative h-56 overflow-hidden bg-dark-900">
-          <img src="${escapeHtml(c.poster)}" onerror="this.src='${POSTER_FALLBACK_SVG}'" alt="" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" />
+          <img src="${escapeHtml(c.poster)}" onerror="this.src='${POSTER_FALLBACK_SVG}'" alt="" decoding="async" class="w-full h-full object-cover ${c.isWidePoster ? 'object-center' : 'object-top'} group-hover:scale-105 transition-transform duration-500" />
           <div class="absolute inset-0 bg-gradient-to-t from-black/90 via-black/25 to-transparent"></div>
           ${c.score ? `<span class="absolute top-2.5 right-2.5 px-2 py-0.5 rounded-lg bg-black/80 text-amber-300 text-xs font-bold tabular-nums">★ ${escapeHtml(c.score)}</span>` : ''}
           <div class="absolute bottom-2.5 left-3 right-3 text-[11px] font-semibold text-zinc-200 truncate">
@@ -6113,36 +6157,47 @@ function toggleSmoothAnimations(enabled) {
   persistSiteSettings();
   document.body.classList.toggle('anim-60fps', state.siteSettings.smoothAnim);
   renderSeasonParticles(state.siteSettings.seasonTheme || 'default');
-  if (state.siteSettings.seasonTheme === 'winter_obsidian' || state.siteSettings.uiMorph === 'winter_obsidian') {
-    renderAnimeUniverseBackdropAndEmblem(state.siteSettings.seasonTheme, state.siteSettings.uiMorph);
-  }
+  if (typeof syncGlobalSnowOverlay === 'function') syncGlobalSnowOverlay(true);
+}
+
+function toggleGlobalSnowOverlay(forceVal) {
+  const next = typeof forceVal === 'boolean' ? forceVal : (state.siteSettings.snowOverlay === false);
+  state.siteSettings.snowOverlay = next;
+  persistSiteSettings();
+  syncWinterQuickToggleUI();
+  renderSeasonParticles(state.siteSettings.seasonTheme || 'default');
+  if (typeof syncGlobalSnowOverlay === 'function') syncGlobalSnowOverlay(true);
+  showToast(next ? 'Снег включён поверх всех тем и поиска' : 'Снег выключен');
 }
 
 function toggleWinterObsidianPreset() {
-  const isWinter = state.siteSettings.seasonTheme === 'winter_obsidian' || state.siteSettings.uiMorph === 'winter_obsidian';
-  if (isWinter) {
-    applySeasonTheme('default', true);
-    setBackgroundMode('aurora', false);
-  } else {
-    applySeasonTheme('winter_obsidian', true);
-    setBackgroundMode('minimal', false);
-  }
-  document.getElementById('themeMiniMenuDropdown')?.classList.add('hidden');
+  toggleGlobalSnowOverlay();
 }
 
 function syncWinterQuickToggleUI() {
-  const isWinter = state.siteSettings.seasonTheme === 'winter_obsidian' || state.siteSettings.uiMorph === 'winter_obsidian';
+  const isSnow = state.siteSettings.snowOverlay !== false;
   const btn = document.getElementById('winterSnowQuickBtn');
   const st = document.getElementById('winterSnowQuickState');
+  const hdrBtn = document.getElementById('snowHeaderBtn');
+  const chk = document.getElementById('snowOverlayToggle');
   if (btn) {
-    btn.classList.toggle('border-slate-200/45', isWinter);
-    btn.classList.toggle('bg-[#161c2a]', isWinter);
+    btn.classList.toggle('border-white/25', isSnow);
+    btn.classList.toggle('bg-white/[0.11]', isSnow);
   }
   if (st) {
-    st.textContent = isWinter ? 'Вкл' : 'Выкл';
-    st.classList.toggle('text-emerald-300', isWinter);
-    st.classList.toggle('text-slate-400', !isWinter);
+    st.textContent = isSnow ? 'Вкл' : 'Выкл';
+    st.classList.toggle('text-emerald-300', isSnow);
+    st.classList.toggle('text-zinc-500', !isSnow);
   }
+  if (hdrBtn) {
+    hdrBtn.classList.toggle('bg-white/[0.11]', isSnow);
+    hdrBtn.classList.toggle('border-white/25', isSnow);
+    hdrBtn.classList.toggle('text-white', isSnow);
+    hdrBtn.classList.toggle('bg-white/[0.04]', !isSnow);
+    hdrBtn.classList.toggle('border-white/10', !isSnow);
+    hdrBtn.classList.toggle('text-zinc-500', !isSnow);
+  }
+  if (chk) chk.checked = isSnow;
 }
 
 function renderThemeSelectors() {
@@ -6271,6 +6326,7 @@ function applySeasonTheme(season, notify = true) {
   root.setProperty('--bg-pattern-size', theme.patternSize || '100% 100%');
 
   document.body.setAttribute('data-theme-arch', theme.arch || 'default');
+  document.body.setAttribute('data-season-theme', state.siteSettings.seasonTheme);
   document.body.style.backgroundColor = theme.bg;
 
   // Properly reset ANY previous morph when switching to a non-morph theme (fixes stuck morph bug!)
@@ -6374,7 +6430,7 @@ function setBackgroundMode(mode, notify = true) {
   const headerLabel = document.getElementById('bgModeHeaderLabel');
 
   if (headerLabel) headerLabel.textContent = BG_MODE_META[m].label;
-  if (orbs) orbs.style.opacity = m === 'minimal' ? '0.12' : '1';
+  if (orbs) orbs.style.opacity = m === 'minimal' ? '0' : '1';
   if (grid) grid.classList.toggle('bg-layer-active', m === 'cybergrid');
   if (seigaiha) seigaiha.classList.toggle('bg-layer-active', m === 'seigaiha');
   if (twilight) twilight.classList.toggle('bg-layer-active', m === 'twilight');
@@ -6485,11 +6541,12 @@ function syncSettingsUI() {
   const setVal = (id, v) => { const el = document.getElementById(id); if (el) el.value = v; };
   const setChk = (id, v) => { const el = document.getElementById(id); if (el) el.checked = Boolean(v); };
 
-  setVal('customAccentPicker', ct.accent || '#f43f5e');
-  setVal('customBgPicker', ct.bg || '#07080b');
+  setVal('customAccentPicker', ct.accent || '#c83e36');
+  setVal('customBgPicker', ct.bg || '#09090b');
   setVal('customArchSelect', ct.arch || 'default');
-  setVal('posterBlurSlider', s.posterBgOpacity ?? 38);
-  setChk('cursorAuraToggle', s.cursorAura !== false);
+  setVal('posterBlurSlider', s.posterBgOpacity ?? 0);
+  setChk('snowOverlayToggle', s.snowOverlay !== false);
+  setChk('cursorAuraToggle', Boolean(s.cursorAura));
   setChk('smoothAnimToggle', s.smoothAnim !== false);
   setVal('settingPreferredVoice', s.preferredVoice || 'anilibria');
   setVal('settingDefaultQuality', s.defaultQuality || '720');
@@ -6526,6 +6583,19 @@ document.addEventListener('visibilitychange', () => {
 
 window.addEventListener('DOMContentLoaded', () => {
   loadUserScopedData();
+  // One-time visual default migration: upgrade legacy neon base defaults to clean zero-neon Obsidian + global snow without resetting any user lists/accounts/custom themes
+  if (!localStorage.getItem('kitsune_cinema_v2_migrated')) {
+    if (!state.siteSettings.seasonTheme || state.siteSettings.seasonTheme === 'default' || state.siteSettings.seasonTheme === 'winter_obsidian') {
+      state.siteSettings.seasonTheme = 'default';
+      state.siteSettings.uiMorph = 'spatial';
+      state.siteSettings.bgMode = 'minimal';
+      state.siteSettings.posterBgOpacity = 0;
+      state.siteSettings.cursorAura = false;
+    }
+    state.siteSettings.snowOverlay = true;
+    persistSiteSettings();
+    localStorage.setItem('kitsune_cinema_v2_migrated', '1');
+  }
   renderThemeSelectors();
 
   document.body.classList.toggle('anim-60fps', state.siteSettings.smoothAnim !== false);
@@ -6533,9 +6603,10 @@ window.addEventListener('DOMContentLoaded', () => {
   if (state.siteSettings.uiMorph && state.siteSettings.uiMorph !== 'spatial') {
     applyUiMorphMode(state.siteSettings.uiMorph, false);
   }
-  setBackgroundMode(state.siteSettings.bgMode || 'aurora', false);
-  updatePosterBackdropIntensity(state.siteSettings.posterBgOpacity ?? 38);
-  toggleCursorAura(state.siteSettings.cursorAura !== false);
+  setBackgroundMode(state.siteSettings.bgMode || 'minimal', false);
+  updatePosterBackdropIntensity(state.siteSettings.posterBgOpacity ?? 0);
+  toggleCursorAura(Boolean(state.siteSettings.cursorAura));
+  if (typeof syncGlobalSnowOverlay === 'function') syncGlobalSnowOverlay();
   setSiteCardLayout(state.siteSettings.cardLayout || 'posters', false);
   setSiteButtonStyle(state.siteSettings.btnStyle || 'default', false);
 

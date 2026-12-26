@@ -1,20 +1,20 @@
 :root {
-      --season-bg: #07080b;
-      --season-surface: #0c0f17;
-      --season-surface-2: #141824;
-      --season-glow: rgba(244, 63, 94, 0.16);
-      --season-secondary: rgba(99, 102, 241, 0.08);
-      --season-accent: #f43f5e;
-      --brand-300: #fda4af;
-      --brand-400: #fb7185;
-      --brand-500: #f43f5e;
-      --brand-600: #e11d48;
-      --card-radius: 1rem;
-      --panel-radius: 1.5rem;
-      --btn-radius: 0.75rem;
-      --card-border: rgba(255, 255, 255, 0.1);
+      --season-bg: #09090b;
+      --season-surface: #111114;
+      --season-surface-2: #18181c;
+      --season-glow: rgba(255, 255, 255, 0.03);
+      --season-secondary: rgba(255, 255, 255, 0.015);
+      --season-accent: #c83e36;
+      --brand-300: #f3b0a8;
+      --brand-400: #df6458;
+      --brand-500: #c83e36;
+      --brand-600: #ad2e27;
+      --card-radius: 0.875rem;
+      --panel-radius: 1.25rem;
+      --btn-radius: 0.625rem;
+      --card-border: rgba(255, 255, 255, 0.08);
       --font-heading: 'Outfit', 'Inter', sans-serif;
-      --bg-pattern: radial-gradient(ellipse 80% 50% at 50% -15%, var(--season-glow), transparent 70%);
+      --bg-pattern: linear-gradient(180deg, rgba(255, 255, 255, 0.025) 0%, transparent 28%);
       --bg-pattern-size: 100% 100%;
       --ease-60fps: cubic-bezier(0.22, 1, 0.36, 1);
     }
@@ -30,6 +30,46 @@
         radial-gradient(ellipse 75% 50% at 50% 98%, var(--season-glow), transparent 72%);
       background-size: var(--bg-pattern-size), 100% 100%, 100% 100%, 100% 100%;
       transition: background-color 0.45s var(--ease-60fps), color 0.3s ease;
+    }
+
+    /* Editorial zero-neon base cinema theme (Обсидиан) */
+    body[data-season-theme="default"]:not([data-ui-morph]) {
+      background-color: #09090b;
+      background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.022) 0%, transparent 26%);
+    }
+    body[data-season-theme="default"]:not([data-ui-morph]) #heroBannerSection {
+      background: #111114;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      box-shadow: 0 24px 64px -26px rgba(0, 0, 0, 0.88);
+    }
+    body[data-season-theme="default"]:not([data-ui-morph]) #heroWatchBtn {
+      background-color: #f4f4f5 !important;
+      color: #09090b !important;
+      box-shadow: 0 10px 28px -12px rgba(0, 0, 0, 0.75) !important;
+    }
+    body[data-season-theme="default"]:not([data-ui-morph]) #heroWatchBtn:hover {
+      background-color: #ffffff !important;
+    }
+    body[data-season-theme="default"]:not([data-ui-morph]) .sliding-tab-pill {
+      background-color: rgba(255, 255, 255, 0.12);
+      box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12);
+    }
+    body[data-season-theme="default"]:not([data-ui-morph]) .hero-slide-thumb[data-active="true"] {
+      border-color: rgba(255, 255, 255, 0.42);
+      background: rgba(24, 24, 28, 0.86);
+    }
+    body[data-season-theme="default"]:not([data-ui-morph]) .hero-progress-bar {
+      background-color: rgba(244, 244, 245, 0.85) !important;
+    }
+    body[data-season-theme="default"]:not([data-ui-morph]) .anime-card .card-surface {
+      background: #111114;
+      border-color: rgba(255, 255, 255, 0.075);
+    }
+    body[data-season-theme="default"]:not([data-ui-morph]) .anime-card .card-surface::after {
+      box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.24);
+    }
+    body[data-season-theme="default"]:not([data-ui-morph]) .top-nav-pill.nav-active::after {
+      background: #f4f4f5;
     }
 
     .font-display {
@@ -1684,12 +1724,14 @@
       outline: none !important;
     }
 
-    /* Полностью непрозрачное окно поиска без белой рамки и без полосы прокрутки */
+    /* Чистое матовое окно поиска с чёткой кромкой (снег #winterSnowCanvas z-60 мягко проходит поверх) */
     #liveSearchDropdown {
-      background-color: #0c0f17 !important;
-      border: none !important;
+      background-color: rgba(15, 15, 19, 0.96) !important;
+      backdrop-filter: blur(22px) saturate(140%);
+      -webkit-backdrop-filter: blur(22px) saturate(140%);
+      border: 1px solid rgba(255, 255, 255, 0.10) !important;
       outline: none !important;
-      box-shadow: 0 32px 90px rgba(0, 0, 0, 0.98), 0 0 0 1px rgba(20, 24, 36, 1) !important;
+      box-shadow: 0 28px 80px rgba(0, 0, 0, 0.92), inset 0 1px 0 rgba(255, 255, 255, 0.08) !important;
       -ms-overflow-style: none !important;
       scrollbar-width: none !important;
     }
@@ -2090,16 +2132,16 @@ textarea:focus-visible {
 
 /* Refined scrolled header surface separation */
 header#siteHeader {
-  background: rgba(7, 8, 12, 0.72);
-  backdrop-filter: blur(20px) saturate(150%);
-  -webkit-backdrop-filter: blur(20px) saturate(150%);
-  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  background: rgba(9, 9, 11, 0.80);
+  backdrop-filter: blur(20px) saturate(135%);
+  -webkit-backdrop-filter: blur(20px) saturate(135%);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.065);
   transition: background-color 0.25s var(--ease-60fps), border-color 0.25s ease, box-shadow 0.25s ease;
 }
 header#siteHeader.is-scrolled {
-  background: rgba(7, 8, 12, 0.92);
-  border-bottom-color: rgba(255, 255, 255, 0.11);
-  box-shadow: 0 12px 36px -14px rgba(0, 0, 0, 0.85);
+  background: rgba(9, 9, 11, 0.94);
+  border-bottom-color: rgba(255, 255, 255, 0.10);
+  box-shadow: 0 12px 32px -14px rgba(0, 0, 0, 0.85);
 }
 
 /* Editorial navigation links */
@@ -2572,8 +2614,8 @@ input[type="search"]::-webkit-search-results-decoration {
 
 /* Command palette active row */
 .cmd-item[data-selected="true"] {
-  background: rgba(244, 63, 94, 0.16);
-  border-color: rgba(244, 63, 94, 0.45);
+  background: rgba(255, 255, 255, 0.08);
+  border-color: rgba(255, 255, 255, 0.14);
 }
 
 /* Reduced motion & GPU Shield hardening */
