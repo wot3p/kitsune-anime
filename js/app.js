@@ -293,6 +293,11 @@ const state = {
   kodikCurrentTime: 0,
   kodikDuration: 0,
   kodikPaused: true,
+  kodikVideoStarted: false,
+  pendingKodikSeek: null,
+  kodikSpeed: 1,
+  kodikPipActive: false,
+  kodikLoadSeq: 0,
   activeEpisodeSkipData: { op: null, ed: null },
   skipCountdownActive: false,
   skipCountdownCancelledForEp: '',
@@ -1526,6 +1531,9 @@ async function openAnimePlayer(anime, startEp = null, resumeSec = 0) {
   state.kodikCurrentTime = 0;
   state.kodikDuration = 0;
   state.kodikPaused = true;
+  state.kodikVideoStarted = false;
+  state.pendingKodikSeek = null;
+  state.kodikPipActive = false;
   state.pendingResumeSec = resumeSec || 0;
   state.activeEpisodeSkipData = { op: null, ed: null };
   state.skipCountdownCancelledForEp = '';
@@ -2021,22 +2029,82 @@ function sendKodikCommand(method, params = {}) {
   } catch (e) {}
 }
 
+function flushPendingKodikSeek() {
+  if (state.pendingKodikSeek === null || !state.kodikVideoStarted) return;
+  const sec = Math.max(0, Math.round(Number(state.pendingKodikSeek) || 0));
+  state.pendingKodikSeek = null;
+  state.kodikCurrentTime = sec;
+  sendKodikCommand('seek', { seconds: sec });
+  if (typeof syncKodikDockProgress === 'function') syncKodikDockProgress();
+  if (typeof syncKodikDockSkipButton === 'function') syncKodikDockSkipButton();
+  handlePlayerTimeUpdate();
+}
+
+function seekKodikTo(targetSec, resumeIfPaused = false) {
+  const dur = Number(state.kodikDuration) || ((Number(state.currentAnime?.avgDuration) || 24) * 60);
+  const sec = Math.max(0, Math.min(Math.max(0, dur - 1), Math.round(Number(targetSec) || 0)));
+  state.kodikCurrentTime = sec;
+  if (!state.kodikVideoStarted) {
+    state.pendingKodikSeek = sec;
+    sendKodikCommand('play');
+  } else {
+    state.pendingKodikSeek = null;
+    sendKodikCommand('seek', { seconds: sec });
+    if (resumeIfPaused && state.kodikPaused) {
+      sendKodikCommand('play');
+    }
+  }
+  if (typeof syncKodikDockProgress === 'function') syncKodikDockProgress();
+  if (typeof syncKodikDockSkipButton === 'function') syncKodikDockSkipButton();
+  handlePlayerTimeUpdate();
+}
+
 window.addEventListener('message', (event) => {
   if (!event || !event.data) return;
+  const extIframe = document.getElementById('externalDubIframe');
+  const fromExtIframe = Boolean(extIframe && extIframe.contentWindow && event.source === extIframe.contentWindow);
   const orig = String(event.origin || '');
-  if (orig && !/kodik|aniqit/i.test(orig)) return;
+  if (!fromExtIframe && orig && !/kodik|aniqit/i.test(orig)) return;
   let data = event.data;
   if (typeof data === 'string') {
     try { data = JSON.parse(data); } catch (e) { return; }
   }
-  if (!data || typeof data !== 'object' || state.activeVoiceSource === 'anilibria') return;
+  if (!data || typeof data !== 'object' || typeof data.key !== 'string' || !data.key.startsWith('kodik_player_')) return;
+  if (state.activeVoiceSource === 'anilibria') return;
 
-  if (data.key === 'kodik_player_time_update') {
+  if (data.key === 'kodik_player_video_started') {
+    state.kodikVideoStarted = true;
+    state.kodikPaused = false;
+    if (typeof hideKodikLoadingCurtain === 'function') hideKodikLoadingCurtain();
+    if (state.kodikSpeed && state.kodikSpeed !== 1) {
+      sendKodikCommand('speed', { speed: state.kodikSpeed });
+    }
+    flushPendingKodikSeek();
+    if (typeof syncKodikDockPlayState === 'function') syncKodikDockPlayState();
+    if (typeof syncKodikDockSkipButton === 'function') syncKodikDockSkipButton();
+    handlePlayerTimeUpdate();
+  } else if (data.key === 'kodik_player_time_update' || data.key === 'kodik_player_time') {
     const sec = Number(data.value);
     if (Number.isFinite(sec)) {
+      state.kodikVideoStarted = true;
+      if (state.pendingKodikSeek !== null) {
+        flushPendingKodikSeek();
+        return;
+      }
       state.kodikCurrentTime = sec;
       handlePlayerTimeUpdate();
       if (typeof syncKodikDockProgress === 'function') syncKodikDockProgress();
+      if (typeof syncKodikDockSkipButton === 'function') syncKodikDockSkipButton();
+    }
+  } else if (data.key === 'kodik_player_seek') {
+    const raw = (data.value && typeof data.value === 'object') ? (data.value.time ?? data.value.seconds) : data.value;
+    const sec = Number(raw);
+    if (Number.isFinite(sec)) {
+      state.kodikVideoStarted = true;
+      state.kodikCurrentTime = sec;
+      handlePlayerTimeUpdate();
+      if (typeof syncKodikDockProgress === 'function') syncKodikDockProgress();
+      if (typeof syncKodikDockSkipButton === 'function') syncKodikDockSkipButton();
     }
   } else if (data.key === 'kodik_player_duration_update') {
     const dur = Number(data.value);
@@ -2044,14 +2112,27 @@ window.addEventListener('message', (event) => {
       state.kodikDuration = dur;
       if (typeof syncKodikDockProgress === 'function') syncKodikDockProgress();
       if (typeof syncKodikDockSegments === 'function') syncKodikDockSegments();
+      if (typeof syncKodikDockSkipButton === 'function') syncKodikDockSkipButton();
+      handlePlayerTimeUpdate();
     }
   } else if (data.key === 'kodik_player_play') {
+    state.kodikVideoStarted = true;
     state.kodikPaused = false;
+    if (typeof hideKodikLoadingCurtain === 'function') hideKodikLoadingCurtain();
+    flushPendingKodikSeek();
     if (typeof syncKodikDockPlayState === 'function') syncKodikDockPlayState();
+    handlePlayerTimeUpdate();
   } else if (data.key === 'kodik_player_pause') {
     state.kodikPaused = true;
     saveCurrentWatchProgress(true);
     if (typeof syncKodikDockPlayState === 'function') syncKodikDockPlayState();
+    handlePlayerTimeUpdate();
+  } else if (data.key === 'kodik_player_skip_button') {
+    sendKodikCommand('get_time');
+  } else if (data.key === 'kodik_player_enter_pip') {
+    state.kodikPipActive = true;
+  } else if (data.key === 'kodik_player_exit_pip') {
+    state.kodikPipActive = false;
   } else if (data.key === 'kodik_player_video_ended') {
     if (typeof handleCustomVideoEnded === 'function') handleCustomVideoEnded();
     else handleEpisodeEnded();
@@ -2251,12 +2332,17 @@ function updateSkipToolbarHint() {
   }
   if (typeof syncTimelineSkipSegments === 'function') syncTimelineSkipSegments();
   if (typeof syncKodikDockSegments === 'function') syncKodikDockSegments();
+  if (typeof syncKodikDockSkipButton === 'function') syncKodikDockSkipButton();
+  if (state.currentAnime) handlePlayerTimeUpdate();
 }
 
 function selectEpisode(ep, resumeSec = 0, skipSavePrev = false) {
   if (!skipSavePrev) saveCurrentWatchProgress(true);
   state.currentEpisode = ep;
   state.kodikCurrentTime = 0;
+  state.kodikVideoStarted = false;
+  state.pendingKodikSeek = null;
+  state.kodikPaused = true;
   if (!skipSavePrev && typeof syncWatchPartyFromLocalAction === 'function') {
     syncWatchPartyFromLocalAction('episode');
   }
@@ -2271,7 +2357,8 @@ function selectEpisode(ep, resumeSec = 0, skipSavePrev = false) {
 
   if (activeExt) {
     const extEp = activeExt.episodes.get(ep) || activeExt.episodes.values().next().value;
-    resolveEpisodeSkipTimestamps(epObj, extEp);
+    state.kodikDuration = (extEp && Number(extEp.duration) > 30) ? Number(extEp.duration) : 0;
+    const skipPromise = resolveEpisodeSkipTimestamps(epObj, extEp);
     if (!extEp || !extEp.url) {
       showPlayerError(`Серия ${ep} отсутствует в озвучке ${activeExt.label}`, 'Переключитесь на другую озвучку или выберите другую серию.');
       return;
@@ -2286,16 +2373,31 @@ function selectEpisode(ep, resumeSec = 0, skipSavePrev = false) {
     if (typeof showKodikLoadingCurtain === 'function') {
       showKodikLoadingCurtain(`Серия ${extEp.ep} · Озвучка ${activeExt.label}`);
     }
-    const finalUrl = typeof decorateKodikUrl === 'function'
-      ? decorateKodikUrl(extEp.url, resumeSec || state.pendingResumeSec || 0)
-      : extEp.url;
+    const startSec = resumeSec || state.pendingResumeSec || 0;
     state.pendingResumeSec = 0;
-    if (extIframe) {
-      extIframe.classList.remove('hidden');
-      extIframe.src = finalUrl;
+    const loadSeq = ++state.kodikLoadSeq;
+
+    const mountKodikIframe = () => {
+      if (state.kodikLoadSeq !== loadSeq) return;
+      const finalUrl = typeof decorateKodikUrl === 'function'
+        ? decorateKodikUrl(extEp.url, startSec, state.activeEpisodeSkipData)
+        : extEp.url;
+      if (extIframe) {
+        extIframe.classList.remove('hidden');
+        extIframe.src = finalUrl;
+      }
+      if (typeof syncKodikDockPlayState === 'function') syncKodikDockPlayState();
+      if (typeof syncKodikDockSegments === 'function') syncKodikDockSegments();
+      if (typeof syncKodikDockProgress === 'function') syncKodikDockProgress();
+      if (typeof syncKodikDockSkipButton === 'function') syncKodikDockSkipButton();
+    };
+
+    if (state.activeEpisodeSkipData?.op?.exact) {
+      mountKodikIframe();
+    } else {
+      // Wait briefly (max 650ms) for AniSkip OP timecodes so Kodik fullscreen native skip_button gets exact OP timings too
+      Promise.race([skipPromise, new Promise(r => setTimeout(r, 650))]).then(mountKodikIframe);
     }
-    if (typeof syncKodikDockSegments === 'function') syncKodikDockSegments();
-    if (typeof syncKodikDockProgress === 'function') syncKodikDockProgress();
     return;
   }
 
@@ -2447,7 +2549,7 @@ function startAutoSkipCountdown(targetTime, label) {
       const video = document.getElementById('animeVideoElement');
       if (isExt) {
         if (!state.kodikPaused) {
-          sendKodikCommand('seek', { seconds: Math.round(targetTime) });
+          seekKodikTo(targetTime, true);
           hideSkipOverlay();
           triggerPlayerHud('Опенинг пропущен');
         }
@@ -2495,7 +2597,7 @@ function skipActiveSegment(e) {
       selectEpisode(state.currentEpisode + 1, 0);
       triggerPlayerHud(`Серия ${state.currentEpisode}`);
     } else {
-      if (isExt) sendKodikCommand('seek', { seconds: Math.round(Math.min(dur - 1, seg.stop)) });
+      if (isExt) seekKodikTo(Math.min(dur - 1, seg.stop), true);
       else video.currentTime = Math.min(dur - 1, seg.stop);
       triggerPlayerHud('Эндинг пропущен');
     }
@@ -2514,16 +2616,16 @@ function skipCurrentOpening(e) {
   if (!isExt && !video) return;
 
   const cur = isExt ? (state.kodikCurrentTime || 0) : (video.currentTime || 0);
-  const dur = isExt ? (state.kodikDuration || 1440) : (video.duration || 1440);
+  const dur = isExt ? (state.kodikDuration || ((Number(state.currentAnime?.avgDuration) || 24) * 60)) : (video.duration || 1440);
   const op = state.activeEpisodeSkipData?.op;
 
-  if (op && op.exact && cur >= Math.max(0, op.start - 20) && cur < op.stop - 1) {
-    if (isExt) sendKodikCommand('seek', { seconds: Math.round(op.stop) });
+  if (op && op.exact && cur < op.stop - 1 && (cur >= Math.max(0, op.start - 25) || (isExt && !state.kodikVideoStarted && op.start <= 120))) {
+    if (isExt) seekKodikTo(op.stop, true);
     else video.currentTime = op.stop;
     triggerPlayerHud(`Опенинг пропущен (${op.source})`);
   } else {
     const target = Math.min(Math.max(0, dur - 2), cur + 85);
-    if (isExt) sendKodikCommand('seek', { seconds: Math.round(target) });
+    if (isExt) seekKodikTo(target, true);
     else video.currentTime = target;
     triggerPlayerHud('Скип опенинга (+85 сек)');
   }

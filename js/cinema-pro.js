@@ -59,14 +59,35 @@ function syncCustomHudVisibility() {
 // -------------------------------------------------------------------------
 let kodikCurtainFailsafe = null;
 
-function decorateKodikUrl(rawUrl, resumeSec = 0) {
+function _formatKodikSkipClock(sec) {
+  const s = Math.max(0, Math.round(Number(sec) || 0));
+  const m = Math.floor(s / 60);
+  const r = s % 60;
+  return `${m}:${String(r).padStart(2, '0')}`;
+}
+
+function decorateKodikUrl(rawUrl, resumeSec = 0, skipData = null) {
   if (!rawUrl) return '';
   try {
     const u = new URL(rawUrl.startsWith('//') ? 'https:' + rawUrl : rawUrl);
     u.searchParams.set('translations', 'false');
     u.searchParams.set('only_episode', 'true');
     u.searchParams.set('only_season', 'true');
-    u.searchParams.set('skip_button', 'false');
+    // IMPORTANT: Kodik's `skip_button` param takes timecodes like "0:00-1:30,21:20-24:00".
+    // Never pass skip_button=false (it wipes out Kodik's native fullscreen skip button!).
+    // Inject exact AniSkip / Yani / AniLibria OP/ED timecodes when known, otherwise keep Kodik's built-in skips.
+    const ranges = [];
+    if (skipData?.op?.exact && skipData.op.stop > skipData.op.start + 10) {
+      ranges.push(`${_formatKodikSkipClock(skipData.op.start)}-${_formatKodikSkipClock(skipData.op.stop)}`);
+    }
+    if (skipData?.ed?.exact && skipData.ed.stop > skipData.ed.start + 10) {
+      ranges.push(`${_formatKodikSkipClock(skipData.ed.start)}-${_formatKodikSkipClock(skipData.ed.stop)}`);
+    }
+    if (ranges.length && skipData?.op?.exact) {
+      u.searchParams.set('skip_button', ranges.join(','));
+    } else {
+      u.searchParams.delete('skip_button');
+    }
     if (Number(resumeSec) > 5) {
       u.searchParams.set('start_from', String(Math.floor(resumeSec)));
     }
@@ -159,12 +180,58 @@ function toggleKodikPlayPause() {
   syncKodikDockPlayState();
 }
 
+function syncKodikDockSkipButton() {
+  const btn = document.getElementById('kodikSkipOpBtn');
+  const lbl = document.getElementById('kodikSkipOpLabel');
+  if (!btn || !lbl) return;
+
+  const cur = Number(state.kodikCurrentTime) || 0;
+  const dur = Number(state.kodikDuration) || ((Number(state.currentAnime?.avgDuration) || 24) * 60);
+  const op = state.activeEpisodeSkipData?.op;
+  const seg = typeof getActiveSegmentForTime === 'function' ? getActiveSegmentForTime(cur, dur) : null;
+  const activeExt = typeof getActiveExternalDub === 'function' ? getActiveExternalDub() : null;
+  const total = Math.max(state.currentAnime?.episodes || 1, state.anilibriaEpisodes.length || 1, activeExt?.episodes?.size || 0);
+
+  if (seg && seg.type === 'op') {
+    lbl.textContent = seg.exact ? `Пропустить ОП → ${formatClockTime(seg.stop)}` : 'Пропустить ОП (+85с)';
+    btn.className = 'inline-flex items-center gap-1.5 px-2.5 h-7 rounded-lg bg-amber-400 hover:bg-amber-300 text-black text-[11px] font-extrabold transition-colors cursor-pointer shadow-md shadow-amber-400/25 tabular-nums';
+  } else if (seg && seg.type === 'ed') {
+    lbl.textContent = state.currentEpisode < total ? `След. серия (${state.currentEpisode + 1})` : 'Пропустить ЭД';
+    btn.className = 'inline-flex items-center gap-1.5 px-2.5 h-7 rounded-lg bg-brand-600 hover:bg-brand-500 text-white text-[11px] font-bold transition-colors cursor-pointer shadow-md shadow-brand-600/25 tabular-nums';
+  } else {
+    lbl.textContent = (op && op.exact) ? `Скип ОП · ${formatClockTime(op.stop)}` : 'Скип ОП (+85с)';
+    btn.className = 'inline-flex items-center gap-1.5 px-2.5 h-7 rounded-lg bg-white/[0.08] hover:bg-brand-600 border border-white/10 hover:border-brand-400 text-zinc-100 text-[11px] font-bold transition-colors cursor-pointer tabular-nums';
+  }
+}
+
+function cycleKodikSpeed() {
+  const steps = [1, 1.25, 1.5, 1.75, 2, 0.75];
+  const cur = Number(state.kodikSpeed) || 1;
+  const next = steps[(steps.indexOf(cur) + 1) % steps.length];
+  state.kodikSpeed = next;
+  sendKodikCommand('speed', { speed: next });
+  const btn = document.getElementById('kodikSpeedBtn');
+  if (btn) btn.textContent = `${next}x`;
+  triggerPlayerHud(`Скорость: ${next}x`);
+}
+
+function toggleKodikPiP() {
+  if (!state.kodikVideoStarted) {
+    showToast('Сначала запусти воспроизведение серии');
+    return;
+  }
+  sendKodikCommand(state.kodikPipActive ? 'exit_pip' : 'enter_pip');
+}
+
 function seekKodikBy(delta) {
-  const dur = Number(state.kodikDuration) || 1440;
+  const dur = Number(state.kodikDuration) || ((Number(state.currentAnime?.avgDuration) || 24) * 60);
   const target = Math.max(0, Math.min(dur, Math.round((state.kodikCurrentTime || 0) + delta)));
-  state.kodikCurrentTime = target;
-  sendKodikCommand('seek', { seconds: target });
-  syncKodikDockProgress();
+  if (typeof seekKodikTo === 'function') seekKodikTo(target);
+  else {
+    state.kodikCurrentTime = target;
+    sendKodikCommand('seek', { seconds: target });
+    syncKodikDockProgress();
+  }
   triggerPlayerHud(delta > 0 ? `+${delta} сек` : `${delta} сек`);
 }
 
@@ -175,9 +242,12 @@ function handleKodikTimelineClick(e) {
   const rect = track.getBoundingClientRect();
   const ratio = Math.max(0, Math.min(1, (e.clientX - rect.left) / (rect.width || 1)));
   const target = Math.round(ratio * dur);
-  state.kodikCurrentTime = target;
-  sendKodikCommand('seek', { seconds: target });
-  syncKodikDockProgress();
+  if (typeof seekKodikTo === 'function') seekKodikTo(target);
+  else {
+    state.kodikCurrentTime = target;
+    sendKodikCommand('seek', { seconds: target });
+    syncKodikDockProgress();
+  }
   triggerPlayerHud(`Перемотка: ${formatClockTime(target)}`);
 }
 
