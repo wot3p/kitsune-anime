@@ -2298,31 +2298,25 @@ body.player-open #scrollToTopBtn {
   }
 }
 #heroPosterBg {
-  transition: opacity 0.55s var(--ease-60fps), transform 0.7s var(--ease-60fps);
+  transition: opacity 1.15s cubic-bezier(0.16, 1, 0.3, 1), transform 0.7s var(--ease-60fps);
 }
 #heroBannerSection:hover #heroPosterBg {
   transform: scale(1.025);
 }
 #heroBannerSection.hero-trailer-active #heroPosterBg {
-  opacity: 0.08;
-}
-#heroBannerSection.hero-trailer-immersed #heroPosterBg {
   opacity: 0;
 }
 body:not([data-ui-morph]) #heroThemeWatermark {
   display: none;
 }
 
-/* Muted HD Hero Background Trailer & Pure Cinema Immersion (only revealed after YouTube confirms PLAYING) */
+/* Muted HD Hero Background Trailer: static poster smoothly dissolves away while Hero text & buttons stay 100% readable */
 .hero-trailer-wrap {
   opacity: 0;
-  transition: opacity 0.95s cubic-bezier(0.16, 1, 0.3, 1);
+  transition: opacity 1.15s cubic-bezier(0.16, 1, 0.3, 1);
 }
 .hero-trailer-wrap.is-playing {
-  opacity: 0.72;
-}
-#heroBannerSection.hero-trailer-immersed .hero-trailer-wrap.is-playing {
-  opacity: 1;
+  opacity: 0.88;
 }
 .hero-trailer-iframe {
   position: absolute;
@@ -2335,40 +2329,10 @@ body:not([data-ui-morph]) #heroThemeWatermark {
   pointer-events: none;
 }
 .hero-scrim-layer {
-  transition: opacity 0.95s cubic-bezier(0.16, 1, 0.3, 1);
+  transition: opacity 0.9s cubic-bezier(0.16, 1, 0.3, 1);
 }
-.hero-foreground-overlay {
-  opacity: 1;
-  transform: translate3d(0, 0, 0);
-  transition: opacity 0.28s cubic-bezier(0.16, 1, 0.3, 1), transform 0.32s cubic-bezier(0.16, 1, 0.3, 1);
-}
-#heroTrailerControlBar,
-#heroThemeWatermark {
-  transition: opacity 0.45s cubic-bezier(0.16, 1, 0.3, 1);
-}
-#heroBannerSection.hero-trailer-immersed #heroScrimLeft {
-  opacity: 0;
-}
-#heroBannerSection.hero-trailer-immersed #heroScrimBottom {
-  opacity: 0.16;
-}
-#heroBannerSection.hero-trailer-immersed #heroForegroundOverlay {
-  opacity: 0;
-  transform: translate3d(0, 14px, 0);
-  pointer-events: none;
-  transition: opacity 1.05s cubic-bezier(0.16, 1, 0.3, 1), transform 1.05s cubic-bezier(0.16, 1, 0.3, 1);
-}
-#heroBannerSection.hero-trailer-immersed #heroThemeWatermark {
-  opacity: 0;
-}
-#heroBannerSection.hero-trailer-immersed #heroTrailerControlBar {
-  opacity: 0.26;
-}
-#heroBannerSection.hero-trailer-immersed #heroTrailerControlBar:hover {
-  opacity: 1;
-}
-body.hero-immersed #winterSnowCanvas {
-  opacity: 0.22 !important;
+#heroBannerSection.hero-trailer-active #heroScrimLeft {
+  opacity: 0.78;
 }
 @media (prefers-reduced-motion: reduce) {
   .hero-trailer-wrap {
