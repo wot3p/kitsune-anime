@@ -8,7 +8,7 @@
   <link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32.png?v=2026.8" />
   <link rel="shortcut icon" href="favicon.ico?v=2026.8" />
   <link rel="apple-touch-icon" sizes="180x180" href="assets/apple-touch-icon.png?v=2026.8" />
-  <link rel="manifest" href="manifest.webmanifest?v=2026.23" />
+  <link rel="manifest" href="manifest.webmanifest?v=2026.24" />
   <meta name="theme-color" content="#09090b" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
@@ -53,7 +53,7 @@
     };
   </script>
 
-  <link rel="stylesheet" href="css/styles.css?v=2026.23" />
+  <link rel="stylesheet" href="css/styles.css?v=2026.24" />
 </head>
 <body class="min-h-screen flex flex-col font-sans selection:bg-brand-500 selection:text-white anim-60fps pb-20 lg:pb-0">
 
@@ -1789,30 +1789,25 @@
 
     <div id="playerCinemaBox" class="modal-panel relative z-10 max-w-6xl mx-auto bg-dark-900 border border-white/10 rounded-3xl overflow-hidden shadow-2xl my-auto transition-shadow duration-500">
 
-      <!-- Верхняя панель кинозала -->
-      <div id="playerModalTopBar" class="px-4 sm:px-5 py-3 border-b border-white/10 flex flex-wrap lg:flex-nowrap items-center justify-between gap-2.5 bg-[#0a0c13]">
+      <!-- Верхняя панель кинозала (чистая, без перегруза, контрастные кнопки) -->
+      <div id="playerModalTopBar" class="relative z-40 px-4 sm:px-5 py-3 border-b border-white/15 flex flex-wrap lg:flex-nowrap items-center justify-between gap-2.5 bg-[#0e1018]">
         <div class="flex items-center gap-2.5 min-w-0 flex-1">
           <h3 id="modalAnimeTitle" class="font-display font-bold text-sm sm:text-base text-white truncate">Название аниме</h3>
-          <span id="playerStreamBadge" class="hidden sm:inline-block text-[11px] font-medium text-zinc-400 tabular-nums shrink-0">Серия 1 · HLS</span>
-          <span id="sleepTimerHeaderBadge" class="hidden px-2 py-0.5 rounded-lg bg-amber-500/15 border border-amber-400/35 text-[11px] font-semibold text-amber-300 tabular-nums shrink-0"></span>
+          <span id="playerStreamBadge" class="hidden sm:inline-block px-2 py-0.5 rounded-md bg-white/10 text-[11px] font-semibold text-zinc-200 tabular-nums shrink-0">Серия 1 · HLS</span>
+          <span id="sleepTimerHeaderBadge" class="hidden px-2 py-0.5 rounded-lg bg-amber-500/20 border border-amber-400/45 text-[11px] font-bold text-amber-200 tabular-nums shrink-0"></span>
         </div>
 
-        <div class="flex flex-wrap sm:flex-nowrap items-center gap-1.5 shrink-0">
-          <button type="button" id="watchPartyHeaderBtn" onclick="toggleWatchPartyBar(); this.blur();" class="px-2 py-1.5 rounded-lg bg-white/[0.06] hover:bg-emerald-500/20 border border-white/10 text-[11px] text-zinc-200 font-medium transition-colors cursor-pointer whitespace-nowrap">Watch Party</button>
-          <button type="button" id="nightAudioHeaderBtn" onclick="toggleNightAudioMode(); this.blur();" title="Ночной режим звука (выравнивание громкости диалогов и взрывов)" class="px-2 py-1.5 rounded-lg bg-white/[0.06] hover:bg-emerald-500/20 border border-white/10 text-[11px] text-zinc-200 font-medium transition-colors cursor-pointer whitespace-nowrap">Ночной звук</button>
-          <button type="button" id="pipHeaderBtn" onclick="toggleVideoPiP(); this.blur();" title="Картинка в картинке (PiP)" class="px-2 py-1.5 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-[11px] text-zinc-200 font-medium transition-colors cursor-pointer whitespace-nowrap">PiP</button>
-          <button type="button" id="videoFilterHeaderBtn" onclick="cycleVideoColorFilter(); this.blur();" title="Цветофильтр видео (ночной режим)" class="px-2 py-1.5 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-[11px] text-zinc-200 font-medium transition-colors cursor-pointer whitespace-nowrap">Цвет</button>
-          <button type="button" id="ambilightToggleBtn" onclick="toggleAmbilight(); this.blur();" class="px-2 py-1.5 rounded-lg bg-brand-500/20 border border-brand-500/45 text-[11px] text-brand-300 font-semibold transition-colors cursor-pointer whitespace-nowrap">Амбилайт</button>
-          <button type="button" id="cinemaDimToggleBtn" onclick="toggleCinemaDim(); this.blur();" title="Приглушить свет в зале (L)" class="inline-flex items-center gap-1 px-2 py-1.5 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-[11px] text-zinc-200 font-medium transition-colors cursor-pointer whitespace-nowrap">
+        <div class="flex flex-wrap sm:flex-nowrap items-center gap-2 shrink-0">
+          <button type="button" id="watchPartyHeaderBtn" onclick="toggleWatchPartyBar(); this.blur();" class="px-3 py-1.5 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-400/40 text-xs text-emerald-200 font-bold transition-colors cursor-pointer whitespace-nowrap">Watch Party</button>
+          <button type="button" id="cinemaDimToggleBtn" onclick="toggleCinemaDim(); this.blur();" title="Приглушить свет в зале (L)" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#1c1f2b] hover:bg-[#272b3b] border border-white/20 text-xs text-white font-semibold transition-colors cursor-pointer whitespace-nowrap">
             <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
             <span id="cinemaDimBtnLabel">Свет</span>
           </button>
-          <button type="button" id="theaterModeBtn" onclick="toggleTheaterMode(); this.blur();" class="px-2 py-1.5 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-[11px] text-zinc-200 font-medium transition-colors cursor-pointer whitespace-nowrap">Кинотеатр</button>
           <select
             id="hlsQualitySelect"
             onchange="changeHlsQuality(this.value); this.blur();"
             aria-label="Качество видео"
-            class="bg-dark-800 border border-white/10 rounded-lg px-2 py-1.5 text-[11px] text-zinc-200 font-semibold outline-none cursor-pointer"
+            class="bg-[#1c1f2b] hover:bg-[#272b3b] border border-white/20 rounded-lg px-2.5 py-1.5 text-xs text-white font-semibold outline-none cursor-pointer"
           >
             <option value="1080">1080p</option>
             <option value="720" selected>720p</option>
@@ -1822,7 +1817,7 @@
             id="playbackSpeedSelect"
             onchange="changePlaybackSpeed(this.value); this.blur();"
             aria-label="Скорость воспроизведения"
-            class="bg-dark-800 border border-white/10 rounded-lg px-2 py-1.5 text-[11px] text-zinc-200 font-semibold outline-none cursor-pointer"
+            class="bg-[#1c1f2b] hover:bg-[#272b3b] border border-white/20 rounded-lg px-2.5 py-1.5 text-xs text-white font-semibold outline-none cursor-pointer"
           >
             <option value="0.75">0.75x</option>
             <option value="1" selected>1.0x</option>
@@ -1830,13 +1825,38 @@
             <option value="1.5">1.5x</option>
             <option value="2">2.0x</option>
           </select>
+
+          <!-- Компактное меню дополнительных опций плеера (разгружает шапку) -->
+          <div class="relative">
+            <button
+              type="button"
+              id="playerOptionsMenuBtn"
+              onclick="togglePlayerOptionsMenu(event); this.blur();"
+              class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#1c1f2b] hover:bg-[#272b3b] border border-white/20 text-xs text-white font-semibold transition-colors cursor-pointer whitespace-nowrap"
+            >
+              <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg>
+              <span>Опции</span>
+            </button>
+            <div
+              id="playerOptionsPopover"
+              onclick="event.stopPropagation()"
+              class="dropdown-unfold hidden absolute right-0 top-full mt-2 w-60 rounded-2xl bg-[#12141e] border border-white/20 shadow-[0_24px_60px_rgba(0,0,0,0.92)] p-2 z-50 space-y-1.5"
+            >
+              <button type="button" id="nightAudioHeaderBtn" onclick="toggleNightAudioMode(); this.blur();" title="Ночной режим звука (выравнивание громкости диалогов и взрывов)" class="w-full flex items-center justify-between px-3 py-2 rounded-xl bg-[#1c1f2b] hover:bg-emerald-500/20 border border-white/15 text-xs text-white font-semibold transition-colors cursor-pointer">Ночной звук</button>
+              <button type="button" id="ambilightToggleBtn" onclick="toggleAmbilight(); this.blur();" class="w-full flex items-center justify-between px-3 py-2 rounded-xl bg-brand-500/20 border border-brand-500/45 text-xs text-brand-200 font-semibold transition-colors cursor-pointer">Амбилайт: Вкл</button>
+              <button type="button" id="videoFilterHeaderBtn" onclick="cycleVideoColorFilter(); this.blur();" title="Цветофильтр видео (ночной режим)" class="w-full flex items-center justify-between px-3 py-2 rounded-xl bg-[#1c1f2b] hover:bg-[#272b3b] border border-white/15 text-xs text-white font-semibold transition-colors cursor-pointer">Цвет: Обычный</button>
+              <button type="button" id="pipHeaderBtn" onclick="toggleVideoPiP(); this.blur();" title="Картинка в картинке (PiP)" class="w-full flex items-center justify-between px-3 py-2 rounded-xl bg-[#1c1f2b] hover:bg-[#272b3b] border border-white/15 text-xs text-white font-semibold transition-colors cursor-pointer">Картинка в картинке (PiP)</button>
+              <button type="button" id="theaterModeBtn" onclick="toggleTheaterMode(); this.blur();" class="w-full flex items-center justify-between px-3 py-2 rounded-xl bg-[#1c1f2b] hover:bg-[#272b3b] border border-white/15 text-xs text-white font-semibold transition-colors cursor-pointer">Режим кинотеатра</button>
+            </div>
+          </div>
+
           <button
             type="button"
             onclick="togglePlayerFullscreen(); this.blur();"
             title="Полный экран (F)"
-            class="px-2.5 py-1.5 rounded-lg bg-brand-600 hover:bg-brand-500 text-[11px] text-white font-bold cursor-pointer whitespace-nowrap"
+            class="px-3 py-1.5 rounded-lg bg-brand-600 hover:bg-brand-500 text-xs text-white font-bold cursor-pointer whitespace-nowrap shadow-sm"
           >Экран</button>
-          <button type="button" onclick="closePlayerModal()" aria-label="Закрыть плеер" class="w-7 h-7 rounded-lg bg-white/[0.06] hover:bg-rose-500/20 text-zinc-300 hover:text-rose-300 flex items-center justify-center shrink-0 cursor-pointer">
+          <button type="button" onclick="closePlayerModal()" aria-label="Закрыть плеер" class="w-8 h-8 rounded-lg bg-[#1c1f2b] hover:bg-rose-600 border border-white/20 text-white flex items-center justify-center shrink-0 cursor-pointer">
             <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
           </button>
         </div>
@@ -1862,7 +1882,9 @@
           onprogress="syncCustomHudBuffered()"
           onplay="syncCustomHudPlayState()"
           onpause="saveCurrentWatchProgress(true); syncCustomHudPlayState();"
-          onloadedmetadata="syncCustomHudProgress(); syncTimelineSkipSegments();"
+          onseeked="if(typeof syncWatchPartyFromLocalAction==='function') syncWatchPartyFromLocalAction('seek');"
+          onloadedmetadata="syncCustomHudProgress(); syncTimelineSkipSegments(); if(typeof applyPendingWatchPartyTarget==='function') applyPendingWatchPartyTarget();"
+          oncanplay="if(typeof applyPendingWatchPartyTarget==='function') applyPendingWatchPartyTarget();"
           onended="handleCustomVideoEnded()"
           class="w-full h-full object-contain bg-black cursor-pointer outline-none"
         ></video>
@@ -2120,8 +2142,9 @@
               <span id="watchPartyPeersBadge" class="hidden px-1.5 py-0.5 rounded-md bg-emerald-500/20 text-emerald-300 text-[10px] font-bold tabular-nums shrink-0">1</span>
             </div>
             <div class="flex items-center gap-1 shrink-0">
-              <button type="button" id="watchPartyLeaveBtn" onclick="leaveWatchPartyRoom()" class="hidden px-2 py-1 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 text-[10px] font-bold cursor-pointer">Выйти</button>
-              <button type="button" onclick="toggleWatchPartyBar()" title="Скрыть чат" aria-label="Скрыть панель Watch Party" class="w-6 h-6 rounded-lg bg-white/[0.06] hover:bg-white/[0.14] text-zinc-300 hover:text-white flex items-center justify-center text-xs cursor-pointer">✕</button>
+              <button type="button" id="watchPartySyncNowBtn" onclick="forceWatchPartySyncNow()" title="Принудительно синхронизировать время и серию у всех" class="hidden px-2 py-1 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/40 text-emerald-200 text-[10px] font-bold cursor-pointer">Синхр. ↻</button>
+              <button type="button" id="watchPartyLeaveBtn" onclick="leaveWatchPartyRoom()" class="hidden px-2 py-1 rounded-lg bg-rose-500/20 hover:bg-rose-500/30 border border-rose-400/35 text-rose-200 text-[10px] font-bold cursor-pointer">Выйти</button>
+              <button type="button" onclick="toggleWatchPartyBar()" title="Скрыть чат" aria-label="Скрыть панель Watch Party" class="w-7 h-7 rounded-lg bg-[#1c1f2b] hover:bg-[#2a2e3f] border border-white/15 text-white flex items-center justify-center text-xs cursor-pointer">✕</button>
             </div>
           </div>
 
@@ -2218,7 +2241,7 @@
               id="pinDefaultVoiceBtn"
               onclick="pinCurrentVoiceAsDefault(); this.blur();"
               title="Сделать текущую студию озвучкой по умолчанию для всех новых тайтлов"
-              class="px-2.5 py-1.5 rounded-xl bg-white/[0.05] hover:bg-amber-500/20 border border-white/10 hover:border-amber-400/35 text-[11px] font-semibold text-zinc-300 hover:text-amber-200 transition-colors cursor-pointer"
+              class="px-3 py-1.5 rounded-xl bg-[#1c1f2b] hover:bg-amber-500/25 border border-white/20 hover:border-amber-400/50 text-xs font-semibold text-zinc-100 hover:text-amber-200 transition-colors cursor-pointer"
             >★ По умолч.</button>
           </div>
           <span id="voiceSourceHint" class="text-[11px] text-zinc-400">Прямой поток AniLibria HLS</span>
@@ -2242,7 +2265,7 @@
               type="button"
               id="autoSkipOpToggleBtn"
               onclick="toggleAutoSkipOpening(); this.blur();"
-              class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-dark-800 hover:bg-white/10 border border-white/10 text-zinc-300 text-xs font-semibold transition-colors cursor-pointer"
+              class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#1c1f2b] hover:bg-[#272b3b] border border-white/20 text-zinc-100 text-xs font-semibold transition-colors cursor-pointer"
             >
               <span id="autoSkipOpToggleText">Авто-скип ОП: Выкл</span>
             </button>
@@ -2251,7 +2274,7 @@
               type="button"
               id="autoNextEpToggleBtn"
               onclick="toggleAutoNextEpisode(); this.blur();"
-              class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-500/15 border border-emerald-500/40 text-emerald-300 text-xs font-semibold transition-colors cursor-pointer"
+              class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-500/20 border border-emerald-400/50 text-emerald-200 text-xs font-bold transition-colors cursor-pointer"
             >
               <span id="autoNextEpToggleText">Авто-след.: Вкл</span>
             </button>
@@ -2261,7 +2284,7 @@
               id="playerScreenshotBtn"
               onclick="captureCleanVideoScreenshot(); this.blur();"
               title="Сохранить чистый PNG-кадр без интерфейса плеера"
-              class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-dark-800 hover:bg-white/10 border border-white/10 text-zinc-200 text-xs font-semibold transition-colors cursor-pointer"
+              class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#1c1f2b] hover:bg-[#272b3b] border border-white/20 text-white text-xs font-semibold transition-colors cursor-pointer"
             >
               <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
               <span>Скрин</span>
@@ -2272,7 +2295,7 @@
               id="playerBookmarkMomentBtn"
               onclick="toggleMomentBookmarkComposer(); this.blur();"
               title="Запомнить текущий таймкод и сцену"
-              class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-dark-800 hover:bg-brand-500/20 border border-white/10 hover:border-brand-400/40 text-zinc-200 text-xs font-semibold transition-colors cursor-pointer"
+              class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#1c1f2b] hover:bg-amber-500/20 border border-white/20 hover:border-amber-400/45 text-white text-xs font-semibold transition-colors cursor-pointer"
             >
               <svg class="w-3.5 h-3.5 shrink-0 text-amber-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
               <span>Метка момента</span>
@@ -2284,7 +2307,7 @@
               type="button"
               id="modalTrailerBtn"
               onclick="openCurrentAnimeTrailer()"
-              class="hidden inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white/[0.07] hover:bg-white/[0.14] border border-white/15 text-xs font-semibold text-white transition-colors cursor-pointer"
+              class="hidden inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#1c1f2b] hover:bg-[#272b3b] border border-white/20 text-xs font-semibold text-white transition-colors cursor-pointer"
             >
               <svg class="w-3.5 h-3.5 text-brand-400 fill-current" viewBox="0 0 24 24"><polygon points="5 3 19 12 5 21 5 3"/></svg>
               <span>Трейлер</span>
@@ -2293,12 +2316,12 @@
               type="button"
               id="modalFavoriteBtn"
               onclick="toggleModalFavorite()"
-              class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-dark-800 hover:bg-rose-500/20 border border-white/10 text-xs font-bold text-zinc-200 transition-colors cursor-pointer"
+              class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#1c1f2b] hover:bg-rose-500/25 border border-white/20 text-xs font-bold text-white transition-colors cursor-pointer"
             >
               <span id="modalFavoriteIcon" class="inline-flex items-center"></span>
               <span id="modalFavoriteText">В избранное</span>
             </button>
-            <select id="modalStatusSelect" onchange="setAnimeUserStatus(this.value)" class="bg-dark-800 border border-white/10 rounded-xl px-3 py-2 text-xs font-bold text-white outline-none cursor-pointer">
+            <select id="modalStatusSelect" onchange="setAnimeUserStatus(this.value)" class="bg-[#1c1f2b] hover:bg-[#272b3b] border border-white/20 rounded-xl px-3 py-2 text-xs font-bold text-white outline-none cursor-pointer">
               <option value="">+ В список</option>
               <option value="watching">Смотрю</option>
               <option value="planned">В планах</option>
@@ -2714,8 +2737,8 @@
     </div>
   </footer>
 
-  <script src="js/themes.js?v=2026.23"></script>
-  <script src="js/app.js?v=2026.23"></script>
-  <script src="js/cinema-pro.js?v=2026.23"></script>
+  <script src="js/themes.js?v=2026.24"></script>
+  <script src="js/app.js?v=2026.24"></script>
+  <script src="js/cinema-pro.js?v=2026.24"></script>
 </body>
 </html>

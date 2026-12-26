@@ -18,6 +18,11 @@ const VIDEO_COLOR_FILTERS = [
 let isTimelineScrubbing = false;
 let customHudIdleTimer = null;
 
+function togglePlayerOptionsMenu(e) {
+  if (e) e.stopPropagation();
+  document.getElementById('playerOptionsPopover')?.classList.toggle('hidden');
+}
+
 function applyVideoColorFilter(filterKey, notify = false) {
   const found = VIDEO_COLOR_FILTERS.find(f => f.key === filterKey) || VIDEO_COLOR_FILTERS[0];
   state.siteSettings.videoFilter = found.key;
@@ -31,10 +36,11 @@ function applyVideoColorFilter(filterKey, notify = false) {
   });
   const btn = document.getElementById('videoFilterHeaderBtn');
   if (btn) {
-    btn.textContent = found.key === 'normal' ? 'Цвет' : found.label;
+    btn.textContent = `Цвет: ${found.label}`;
     btn.title = `Цветофильтр видео: ${found.label}`;
-    btn.classList.toggle('border-amber-400/50', found.key === 'warm_night');
-    btn.classList.toggle('text-amber-300', found.key === 'warm_night');
+    btn.className = found.key !== 'normal'
+      ? 'w-full flex items-center justify-between px-3 py-2 rounded-xl bg-amber-500/20 border border-amber-400/50 text-xs text-amber-200 font-bold transition-colors cursor-pointer'
+      : 'w-full flex items-center justify-between px-3 py-2 rounded-xl bg-[#1c1f2b] hover:bg-[#272b3b] border border-white/15 text-xs text-white font-semibold transition-colors cursor-pointer';
   }
   if (notify) triggerPlayerHud(`Цветофильтр: ${found.label}`);
 }
@@ -199,6 +205,7 @@ function toggleKodikPlayPause() {
     state.kodikPaused = true;
   }
   syncKodikDockPlayState();
+  syncWatchPartyFromLocalAction(state.kodikPaused ? 'pause' : 'play');
 }
 
 function syncKodikDockSkipButton() {
@@ -254,6 +261,7 @@ function seekKodikBy(delta) {
     syncKodikDockProgress();
   }
   triggerPlayerHud(delta > 0 ? `+${delta} сек` : `${delta} сек`);
+  syncWatchPartyFromLocalAction('seek');
 }
 
 function handleKodikTimelineClick(e) {
@@ -270,6 +278,7 @@ function handleKodikTimelineClick(e) {
     syncKodikDockProgress();
   }
   triggerPlayerHud(`Перемотка: ${formatClockTime(target)}`);
+  syncWatchPartyFromLocalAction('seek');
 }
 
 function updateKodikTimelineHover(e) {
@@ -566,8 +575,9 @@ function syncPiPButtonUI() {
   const hud = document.getElementById('hudPipBtn');
   if (hdr) {
     hdr.className = inPip
-      ? 'px-2 py-1.5 rounded-lg bg-emerald-500/20 border border-emerald-400/45 text-[11px] text-emerald-300 font-semibold transition-colors cursor-pointer whitespace-nowrap'
-      : 'px-2 py-1.5 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-[11px] text-zinc-200 font-medium transition-colors cursor-pointer whitespace-nowrap';
+      ? 'w-full flex items-center justify-between px-3 py-2 rounded-xl bg-emerald-500/20 border border-emerald-400/50 text-xs text-emerald-200 font-bold transition-colors cursor-pointer'
+      : 'w-full flex items-center justify-between px-3 py-2 rounded-xl bg-[#1c1f2b] hover:bg-[#272b3b] border border-white/15 text-xs text-white font-semibold transition-colors cursor-pointer';
+    hdr.textContent = inPip ? 'Картинка в картинке: Вкл' : 'Картинка в картинке (PiP)';
   }
   if (hud) hud.classList.toggle('text-emerald-300', inPip);
 }
@@ -723,11 +733,98 @@ const watchPartyState = {
   roomCode: '',
   isHost: false,
   applyingRemote: false,
+  remoteLockUntil: 0,
+  pendingRemoteTarget: null,
+  heartbeatTimer: null,
   lastBroadcastTs: 0,
   members: new Map(),
   messages: [],
   unreadCount: 0
 };
+
+function lockWatchPartyRemote(ms = 900) {
+  watchPartyState.applyingRemote = true;
+  const until = Date.now() + ms;
+  if (until > watchPartyState.remoteLockUntil) watchPartyState.remoteLockUntil = until;
+}
+
+function isWatchPartyRemoteLocked() {
+  if (Date.now() < watchPartyState.remoteLockUntil) return true;
+  watchPartyState.applyingRemote = false;
+  return false;
+}
+
+function startWatchPartyHeartbeat() {
+  stopWatchPartyHeartbeat();
+  watchPartyState.heartbeatTimer = setInterval(() => {
+    if (!watchPartyState.isHost || !watchPartyState.peer || !watchPartyState.roomCode) return;
+    const openConns = watchPartyState.conns.filter(c => c.open);
+    if (!openConns.length || !state.currentAnime) return;
+    broadcastWatchPartyPacket({
+      type: 'wp_heartbeat',
+      sentAt: Date.now(),
+      payload: getWatchPartyPlaybackSnapshot()
+    });
+  }, 3500);
+}
+
+function stopWatchPartyHeartbeat() {
+  if (watchPartyState.heartbeatTimer) {
+    clearInterval(watchPartyState.heartbeatTimer);
+    watchPartyState.heartbeatTimer = null;
+  }
+}
+
+function applyPendingWatchPartyTarget() {
+  const target = watchPartyState.pendingRemoteTarget;
+  if (!target) return;
+  if (target.animeId && state.currentAnime?.id !== target.animeId) return;
+  if (target.episode && Number(state.currentEpisode) !== Number(target.episode)) return;
+
+  const isExt = state.activeVoiceSource !== 'anilibria';
+  const video = document.getElementById('animeVideoElement');
+  if (!isExt && (!video || video.readyState < 1)) return;
+  if (isExt && !state.kodikVideoStarted && target.waitStart) return;
+
+  watchPartyState.pendingRemoteTarget = null;
+  lockWatchPartyRemote(1100);
+  const latencySec = target.paused ? 0 : Math.min(4, Math.max(0, (Date.now() - (target.sentAt || Date.now())) / 1000));
+  const exactSec = Math.max(0, (Number(target.time) || 0) + latencySec);
+
+  if (isExt) {
+    if (typeof seekKodikTo === 'function') seekKodikTo(exactSec, !target.paused);
+    if (target.paused) sendKodikCommand('pause');
+    else sendKodikCommand('play');
+  } else if (video) {
+    try {
+      if (Math.abs((video.currentTime || 0) - exactSec) > 1.2) video.currentTime = exactSec;
+    } catch (e) {}
+    if (target.paused) {
+      if (!video.paused) video.pause();
+    } else if (video.paused) {
+      video.play().catch(() => {
+        showToast('Watch Party: нажми Play на видео для синхронизации со звуком');
+      });
+    }
+  }
+}
+
+function forceWatchPartySyncNow() {
+  const openConns = watchPartyState.conns.filter(c => c.open);
+  if (!openConns.length) {
+    showToast('В комнате пока нет подключённых друзей');
+    return;
+  }
+  if (watchPartyState.isHost) {
+    const snap = getWatchPartyPlaybackSnapshot();
+    broadcastWatchPartyPacket({ type: 'wp_sync_full', action: snap.paused ? 'pause' : 'play', sentAt: Date.now(), payload: snap });
+    appendWatchPartyChatEntry({ kind: 'sys', text: `Синхронизация отправлена всем (${formatClockTime(snap.time)})`, ts: Date.now() });
+    showToast('Время и серия синхронизированы у всех');
+  } else {
+    broadcastWatchPartyPacket({ type: 'wp_request_sync', sender: getMySocialNickname() });
+    showToast('Запрашиваем точное время у хоста...');
+  }
+}
 
 function renderAvatarInnerHtml(avatarSrc, nickname = 'Г', sizeCls = 'text-xs') {
   if (avatarSrc && (avatarSrc.startsWith('data:image') || avatarSrc.startsWith('http') || avatarSrc.startsWith('assets/'))) {
@@ -874,6 +971,7 @@ function spawnWatchPartyFloatingReaction(emoji, sender) {
 function updateWatchPartyUI(statusMsg) {
   const dot = document.getElementById('watchPartyDot');
   const badge = document.getElementById('watchPartyPeersBadge');
+  const syncBtn = document.getElementById('watchPartySyncNowBtn');
   const leaveBtn = document.getElementById('watchPartyLeaveBtn');
   const hdrBtn = document.getElementById('watchPartyHeaderBtn');
   const statusEl = document.getElementById('watchPartyStatusText');
@@ -885,11 +983,12 @@ function updateWatchPartyUI(statusMsg) {
     badge.classList.toggle('hidden', !active);
     badge.textContent = `${peersCount} в комнате`;
   }
+  if (syncBtn) syncBtn.classList.toggle('hidden', !(active && peersCount > 1));
   if (leaveBtn) leaveBtn.classList.toggle('hidden', !active);
   if (hdrBtn) {
-    hdrBtn.classList.toggle('bg-emerald-500/20', active);
-    hdrBtn.classList.toggle('border-emerald-400/50', active);
-    hdrBtn.classList.toggle('text-emerald-300', active);
+    hdrBtn.className = active
+      ? 'px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 border border-emerald-400/60 text-xs text-white font-bold transition-colors cursor-pointer whitespace-nowrap shadow-sm'
+      : 'px-3 py-1.5 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-400/40 text-xs text-emerald-200 font-bold transition-colors cursor-pointer whitespace-nowrap';
     const unread = watchPartyState.unreadCount > 0 ? ` · +${watchPartyState.unreadCount}` : '';
     hdrBtn.textContent = active ? `Watch Party (${peersCount})${unread}` : 'Watch Party';
   }
@@ -944,7 +1043,11 @@ function wireWatchPartyConnection(conn) {
 
     updateWatchPartyUI(`Подключён участник · синхронизация и чат активны`);
     if (watchPartyState.isHost) {
-      conn.send({ type: 'wp_sync_full', payload: getWatchPartyPlaybackSnapshot() });
+      const snap = getWatchPartyPlaybackSnapshot();
+      conn.send({ type: 'wp_sync_full', action: snap.paused ? 'pause' : 'play', sentAt: Date.now(), payload: snap });
+      startWatchPartyHeartbeat();
+    } else {
+      conn.send({ type: 'wp_request_sync', sender: getMySocialNickname() });
     }
   });
   conn.on('data', (msg) => {
@@ -1029,6 +1132,10 @@ function copyWatchPartyCode() {
 }
 
 function leaveWatchPartyRoom(notify = true) {
+  stopWatchPartyHeartbeat();
+  watchPartyState.pendingRemoteTarget = null;
+  watchPartyState.remoteLockUntil = 0;
+  watchPartyState.applyingRemote = false;
   watchPartyState.conns.forEach(c => { try { c.close(); } catch (e) {} });
   watchPartyState.conns = [];
   watchPartyState.members.clear();
@@ -1084,20 +1191,28 @@ function inviteFriendToActiveWatchParty(friendNick) {
 }
 
 function syncWatchPartyFromLocalAction(actionType) {
-  if (watchPartyState.applyingRemote) return;
+  if (isWatchPartyRemoteLocked()) return;
   const openConns = watchPartyState.conns.filter(c => c.open);
   if (!openConns.length) return;
   const now = Date.now();
-  if (actionType === 'seek' && now - watchPartyState.lastBroadcastTs < 250) return;
+  if (actionType === 'seek' && now - watchPartyState.lastBroadcastTs < 280) return;
   watchPartyState.lastBroadcastTs = now;
   const snap = getWatchPartyPlaybackSnapshot();
-  broadcastWatchPartyPacket({ type: 'wp_action', action: actionType, payload: snap });
+  broadcastWatchPartyPacket({ type: 'wp_action', action: actionType, sentAt: now, payload: snap });
 }
 
 function handleIncomingWatchPartyMessage(msg, fromConn) {
-  // Relay if host has multiple guests
-  if (watchPartyState.isHost) {
+  // Relay if host has multiple guests (except direct sync requests)
+  if (watchPartyState.isHost && msg.type !== 'wp_request_sync' && msg.type !== 'wp_heartbeat') {
     broadcastWatchPartyPacket(msg, fromConn);
+  }
+
+  if (msg.type === 'wp_request_sync') {
+    if (watchPartyState.isHost && fromConn && fromConn.open) {
+      const snap = getWatchPartyPlaybackSnapshot();
+      fromConn.send({ type: 'wp_sync_full', action: snap.paused ? 'pause' : 'play', sentAt: Date.now(), payload: snap });
+    }
+    return;
   }
 
   if (msg.type === 'wp_hello') {
@@ -1136,43 +1251,110 @@ function handleIncomingWatchPartyMessage(msg, fromConn) {
   }
 
   const payload = msg.payload || {};
-  watchPartyState.applyingRemote = true;
-  setTimeout(() => { watchPartyState.applyingRemote = false; }, 650);
+  const isHeartbeat = msg.type === 'wp_heartbeat';
+  if (isHeartbeat && watchPartyState.isHost) return;
 
+  const latencySec = payload.paused ? 0 : Math.min(3.5, Math.max(0, (Date.now() - (msg.sentAt || Date.now())) / 1000));
+  const targetSec = Number.isFinite(payload.time) ? Math.max(0, payload.time + latencySec) : 0;
   const who = payload.sender || 'Друг';
+
   if (payload.anime && (!state.currentAnime || state.currentAnime.id !== payload.anime.id)) {
-    openAnimePlayer(payload.anime, payload.episode || 1, Math.floor(payload.time || 0));
+    if (isHeartbeat) return;
+    lockWatchPartyRemote(3500);
+    watchPartyState.pendingRemoteTarget = {
+      animeId: payload.anime.id,
+      episode: payload.episode || 1,
+      time: payload.time || 0,
+      paused: Boolean(payload.paused),
+      sentAt: msg.sentAt || Date.now()
+    };
+    openAnimePlayer(payload.anime, payload.episode || 1, Math.floor(targetSec));
     toggleWatchPartyBar(true);
     appendWatchPartyChatEntry({ kind: 'sys', text: `${who} открыл «${payload.anime.title}» (Серия ${payload.episode || 1})`, ts: Date.now() });
     updateWatchPartyUI(`${who} открыл «${payload.anime.title}» (Серия ${payload.episode || 1})`);
     return;
   }
-  if (payload.episode && payload.episode !== state.currentEpisode) {
-    selectEpisode(payload.episode, Math.floor(payload.time || 0), true);
-    appendWatchPartyChatEntry({ kind: 'sys', text: `${who} переключил на Серию ${payload.episode}`, ts: Date.now() });
-    updateWatchPartyUI(`${who} переключил на Серию ${payload.episode}`);
+
+  if (payload.episode && Number(payload.episode) !== Number(state.currentEpisode)) {
+    lockWatchPartyRemote(2800);
+    watchPartyState.pendingRemoteTarget = {
+      animeId: state.currentAnime?.id || '',
+      episode: Number(payload.episode),
+      time: payload.time || 0,
+      paused: Boolean(payload.paused),
+      sentAt: msg.sentAt || Date.now()
+    };
+    selectEpisode(Number(payload.episode), Math.floor(targetSec), true);
+    if (!isHeartbeat) {
+      appendWatchPartyChatEntry({ kind: 'sys', text: `${who} переключил на Серию ${payload.episode}`, ts: Date.now() });
+      updateWatchPartyUI(`${who} переключил на Серию ${payload.episode}`);
+    }
     return;
   }
 
   const isExt = state.activeVoiceSource !== 'anilibria';
   const video = document.getElementById('animeVideoElement');
+
+  if (isHeartbeat) {
+    // Gentle silent drift correction (> 2.2s) or play/pause mismatch fix
+    if (isExt) {
+      const drift = Math.abs((state.kodikCurrentTime || 0) - targetSec);
+      if (state.kodikVideoStarted && drift > 2.4 && typeof seekKodikTo === 'function') {
+        lockWatchPartyRemote(950);
+        seekKodikTo(targetSec, !payload.paused);
+      }
+      if (state.kodikVideoStarted && Boolean(state.kodikPaused) !== Boolean(payload.paused)) {
+        lockWatchPartyRemote(850);
+        sendKodikCommand(payload.paused ? 'pause' : 'play');
+      }
+    } else if (video && video.readyState >= 1) {
+      const drift = Math.abs((video.currentTime || 0) - targetSec);
+      if (drift > 2.2) {
+        lockWatchPartyRemote(950);
+        try { video.currentTime = targetSec; } catch (e) {}
+      }
+      if (Boolean(video.paused) !== Boolean(payload.paused)) {
+        lockWatchPartyRemote(850);
+        if (payload.paused) video.pause();
+        else video.play().catch(() => {});
+      }
+    }
+    return;
+  }
+
+  lockWatchPartyRemote(1100);
   if (isExt) {
-    if (Number.isFinite(payload.time) && Math.abs((state.kodikCurrentTime || 0) - payload.time) > 2.2) {
-      sendKodikCommand('seek', { seconds: Math.round(payload.time) });
+    if (Number.isFinite(targetSec) && Math.abs((state.kodikCurrentTime || 0) - targetSec) > 1.5) {
+      if (typeof seekKodikTo === 'function') seekKodikTo(targetSec, !payload.paused);
+      else sendKodikCommand('seek', { seconds: Math.round(targetSec) });
     }
     if (msg.action === 'pause' || payload.paused) sendKodikCommand('pause');
-    else if (msg.action === 'play') sendKodikCommand('play');
+    else if (msg.action === 'play' || !payload.paused) sendKodikCommand('play');
   } else if (video) {
-    if (Number.isFinite(payload.time) && Math.abs((video.currentTime || 0) - payload.time) > 1.8) {
-      try { video.currentTime = payload.time; } catch (e) {}
-    }
-    if (msg.action === 'pause' || payload.paused) {
-      if (!video.paused) video.pause();
-    } else if (msg.action === 'play' || !payload.paused) {
-      if (video.paused) video.play().catch(() => {});
+    if (video.readyState < 1) {
+      watchPartyState.pendingRemoteTarget = {
+        animeId: state.currentAnime?.id || '',
+        episode: Number(state.currentEpisode) || 1,
+        time: payload.time || 0,
+        paused: Boolean(payload.paused),
+        sentAt: msg.sentAt || Date.now()
+      };
+    } else {
+      if (Number.isFinite(targetSec) && Math.abs((video.currentTime || 0) - targetSec) > 1.2) {
+        try { video.currentTime = targetSec; } catch (e) {}
+      }
+      if (msg.action === 'pause' || payload.paused) {
+        if (!video.paused) video.pause();
+      } else if (msg.action === 'play' || !payload.paused) {
+        if (video.paused) {
+          video.play().catch(() => {
+            showToast('Нажми Play на плеере — браузер ждёт твой клик для синхронизации');
+          });
+        }
+      }
     }
   }
-  const actMap = { play: 'нажал Play ▶', pause: 'поставил паузу ⏸', seek: `перемотал на ${formatClockTime(payload.time)}` };
+  const actMap = { play: 'нажал Play ▶', pause: 'поставил паузу ⏸', seek: `перемотал на ${formatClockTime(targetSec)}` };
   const label = `${who} ${actMap[msg.action] || 'синхронизировал просмотр'}`;
   appendWatchPartyChatEntry({ kind: 'sys', text: label, ts: Date.now() });
   updateWatchPartyUI(label);
@@ -3672,9 +3854,9 @@ function syncNightAudioUI() {
   const chk = document.getElementById('settingNightAudio');
   if (btn) {
     btn.className = on
-      ? 'px-2 py-1.5 rounded-lg bg-emerald-500/20 border border-emerald-400/45 text-[11px] text-emerald-300 font-semibold transition-colors cursor-pointer whitespace-nowrap'
-      : 'px-2 py-1.5 rounded-lg bg-white/[0.06] hover:bg-emerald-500/20 border border-white/10 text-[11px] text-zinc-200 font-medium transition-colors cursor-pointer whitespace-nowrap';
-    btn.textContent = on ? 'Ночной звук: Вкл' : 'Ночной звук';
+      ? 'w-full flex items-center justify-between px-3 py-2 rounded-xl bg-emerald-500/20 border border-emerald-400/50 text-xs text-emerald-200 font-bold transition-colors cursor-pointer'
+      : 'w-full flex items-center justify-between px-3 py-2 rounded-xl bg-[#1c1f2b] hover:bg-emerald-500/20 border border-white/15 text-xs text-white font-semibold transition-colors cursor-pointer';
+    btn.textContent = on ? 'Ночной звук: Вкл' : 'Ночной звук: Выкл';
   }
   if (chk) chk.checked = on;
 }
@@ -3880,7 +4062,7 @@ function shareMomentBookmark(momentId) {
   if (!m || !state.currentAnime) return;
   const label = `⏱ ${getAnimeDisplayTitle(state.currentAnime)} — Эп. ${m.ep}, ${formatClockTime(m.time)}: «${m.note}»`;
   const wpBar = document.getElementById('watchPartyBar');
-  if (wpBar && !wpBar.classList.contains('hidden') && typeof watchParty !== 'undefined' && (watchParty.active || watchParty.roomCode)) {
+  if (wpBar && !wpBar.classList.contains('hidden') && typeof watchPartyState !== 'undefined' && (watchPartyState.peer || watchPartyState.roomCode)) {
     const inp = document.getElementById('watchPartyChatInput');
     if (inp) {
       inp.value = label;

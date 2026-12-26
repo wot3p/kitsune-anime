@@ -2541,6 +2541,7 @@ async function openAnimePlayer(anime, startEp = null, resumeSec = 0) {
   if (typeof syncPiPButtonUI === 'function') syncPiPButtonUI();
   if (typeof applyVideoAspectZoom === 'function') applyVideoAspectZoom(state.siteSettings?.videoZoom === 'fill', false);
   if (typeof syncCinemaSideWings === 'function') syncCinemaSideWings(anime, startEp || 1);
+  if (typeof syncWatchPartyFromLocalAction === 'function') syncWatchPartyFromLocalAction('anime');
   stopHeroBackgroundTrailer();
   clearCinemaDim();
   const modal = document.getElementById('playerModal');
@@ -3216,6 +3217,7 @@ window.addEventListener('message', (event) => {
       sendKodikCommand('speed', { speed: state.kodikSpeed });
     }
     flushPendingKodikSeek();
+    if (typeof applyPendingWatchPartyTarget === 'function') applyPendingWatchPartyTarget();
     if (typeof syncKodikDockPlayState === 'function') syncKodikDockPlayState();
     if (typeof syncKodikDockSkipButton === 'function') syncKodikDockSkipButton();
     scheduleCinemaDim(1600);
@@ -3242,6 +3244,7 @@ window.addEventListener('message', (event) => {
       handlePlayerTimeUpdate();
       if (typeof syncKodikDockProgress === 'function') syncKodikDockProgress();
       if (typeof syncKodikDockSkipButton === 'function') syncKodikDockSkipButton();
+      if (typeof syncWatchPartyFromLocalAction === 'function') syncWatchPartyFromLocalAction('seek');
     }
   } else if (data.key === 'kodik_player_duration_update') {
     const dur = Number(data.value);
@@ -3260,12 +3263,14 @@ window.addEventListener('message', (event) => {
     if (typeof syncKodikDockPlayState === 'function') syncKodikDockPlayState();
     scheduleCinemaDim(1600);
     handlePlayerTimeUpdate();
+    if (typeof syncWatchPartyFromLocalAction === 'function') syncWatchPartyFromLocalAction('play');
   } else if (data.key === 'kodik_player_pause') {
     state.kodikPaused = true;
     saveCurrentWatchProgress(true);
     if (typeof syncKodikDockPlayState === 'function') syncKodikDockPlayState();
     clearCinemaDim();
     handlePlayerTimeUpdate();
+    if (typeof syncWatchPartyFromLocalAction === 'function') syncWatchPartyFromLocalAction('pause');
   } else if (data.key === 'kodik_player_skip_button') {
     sendKodikCommand('get_time');
   } else if (data.key === 'kodik_player_enter_pip') {
@@ -3938,6 +3943,7 @@ function skipCurrentOpening(e) {
     triggerPlayerHud('Скип опенинга (+85 сек)');
   }
   hideSkipOverlay();
+  if (typeof syncWatchPartyFromLocalAction === 'function') syncWatchPartyFromLocalAction('seek');
 }
 
 function syncAutoSkipOpButtonUI() {
@@ -3947,8 +3953,8 @@ function syncAutoSkipOpButtonUI() {
   if (txt) txt.textContent = on ? 'Авто-скип ОП: Вкл' : 'Авто-скип ОП: Выкл';
   if (btn) {
     btn.className = on
-      ? 'inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-500/20 border border-emerald-500/45 text-emerald-300 text-xs font-bold transition-colors cursor-pointer'
-      : 'inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-dark-800 hover:bg-white/10 border border-white/10 text-zinc-300 text-xs font-semibold transition-colors cursor-pointer';
+      ? 'inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-500/20 border border-emerald-400/50 text-emerald-200 text-xs font-bold transition-colors cursor-pointer'
+      : 'inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#1c1f2b] hover:bg-[#272b3b] border border-white/20 text-zinc-100 text-xs font-semibold transition-colors cursor-pointer';
   }
 }
 
@@ -4145,8 +4151,9 @@ function syncAmbilightUI() {
   if (box) box.classList.toggle('ambilight-active', on);
   if (btn) {
     btn.className = on
-      ? 'px-2 py-1.5 rounded-lg bg-brand-500/20 border border-brand-500/45 text-[11px] text-brand-300 font-semibold transition-colors cursor-pointer whitespace-nowrap'
-      : 'px-2 py-1.5 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-[11px] text-zinc-400 font-medium transition-colors cursor-pointer whitespace-nowrap';
+      ? 'w-full flex items-center justify-between px-3 py-2 rounded-xl bg-brand-500/20 border border-brand-500/50 text-xs text-brand-200 font-bold transition-colors cursor-pointer'
+      : 'w-full flex items-center justify-between px-3 py-2 rounded-xl bg-[#1c1f2b] hover:bg-[#272b3b] border border-white/15 text-xs text-zinc-200 font-semibold transition-colors cursor-pointer';
+    btn.textContent = on ? 'Амбилайт: Вкл' : 'Амбилайт: Выкл';
   }
 }
 
@@ -4197,15 +4204,15 @@ function syncCinemaDimUI() {
   if (!btn) return;
   const enabled = state.siteSettings.cinemaDim !== false;
   if (state.cinemaDimActive) {
-    btn.className = 'inline-flex items-center gap-1 px-2 py-1.5 rounded-lg bg-amber-500/20 border border-amber-400/50 text-[11px] text-amber-200 font-semibold transition-colors cursor-pointer whitespace-nowrap';
+    btn.className = 'inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-amber-500/25 border border-amber-400/55 text-xs text-amber-200 font-bold transition-colors cursor-pointer whitespace-nowrap';
     btn.title = 'Свет в зале приглушён — нажми, чтобы включить (L)';
     if (lbl) lbl.textContent = 'Свет';
   } else if (enabled) {
-    btn.className = 'inline-flex items-center gap-1 px-2 py-1.5 rounded-lg bg-white/[0.08] hover:bg-white/[0.14] border border-white/15 text-[11px] text-zinc-100 font-semibold transition-colors cursor-pointer whitespace-nowrap';
+    btn.className = 'inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#1c1f2b] hover:bg-[#272b3b] border border-white/20 text-xs text-white font-semibold transition-colors cursor-pointer whitespace-nowrap';
     btn.title = 'Приглушать свет автоматически при просмотре (L)';
     if (lbl) lbl.textContent = 'Свет';
   } else {
-    btn.className = 'inline-flex items-center gap-1 px-2 py-1.5 rounded-lg bg-white/[0.04] hover:bg-white/[0.10] border border-white/10 text-[11px] text-zinc-400 font-medium transition-colors cursor-pointer whitespace-nowrap';
+    btn.className = 'inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#161822] hover:bg-[#222534] border border-white/15 text-xs text-zinc-300 font-semibold transition-colors cursor-pointer whitespace-nowrap';
     btn.title = 'Приглушение света выключено — нажми, чтобы приглушить (L)';
     if (lbl) lbl.textContent = 'Свет';
   }
@@ -4236,8 +4243,9 @@ function toggleTheaterMode(force) {
   if (modal) modal.classList.toggle('theater-active', state.theaterMode);
   if (btn) {
     btn.className = state.theaterMode
-      ? 'px-2 py-1.5 rounded-lg bg-brand-500/20 border border-brand-500/45 text-[11px] text-brand-300 font-semibold transition-colors cursor-pointer whitespace-nowrap'
-      : 'px-2 py-1.5 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-[11px] text-zinc-200 font-medium transition-colors cursor-pointer whitespace-nowrap';
+      ? 'w-full flex items-center justify-between px-3 py-2 rounded-xl bg-brand-500/20 border border-brand-500/50 text-xs text-brand-200 font-bold transition-colors cursor-pointer'
+      : 'w-full flex items-center justify-between px-3 py-2 rounded-xl bg-[#1c1f2b] hover:bg-[#272b3b] border border-white/15 text-xs text-white font-semibold transition-colors cursor-pointer';
+    btn.textContent = state.theaterMode ? 'Режим кинотеатра: Вкл' : 'Режим кинотеатра';
   }
   triggerPlayerHud(state.theaterMode ? 'Режим кинотеатра' : 'Обычный размер');
 }
@@ -8102,6 +8110,9 @@ document.addEventListener('click', (e) => {
   const searchDd = document.getElementById('liveSearchDropdown');
   const searchInput = document.getElementById('searchInput');
   if (searchDd && !searchDd.contains(e.target) && e.target !== searchInput) searchDd.classList.add('hidden');
+  const pOpt = document.getElementById('playerOptionsPopover');
+  const pOptBtn = document.getElementById('playerOptionsMenuBtn');
+  if (pOpt && !pOpt.contains(e.target) && pOptBtn && !pOptBtn.contains(e.target)) pOpt.classList.add('hidden');
 });
 
 function switchSettingsStudioTab(tabKey) {
