@@ -23,10 +23,12 @@ function applyVideoColorFilter(filterKey, notify = false) {
   state.siteSettings.videoFilter = found.key;
   persistSiteSettings();
   const video = document.getElementById('animeVideoElement');
-  if (video) {
-    if (found.key === 'normal') video.removeAttribute('data-vfilter');
-    else video.setAttribute('data-vfilter', found.key);
-  }
+  const extIframe = document.getElementById('externalDubIframe');
+  [video, extIframe].forEach(el => {
+    if (!el) return;
+    if (found.key === 'normal') el.removeAttribute('data-vfilter');
+    else el.setAttribute('data-vfilter', found.key);
+  });
   const btn = document.getElementById('videoFilterHeaderBtn');
   if (btn) {
     btn.textContent = `Цвет: ${found.label}`;
@@ -45,9 +47,160 @@ function cycleVideoColorFilter() {
 
 function syncCustomHudVisibility() {
   const hud = document.getElementById('customVideoControls');
-  if (!hud) return;
+  const kodikDock = document.getElementById('kodikCinemaDock');
   const isExt = state.activeVoiceSource !== 'anilibria';
-  hud.classList.toggle('hidden', isExt);
+  if (hud) hud.classList.toggle('hidden', isExt);
+  if (kodikDock) kodikDock.classList.toggle('hidden', !isExt);
+  if (!isExt) hideKodikLoadingCurtain();
+}
+
+// -------------------------------------------------------------------------
+// KITSUNE-STYLED KODIK WRAPPER (CURTAIN, URL CLEANER & SYNCED CINEMA DOCK)
+// -------------------------------------------------------------------------
+let kodikCurtainFailsafe = null;
+
+function decorateKodikUrl(rawUrl, resumeSec = 0) {
+  if (!rawUrl) return '';
+  try {
+    const u = new URL(rawUrl.startsWith('//') ? 'https:' + rawUrl : rawUrl);
+    u.searchParams.set('translations', 'false');
+    u.searchParams.set('only_episode', 'true');
+    u.searchParams.set('only_season', 'true');
+    u.searchParams.set('skip_button', 'false');
+    if (Number(resumeSec) > 5) {
+      u.searchParams.set('start_from', String(Math.floor(resumeSec)));
+    }
+    return u.toString();
+  } catch (e) {
+    return rawUrl;
+  }
+}
+
+function showKodikLoadingCurtain(label = 'Подключаем озвучку...') {
+  const cur = document.getElementById('kodikLoadingCurtain');
+  const txt = document.getElementById('kodikCurtainText');
+  if (!cur) return;
+  if (txt) txt.textContent = label;
+  cur.classList.remove('hidden', 'opacity-0');
+  clearTimeout(kodikCurtainFailsafe);
+  kodikCurtainFailsafe = setTimeout(hideKodikLoadingCurtain, 2800);
+}
+
+function hideKodikLoadingCurtain() {
+  clearTimeout(kodikCurtainFailsafe);
+  const cur = document.getElementById('kodikLoadingCurtain');
+  if (!cur || cur.classList.contains('hidden')) return;
+  cur.classList.add('opacity-0');
+  setTimeout(() => cur.classList.add('hidden'), 280);
+}
+
+function syncKodikDockPlayState() {
+  const btn = document.getElementById('kodikPlayPauseBtn');
+  if (!btn) return;
+  btn.innerHTML = state.kodikPaused
+    ? `<svg class="w-3.5 h-3.5 fill-current" viewBox="0 0 24 24"><polygon points="6 4 20 12 6 20 6 4"/></svg>`
+    : `<svg class="w-3.5 h-3.5 fill-current" viewBox="0 0 24 24"><rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/></svg>`;
+}
+
+function syncKodikDockProgress() {
+  const cur = Number(state.kodikCurrentTime) || 0;
+  const dur = Number(state.kodikDuration) || 0;
+  const ratio = dur > 0 ? Math.max(0, Math.min(1, cur / dur)) : 0;
+  const bar = document.getElementById('kodikPlayedBar');
+  const curEl = document.getElementById('kodikTimeCurrent');
+  const durEl = document.getElementById('kodikTimeDuration');
+  if (bar) bar.style.transform = `scaleX(${ratio.toFixed(4)})`;
+  if (curEl) curEl.textContent = formatClockTime(cur);
+  if (durEl) durEl.textContent = dur > 0 ? formatClockTime(dur) : '--:--';
+  if (dur > 180 && ratio >= 0.85 && state.currentAnime) {
+    markEpisodeWatched(state.currentAnime.id, state.currentEpisode, true);
+  }
+}
+
+function syncKodikDockSegments() {
+  const opBar = document.getElementById('kodikOpSegment');
+  const edBar = document.getElementById('kodikEdSegment');
+  const legend = document.getElementById('kodikSegLegend');
+  if (!opBar || !edBar) return;
+  const dur = Number(state.kodikDuration) || ((Number(state.currentAnime?.avgDuration) || 24) * 60);
+  const op = state.activeEpisodeSkipData?.op;
+  const ed = state.activeEpisodeSkipData?.ed;
+  let any = false;
+
+  if (op && op.exact && dur > 30) {
+    const l = Math.max(0, Math.min(100, (op.start / dur) * 100));
+    const w = Math.max(0.8, Math.min(100 - l, ((op.stop - op.start) / dur) * 100));
+    opBar.style.left = `${l.toFixed(2)}%`;
+    opBar.style.width = `${w.toFixed(2)}%`;
+    opBar.classList.remove('hidden');
+    any = true;
+  } else opBar.classList.add('hidden');
+
+  if (ed && ed.exact && dur > 30) {
+    const l = Math.max(0, Math.min(100, (ed.start / dur) * 100));
+    const w = Math.max(0.8, Math.min(100 - l, ((ed.stop - ed.start) / dur) * 100));
+    edBar.style.left = `${l.toFixed(2)}%`;
+    edBar.style.width = `${w.toFixed(2)}%`;
+    edBar.classList.remove('hidden');
+    any = true;
+  } else edBar.classList.add('hidden');
+
+  if (legend) legend.classList.toggle('hidden', !any);
+}
+
+function toggleKodikPlayPause() {
+  if (state.kodikPaused) {
+    sendKodikCommand('play');
+    state.kodikPaused = false;
+  } else {
+    sendKodikCommand('pause');
+    state.kodikPaused = true;
+  }
+  syncKodikDockPlayState();
+}
+
+function seekKodikBy(delta) {
+  const dur = Number(state.kodikDuration) || 1440;
+  const target = Math.max(0, Math.min(dur, Math.round((state.kodikCurrentTime || 0) + delta)));
+  state.kodikCurrentTime = target;
+  sendKodikCommand('seek', { seconds: target });
+  syncKodikDockProgress();
+  triggerPlayerHud(delta > 0 ? `+${delta} сек` : `${delta} сек`);
+}
+
+function handleKodikTimelineClick(e) {
+  const track = document.getElementById('kodikTimelineTrack');
+  if (!track) return;
+  const dur = Number(state.kodikDuration) || ((Number(state.currentAnime?.avgDuration) || 24) * 60);
+  const rect = track.getBoundingClientRect();
+  const ratio = Math.max(0, Math.min(1, (e.clientX - rect.left) / (rect.width || 1)));
+  const target = Math.round(ratio * dur);
+  state.kodikCurrentTime = target;
+  sendKodikCommand('seek', { seconds: target });
+  syncKodikDockProgress();
+  triggerPlayerHud(`Перемотка: ${formatClockTime(target)}`);
+}
+
+function updateKodikTimelineHover(e) {
+  const track = document.getElementById('kodikTimelineTrack');
+  const tip = document.getElementById('kodikHoverTooltip');
+  if (!track || !tip) return;
+  const dur = Number(state.kodikDuration) || ((Number(state.currentAnime?.avgDuration) || 24) * 60);
+  const rect = track.getBoundingClientRect();
+  const ratio = Math.max(0, Math.min(1, (e.clientX - rect.left) / (rect.width || 1)));
+  const sec = ratio * dur;
+  let suffix = '';
+  const op = state.activeEpisodeSkipData?.op;
+  const ed = state.activeEpisodeSkipData?.ed;
+  if (op && op.exact && sec >= op.start && sec <= op.stop) suffix = ' · Опенинг';
+  else if (ed && ed.exact && sec >= ed.start && sec <= ed.stop) suffix = ' · Эндинг';
+  tip.textContent = `${formatClockTime(sec)}${suffix}`;
+  tip.style.left = `${Math.max(8, Math.min(92, ratio * 100)).toFixed(1)}%`;
+  tip.classList.remove('hidden');
+}
+
+function hideKodikTimelineHover() {
+  document.getElementById('kodikHoverTooltip')?.classList.add('hidden');
 }
 
 function revealCustomHudControls() {
@@ -711,7 +864,8 @@ function updateEpisodesProgressReadout() {
   const marked = Array.isArray(state.watchedEpisodes?.[state.currentAnime.id])
     ? state.watchedEpisodes[state.currentAnime.id].filter(n => n <= total).length
     : 0;
-  const avgMin = Number(state.currentAnime.avgDuration) || 24;
+  const rawAvg = Number(state.currentAnime.avgDuration) || 24;
+  const avgMin = (rawAvg >= 1 && rawAvg <= 180) ? rawAvg : 24;
   const leftEps = Math.max(0, total - marked);
   const leftMins = leftEps * avgMin;
   const hrs = Math.floor(leftMins / 60);
@@ -734,7 +888,8 @@ function computeTotalWatchHours() {
     if (!Array.isArray(eps) || !eps.length) return;
     countedIds.add(id);
     const anime = getAnimeById(id);
-    const dur = Number(anime?.avgDuration) || 24;
+    const rawDur = Number(anime?.avgDuration) || 24;
+    const dur = (rawDur >= 1 && rawDur <= 180) ? rawDur : 24;
     totalMinutes += eps.length * dur;
   });
 
@@ -742,7 +897,9 @@ function computeTotalWatchHours() {
   Object.values(state.myList || {}).forEach(a => {
     if (a?.userStatus === 'completed' && !countedIds.has(a.id)) {
       countedIds.add(a.id);
-      totalMinutes += (Number(a.episodes) || 12) * (Number(a.avgDuration) || 24);
+      const rawDur = Number(a.avgDuration) || 24;
+      const dur = (rawDur >= 1 && rawDur <= 180) ? rawDur : 24;
+      totalMinutes += (Number(a.episodes) || 12) * dur;
     }
   });
 
@@ -849,18 +1006,19 @@ async function loadHomeStreamingShelves() {
     }
   } catch (e) {}
 
-  // Shelf 2: Completed high-rated hits to binge without waiting
+  // Shelf 2: Completed masterpieces across the FULL 15 000+ anime database
   try {
-    const completedRaw = await fetchAniLibriaJson('/anime/catalog/releases?page=1&limit=20&f[publish_statuses]=IS_NOT_ONGOING&f[sorting]=RATING_DESC', 5500);
-    const items = (Array.isArray(completedRaw?.data) ? completedRaw.data : [])
-      .map(normalizeRelease)
-      .filter(a => a && !a.isOngoing && a.poster !== POSTER_FALLBACK_SVG)
-      .sort((a, b) => {
-        const sA = (a.malRating || a.shikiRating || 0) * 1000 + (a.favoritesCount || 0) * 0.05;
-        const sB = (b.malRating || b.shikiRating || 0) * 1000 + (b.favoritesCount || 0) * 0.05;
-        return sB - sA;
-      })
-      .slice(0, 12);
+    const yTop = await fetchYaniJson('/anime?limit=18&status=released&sort=top', 5500);
+    let items = Array.isArray(yTop)
+      ? yTop.map(normalizeYaniAnime).filter(a => a && !a.isOngoing && !a.isAnnouncement && a.poster !== POSTER_FALLBACK_SVG).slice(0, 12)
+      : [];
+    if (!items.length) {
+      const completedRaw = await fetchAniLibriaJson('/anime/catalog/releases?page=1&limit=20&f[publish_statuses]=IS_NOT_ONGOING&f[sorting]=RATING_DESC', 5500);
+      items = (Array.isArray(completedRaw?.data) ? completedRaw.data : [])
+        .map(normalizeRelease)
+        .filter(a => a && !a.isOngoing && a.poster !== POSTER_FALLBACK_SVG)
+        .slice(0, 12);
+    }
     if (items.length) {
       renderShelfTrack('shelfCompletedTrack', items, (a) => a.episodes ? `${a.episodes} эп. · Завершён` : 'Завершён');
       document.getElementById('shelfCompletedSection')?.classList.remove('hidden');
@@ -913,8 +1071,8 @@ async function runSmartEveningPicker(shuffle = false) {
   pool.forEach(a => { if (a?.id) uniqueMap.set(a.id, a); });
 
   if (eveningPickerState.status === 'completed') {
-    const extra = await fetchAniLibriaJson('/anime/catalog/releases?page=1&limit=25&f[publish_statuses]=IS_NOT_ONGOING&f[sorting]=RATING_DESC', 4500);
-    (Array.isArray(extra?.data) ? extra.data : []).map(normalizeRelease).forEach(a => {
+    const yExtra = await fetchYaniJson('/anime?limit=30&status=released&sort=top', 4500);
+    (Array.isArray(yExtra) ? yExtra : []).map(normalizeYaniAnime).forEach(a => {
       if (a?.id) uniqueMap.set(a.id, a);
     });
   }
@@ -1281,13 +1439,13 @@ function handleCommandPaletteInput(rawQuery) {
     cmdPaletteSearchTimer = setTimeout(async () => {
       const inp = document.getElementById('cmdPaletteInput');
       if (!inp || inp.value.trim().toLowerCase() !== q) return;
-      const raw = await fetchAniLibriaJson(`/app/search/releases?query=${encodeURIComponent(q)}`, 4500);
-      const found = (Array.isArray(raw) ? raw : (raw?.data || []))
-        .map(normalizeRelease)
+      const yRaw = await fetchYaniJson(`/anime?q=${encodeURIComponent(q)}&limit=8`, 4500);
+      const found = (Array.isArray(yRaw) ? yRaw : [])
+        .map(normalizeYaniAnime)
         .filter(Boolean)
         .slice(0, 6)
         .map(a => ({
-          group: 'Аниме (AniLibria)',
+          group: 'Аниме (Полная база)',
           title: getAnimeDisplayTitle(a),
           sub: [a.year, a.rating ? '★ ' + a.rating : '', (a.genres || []).slice(0, 2).join(', ')].filter(Boolean).join(' · '),
           poster: a.poster,

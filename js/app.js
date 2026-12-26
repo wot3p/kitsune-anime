@@ -757,10 +757,119 @@ function openHeroAnime() {
   openAnimePlayer(state.heroAnime || state.catalog[0]);
 }
 
+async function fetchYaniJson(path, timeoutMs = 6000, skipCache = false) {
+  const cacheKey = `yani:${path}`;
+  if (!skipCache && apiMemoryCache.has(cacheKey)) {
+    return apiMemoryCache.get(cacheKey);
+  }
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+  try {
+    const res = await fetch(`${YANI_API}${path}`, {
+      headers: { Accept: 'application/json' },
+      signal: ctrl.signal
+    });
+    clearTimeout(timer);
+    if (!res.ok) return null;
+    const json = await res.json();
+    const resp = json?.response ?? null;
+    if (resp !== null) apiMemoryCache.set(cacheKey, resp);
+    return resp;
+  } catch (e) {
+    clearTimeout(timer);
+    return null;
+  }
+}
+
+function normalizeYaniAnime(r) {
+  if (!r || !r.anime_id) return null;
+  const p = r.poster || {};
+  let posterUrl = p.huge || p.big || p.fullsize || p.medium || p.small || '';
+  if (posterUrl.startsWith('//')) posterUrl = 'https:' + posterUrl;
+  if (!posterUrl) posterUrl = POSTER_FALLBACK_SVG;
+
+  const malId = Number(r.remote_ids?.myanimelist_id || r.remote_ids?.shikimori_id) || null;
+  // Reuse existing AniLibria/saved ID if already registered with same MAL ID (zero duplicates for existing users!)
+  let existingMatch = null;
+  if (malId) {
+    existingMatch = Array.from(animeRegistry.values()).find(x => Number(x.malId) === malId) || null;
+  }
+
+  const rat = r.rating || {};
+  const malRating = Number(rat.myanimelist_rating) || 0;
+  const shikiRating = Number(rat.shikimori_rating) || 0;
+  const imdbRating = Number(rat.imdb_rating) || 0;
+  const kpRating = Number(rat.kp_rating) || 0;
+  const avgRating = Number(rat.average) || 0;
+  const avgVotes = Number(rat.counters) || 0;
+
+  let primaryScore = '';
+  let ratingSource = '';
+  if (malRating > 0) { primaryScore = malRating.toFixed(2); ratingSource = 'MAL'; }
+  else if (shikiRating > 0) { primaryScore = shikiRating.toFixed(2); ratingSource = 'Shiki'; }
+  else if (imdbRating > 0) { primaryScore = imdbRating.toFixed(1); ratingSource = 'IMDb'; }
+  else if (kpRating > 0) { primaryScore = kpRating.toFixed(1); ratingSource = 'КП'; }
+  else if (avgRating > 0 && avgVotes >= 5) { primaryScore = avgRating.toFixed(1); ratingSource = 'Yummy'; }
+
+  const genres = Array.isArray(r.genres)
+    ? r.genres.map(g => (typeof g === 'string' ? g : (g.title || g.name))).filter(Boolean)
+    : [];
+  const otherTitles = Array.isArray(r.other_titles) ? r.other_titles : [];
+  const altTitle = otherTitles.find(t => /[a-z]/i.test(t)) || otherTitles[0] || '';
+  const epCount = Number(r.episodes?.count || r.episodes?.aired) || existingMatch?.episodes || null;
+  const cleanDesc = String(r.description || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+  const statusAlias = String(r.anime_status?.alias || '').toLowerCase();
+
+  const rawDur = Number(r.duration) || 0;
+  const safeAvgDur = (rawDur >= 1 && rawDur <= 180)
+    ? Math.round(rawDur)
+    : (rawDur > 180 && rawDur <= 10800 ? Math.round(rawDur / 60) : (existingMatch?.avgDuration || 24));
+
+  const normalized = {
+    id: existingMatch ? existingMatch.id : `yani_${r.anime_id}`,
+    yaniId: Number(r.anime_id),
+    releaseId: existingMatch?.releaseId || null,
+    alias: existingMatch?.alias || '',
+    malId,
+    title: r.title || altTitle || 'Без названия',
+    altTitle: altTitle || existingMatch?.altTitle || '',
+    year: Number(r.year) > 1950 ? Number(r.year) : (existingMatch?.year || null),
+    type: r.type?.shortname || r.type?.name || existingMatch?.type || 'ТВ',
+    ageRating: r.min_age?.title || existingMatch?.ageRating || '',
+    episodes: epCount,
+    avgDuration: safeAvgDur,
+    rating: primaryScore || existingMatch?.rating || '',
+    ratingSource: ratingSource || existingMatch?.ratingSource || '',
+    malRating: malRating || existingMatch?.malRating || 0,
+    malVotes: existingMatch?.malVotes || 0,
+    shikiRating: shikiRating || existingMatch?.shikiRating || 0,
+    alRating: existingMatch?.alRating || 0,
+    alVotes: existingMatch?.alVotes || 0,
+    views: Number(r.views) || 0,
+    favoritesCount: existingMatch?.favoritesCount || Math.round((Number(r.views) || 0) / 100),
+    genres: genres.length ? genres : (existingMatch?.genres || ['Аниме']),
+    poster: posterUrl,
+    backgroundCover: existingMatch?.backgroundCover || '',
+    desc: cleanDesc || existingMatch?.desc || '',
+    isOngoing: statusAlias === 'ongoing',
+    isAnnouncement: statusAlias === 'announcement'
+  };
+  return registerAnime(normalized);
+}
+
 // =========================================================================
-// REAL SERVER-SIDE CATALOG, GENRES & FILTERING
+// REAL SERVER-SIDE FULL ANIME CATALOG (15 000+ ANIME VIA YANI + ANILIBRIA)
 // =========================================================================
 async function loadAniLibriaGenres() {
+  const yGenres = await fetchYaniJson('/anime/genres', 5500);
+  if (Array.isArray(yGenres?.genres) && yGenres.genres.length) {
+    state.genresList = yGenres.genres
+      .filter(g => g && g.href && g.title)
+      .map(g => ({ id: g.href, name: g.title }))
+      .sort((a, b) => a.name.localeCompare(b.name, 'ru'));
+    populateGenreSelect();
+    return;
+  }
   const raw = await fetchAniLibriaJson('/anime/genres', 5000);
   if (!Array.isArray(raw)) return;
   state.genresList = raw
@@ -825,6 +934,52 @@ function buildCatalogApiPath(page) {
   return `/anime/catalog/releases?${params.join('&')}`;
 }
 
+function buildFullCatalogYaniPath(page) {
+  const limit = 20;
+  const offset = Math.max(0, (page - 1) * limit);
+  const params = [`limit=${limit}`, `offset=${offset}`];
+  const minFreshYear = new Date().getFullYear() - 1;
+
+  if (state.feedTab === 'top') {
+    params.push('sort=top');
+  } else if (state.feedTab === 'ongoing') {
+    params.push('status=ongoing');
+    params.push('sort=views');
+    params.push('sort_forward=false');
+  } else if (state.feedTab === 'fresh') {
+    params.push('sort=views');
+    params.push('sort_forward=false');
+  } else {
+    params.push('sort=views');
+    params.push('sort_forward=false');
+  }
+
+  if (state.selectedStatus === 'completed' && state.feedTab !== 'ongoing') {
+    params.push('status=released');
+  } else if (state.selectedStatus === 'ongoing' && state.feedTab !== 'ongoing') {
+    params.push('status=ongoing');
+  }
+
+  if (state.selectedGenreId && !String(state.selectedGenreId).startsWith('name:')) {
+    params.push(`genres=${encodeURIComponent(state.selectedGenreId)}`);
+  }
+
+  if (state.selectedYear) {
+    if (state.selectedYear === '2020-2021') {
+      params.push('from_year=2020&to_year=2021');
+    } else if (state.selectedYear === 'classic') {
+      params.push('from_year=1980&to_year=2019');
+    } else {
+      const y = Number(state.selectedYear);
+      if (y) params.push(`from_year=${y}&to_year=${y}`);
+    }
+  } else if (state.feedTab === 'fresh' || state.feedTab === 'ongoing') {
+    params.push(`from_year=${minFreshYear}`);
+  }
+
+  return `/anime?${params.join('&')}`;
+}
+
 async function fetchAniLibriaCatalog(page = 1, append = false) {
   if (state.isFetchingMore) return;
   if (state.feedTab === 'mylist') {
@@ -841,75 +996,49 @@ async function fetchAniLibriaCatalog(page = 1, append = false) {
   const loadMoreBtn = document.getElementById('loadMoreCatalogBtn');
   if (spinner) spinner.classList.remove('hidden');
   if (loadMoreBtn) loadMoreBtn.classList.add('hidden');
-  if (statusTxt) statusTxt.textContent = page === 1 ? 'Загружаем релизы AniLibria...' : `Подгружаем страницу ${page}...`;
+  if (statusTxt) statusTxt.textContent = page === 1 ? 'Загружаем полную базу аниме...' : `Подгружаем страницу ${page}...`;
 
-  const path = buildCatalogApiPath(page);
   const newlyAdded = [];
 
   try {
-    const data = await fetchAniLibriaJson(path, 6000);
-    if (data) {
-      const items = Array.isArray(data.data) ? data.data : (Array.isArray(data) ? data : []);
-      let normalized = items.map(normalizeRelease).filter(Boolean);
+    // 1. Primary: Full 15 000+ anime database (api.yani.tv)
+    const yaniPath = buildFullCatalogYaniPath(page);
+    const yaniList = await fetchYaniJson(yaniPath, 6500);
+    let normalized = Array.isArray(yaniList)
+      ? yaniList.map(normalizeYaniAnime).filter(a => a && !a.isAnnouncement)
+      : [];
 
-      // For 'popular' first page without filters, lead with verified high-rated hits + top live AniLibria releases
-      if (state.feedTab === 'popular' && !append) {
-        if (!state.selectedGenreId && !state.selectedYear) {
-          const seenPop = new Set();
-          const combined = [];
-          [...FALLBACK_CATALOG, ...normalized].forEach(item => {
-            if (item && !seenPop.has(item.id)) {
-              seenPop.add(item.id);
-              combined.push(item);
-            }
-          });
-          normalized = combined;
-        }
-        normalized.sort((a, b) => {
-          const scoreA = (a.favoritesCount || 0) + (parseFloat(a.rating) || 0) * 1800;
-          const scoreB = (b.favoritesCount || 0) + (parseFloat(b.rating) || 0) * 1800;
-          return scoreB - scoreA;
+    // 2. Fallback to AniLibria API if full DB didn't return items
+    if (!normalized.length && !append) {
+      const alData = await fetchAniLibriaJson(buildCatalogApiPath(page), 6000);
+      const alItems = Array.isArray(alData?.data) ? alData.data : (Array.isArray(alData) ? alData : []);
+      normalized = alItems.map(normalizeRelease).filter(Boolean);
+    }
+
+    if (normalized.length > 0) {
+      if (append) {
+        const existingIds = new Set(state.catalog.map(x => x.id));
+        normalized.forEach(item => {
+          if (!existingIds.has(item.id)) {
+            state.catalog.push(item);
+            newlyAdded.push(item);
+          }
         });
-      }
-
-      // For 'top', avoid tiny-vote 10.0 noise by weighting real MAL/Shikimori score + vote confidence
-      if (state.feedTab === 'top' && !append) {
-        normalized.sort((a, b) => {
-          const rA = a.malRating || a.shikiRating || (a.alVotes >= 10 ? a.alRating : a.alRating * 0.82);
-          const rB = b.malRating || b.shikiRating || (b.alVotes >= 10 ? b.alRating : b.alRating * 0.82);
-          return rB - rA;
-        });
-      }
-
-      if (normalized.length > 0) {
-        if (append) {
-          const existingIds = new Set(state.catalog.map(x => x.id));
-          normalized.forEach(item => {
-            if (!existingIds.has(item.id)) {
-              state.catalog.push(item);
-              newlyAdded.push(item);
-            }
-          });
-        } else {
-          state.catalog = normalized;
-          // Populate Hero slides from live high-engagement releases on initial home load
-          if (state.feedTab === 'popular' && !state.selectedGenreId && !state.selectedYear) {
-            const heroCandidates = normalized.filter(a => a.poster && a.poster !== POSTER_FALLBACK_SVG).slice(0, 5);
-            if (heroCandidates.length) {
-              state.heroSlides = heroCandidates;
-              state.heroIndex = 0;
-              updateHeroBanner(heroCandidates[0]);
-            }
+      } else {
+        state.catalog = normalized;
+        if (state.feedTab === 'popular' && !state.selectedGenreId && !state.selectedYear && !state.selectedStatus) {
+          const heroCandidates = normalized.filter(a => a.poster && a.poster !== POSTER_FALLBACK_SVG).slice(0, 5);
+          if (heroCandidates.length) {
+            state.heroSlides = heroCandidates;
+            state.heroIndex = 0;
+            updateHeroBanner(heroCandidates[0]);
           }
         }
-        state.loadedPage = page;
-        const meta = data.meta?.pagination;
-        state.hasMorePages = meta ? page < meta.total_pages : normalized.length >= 12;
-      } else {
-        if (!append) state.catalog = [];
-        state.hasMorePages = false;
       }
+      state.loadedPage = page;
+      state.hasMorePages = (Array.isArray(yaniList) ? yaniList.length : normalized.length) >= 15;
     } else {
+      if (!append) state.catalog = [];
       state.hasMorePages = false;
     }
   } catch (e) {
@@ -921,8 +1050,8 @@ async function fetchAniLibriaCatalog(page = 1, append = false) {
   if (loadMoreBtn) loadMoreBtn.classList.toggle('hidden', !state.hasMorePages);
   if (statusTxt) {
     statusTxt.textContent = state.hasMorePages
-      ? `Показано релизов: ${state.catalog.length}`
-      : `Загружены все найденные релизы (${state.catalog.length})`;
+      ? `Показано аниме: ${state.catalog.length} · Полная база`
+      : `Загружены все найденные тайтлы (${state.catalog.length})`;
   }
 
   if (append && newlyAdded.length > 0) {
@@ -1251,17 +1380,21 @@ function handleSearchInput(query) {
     dd.innerHTML = `
       <div class="p-4 flex items-center gap-3 text-xs text-zinc-300 bg-[#0b0e16]">
         <div class="w-4 h-4 rounded-full border-2 border-brand-500 border-t-transparent animate-spin shrink-0"></div>
-        <span>Ищем «${escapeHtml(q)}» по базе AniLibria...</span>
+        <span>Ищем «${escapeHtml(q)}» по всей базе аниме...</span>
       </div>
     `;
 
     try {
-      const raw = await fetchAniLibriaJson(`/app/search/releases?query=${encodeURIComponent(q)}`, 5000);
-      const apiList = (Array.isArray(raw) ? raw : (raw?.data || [])).slice(0, 10).map(normalizeRelease).filter(Boolean);
+      const [yaniRaw, alRaw] = await Promise.all([
+        fetchYaniJson(`/anime?q=${encodeURIComponent(q)}&limit=10`, 5000),
+        fetchAniLibriaJson(`/app/search/releases?query=${encodeURIComponent(q)}`, 4500)
+      ]);
+      const yaniList = Array.isArray(yaniRaw) ? yaniRaw.map(normalizeYaniAnime).filter(Boolean) : [];
+      const alList = (Array.isArray(alRaw) ? alRaw : (alRaw?.data || [])).slice(0, 6).map(normalizeRelease).filter(Boolean);
 
       const merged = [];
       const seen = new Set();
-      [...apiList, ...localMatches].forEach(item => {
+      [...yaniList, ...alList, ...localMatches].forEach(item => {
         if (item && !seen.has(item.id)) {
           seen.add(item.id);
           merged.push(item);
@@ -1281,7 +1414,7 @@ function handleSearchInput(query) {
       dd.innerHTML = `
         <div class="px-4 py-2.5 bg-[#121624] border-b border-white/10 flex items-center justify-between text-xs">
           <span class="font-bold text-zinc-200 tabular-nums">Найдено: ${merged.length}</span>
-          <span class="text-zinc-400">База AniLibria</span>
+          <span class="text-zinc-400">Полная база · AniDUB / AniLibria</span>
         </div>
         <div class="bg-[#0b0e16] divide-y divide-white/[0.05] p-1.5">
           ${merged.slice(0, 8).map(a => {
@@ -1367,12 +1500,14 @@ async function openAnimePlayer(anime, startEp = null, resumeSec = 0) {
   state.currentAnimeAniList = null;
   state.currentAnimeFullApi = null;
   state.anilibriaEpisodes = [];
+  state.anilibriaLookupDone = false;
   state.externalDubs = [];
   state.activeVoiceSource = 'anilibria';
   state.manualVoiceSelected = false;
   state.kodikCurrentTime = 0;
   state.kodikDuration = 0;
   state.kodikPaused = true;
+  state.pendingResumeSec = resumeSec || 0;
   state.activeEpisodeSkipData = { op: null, ed: null };
   state.skipCountdownCancelledForEp = '';
   cancelAutoSkipCountdown();
@@ -1427,74 +1562,98 @@ async function openAnimePlayer(anime, startEp = null, resumeSec = 0) {
   const epToPlay = startEp || savedHist?.episode || 1;
   const secToResume = resumeSec || (startEp ? 0 : (savedHist?.time || 0));
   state.currentEpisode = epToPlay;
+  state.pendingResumeSec = secToResume;
 
   renderEpisodesRibbon(anime.episodes || 1, epToPlay);
-  showPlayerLoading(`Подключаемся к AniLibria · Серия ${epToPlay}...`);
+  showPlayerLoading(`Подключаем озвучки · Серия ${epToPlay}...`);
   extractPosterAmbilightFallback(anime.poster);
 
-  const key = anime.releaseId || anime.alias;
-  if (!key) {
-    // Support titles imported from Shikimori/MAL without AniLibria releaseId yet: auto-resolve via AniLibria search + AniDUB!
-    loadAniListEnrichmentForModal(anime);
-    loadExternalVoiceoversForModal(anime);
-    const searchQ = anime.title || anime.altTitle;
-    const foundRaw = searchQ ? await fetchAniLibriaJson(`/app/search/releases?query=${encodeURIComponent(searchQ)}`, 5500) : null;
-    const foundList = (Array.isArray(foundRaw) ? foundRaw : (foundRaw?.data || [])).map(normalizeRelease).filter(Boolean);
-    const matched = (anime.malId && foundList.find(x => Number(x.malId) === Number(anime.malId))) || foundList[0];
-    if (matched?.releaseId) {
-      anime.releaseId = matched.releaseId;
-      anime.alias = matched.alias;
-      state.currentAnime = Object.assign({}, anime, matched);
-      registerAnime(state.currentAnime);
-      const fullMatched = await fetchAniLibriaJson(`/anime/releases/${encodeURIComponent(matched.releaseId)}`, 6000);
-      if (state.currentAnime?.id === anime.id && fullMatched && Array.isArray(fullMatched.episodes) && fullMatched.episodes.length) {
-        state.currentAnimeFullApi = fullMatched;
-        state.anilibriaEpisodes = fullMatched.episodes;
-        state.currentAnime.episodes = fullMatched.episodes.length;
-        renderEpisodesRibbon(fullMatched.episodes.length, Math.min(epToPlay, fullMatched.episodes.length));
-        syncFullscreenEpisodeControls();
-        if (state.activeVoiceSource === 'anilibria') selectEpisode(Math.min(epToPlay, fullMatched.episodes.length), secToResume, true);
-        populateModalRichDetails(state.currentAnime, fullMatched, state.currentAnimeAniList);
-        return;
-      }
-    }
-    if (state.activeVoiceSource === 'anilibria') {
-      showPlayerError('Нет прямой озвучки AniLibria', 'Подожди секунду — проверяем озвучку AniDUB и другие студии выше.');
-    }
-    return;
-  }
-
-  // Parallel real fetches: AniLibria release details + AniList enrichment + AniDUB / Kodik voiceovers
-  const releasePromise = fetchAniLibriaJson(`/anime/releases/${encodeURIComponent(key)}`, 6000);
+  // Always launch AniList + Full External Voiceovers (AniDUB / StudioBand / Dream Cast / 2x2 / etc.) immediately in parallel!
   loadAniListEnrichmentForModal(anime);
   loadExternalVoiceoversForModal(anime);
 
-  const full = await releasePromise;
-  if (state.currentAnime?.id !== anime.id) return;
+  // If this anime came from the full database (yaniId), also fetch full details + viewing_order franchise
+  if (anime.yaniId) {
+    fetchYaniJson(`/anime/${encodeURIComponent(anime.yaniId)}`, 6000).then(yFull => {
+      if (!yFull || state.currentAnime?.id !== anime.id) return;
+      const yNorm = normalizeYaniAnime(yFull);
+      if (yNorm) {
+        state.currentAnime = Object.assign({}, state.currentAnime, yNorm);
+        registerAnime(state.currentAnime);
+      }
+      if (yFull.description && !state.currentAnimeFullApi?.description) {
+        document.getElementById('modalAnimeDesc').textContent = String(yFull.description).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+      }
+      if (Array.isArray(yFull.studios) && yFull.studios.length) {
+        const stEl = document.getElementById('specStudioName');
+        if (stEl && (stEl.textContent === '—' || stEl.textContent === 'Загрузка...')) {
+          stEl.textContent = yFull.studios.map(s => s.title).filter(Boolean).join(', ');
+        }
+      }
+      populateModalRichDetails(state.currentAnime, state.currentAnimeFullApi, state.currentAnimeAniList);
+      if (Array.isArray(yFull.viewing_order) && yFull.viewing_order.length > 1 && !state.currentAnimeFullApi) {
+        renderFranchiseFromYaniViewingOrder(yFull.viewing_order, state.currentAnime);
+      }
+    }).catch(() => {});
+  }
 
-  if (!full) {
-    showPlayerError('Не удалось загрузить релиз с AniLibria', 'Проверьте подключение к сети и нажмите «Повторить загрузку».');
+  // Parallel check for native AniLibria 1080p HLS release
+  let key = anime.releaseId || anime.alias;
+  if (!key) {
+    const searchQ = anime.title || anime.altTitle;
+    const foundRaw = searchQ ? await fetchAniLibriaJson(`/app/search/releases?query=${encodeURIComponent(searchQ)}`, 4500) : null;
+    if (state.currentAnime?.id !== anime.id) return;
+    const foundList = (Array.isArray(foundRaw) ? foundRaw : (foundRaw?.data || [])).map(normalizeRelease).filter(Boolean);
+    const targetRu = normalizeTitleForMatch(anime.title);
+    const targetEn = normalizeTitleForMatch(anime.altTitle);
+    const matched =
+      (anime.malId && foundList.find(x => Number(x.malId) === Number(anime.malId))) ||
+      foundList.find(x => {
+        const sameYr = !anime.year || !x.year || Math.abs(Number(x.year) - Number(anime.year)) <= 1;
+        return sameYr && (normalizeTitleForMatch(x.title) === targetRu || (targetEn && normalizeTitleForMatch(x.altTitle) === targetEn));
+      }) || null;
+    if (matched?.releaseId) {
+      key = matched.releaseId;
+      state.currentAnime.releaseId = matched.releaseId;
+      state.currentAnime.alias = matched.alias;
+      registerAnime(state.currentAnime);
+    }
+  }
+
+  if (!key) {
+    state.anilibriaLookupDone = true;
+    renderVoiceoverBar(false);
+    // Seamlessly switch to AniDUB or top available studio when AniLibria has no release!
+    autoFallbackToExternalVoiceover();
+    return;
+  }
+
+  const full = await fetchAniLibriaJson(`/anime/releases/${encodeURIComponent(key)}`, 6000);
+  if (state.currentAnime?.id !== anime.id) return;
+  state.anilibriaLookupDone = true;
+
+  if (!full || !Array.isArray(full.episodes) || !full.episodes.length) {
+    renderVoiceoverBar(false);
+    autoFallbackToExternalVoiceover();
     return;
   }
 
   state.currentAnimeFullApi = full;
   const enriched = normalizeRelease(full);
   if (enriched) {
-    state.currentAnime = Object.assign({}, anime, enriched);
+    state.currentAnime = Object.assign({}, state.currentAnime, enriched, { yaniId: anime.yaniId || state.currentAnime.yaniId });
     registerAnime(state.currentAnime);
   }
 
-  if (Array.isArray(full.episodes) && full.episodes.length > 0) {
-    state.anilibriaEpisodes = full.episodes;
-    state.currentAnime.episodes = full.episodes.length;
-    const clampedEp = Math.min(epToPlay, full.episodes.length);
-    renderEpisodesRibbon(full.episodes.length, clampedEp);
-    syncFullscreenEpisodeControls();
-    if (state.activeVoiceSource === 'anilibria') {
-      selectEpisode(clampedEp, secToResume, true);
-    }
-  } else if (state.activeVoiceSource === 'anilibria') {
-    showPlayerError('В этом релизе пока нет загруженных серий AniLibria', 'Попробуйте переключить озвучку на AniDUB или другую студию выше.');
+  state.anilibriaEpisodes = full.episodes;
+  state.currentAnime.episodes = Math.max(state.currentAnime.episodes || 0, full.episodes.length);
+  renderVoiceoverBar(false);
+
+  const clampedEp = Math.min(epToPlay, full.episodes.length);
+  renderEpisodesRibbon(getCurrentTotalEpisodes(), clampedEp);
+  syncFullscreenEpisodeControls();
+  if (state.activeVoiceSource === 'anilibria') {
+    selectEpisode(clampedEp, secToResume, true);
   }
 
   if (full.description) {
@@ -1503,6 +1662,43 @@ async function openAnimePlayer(anime, startEp = null, resumeSec = 0) {
   populateModalRichDetails(state.currentAnime, full, state.currentAnimeAniList);
   loadAndRenderFranchiseSeasons(state.currentAnime, full);
   loadCommunityPulse(false);
+}
+
+function autoFallbackToExternalVoiceover() {
+  if (state.activeVoiceSource !== 'anilibria') return;
+  const dubs = state.externalDubs || [];
+  if (!dubs.length) return;
+  const aniDub = dubs.find(d => d.isExactAniDub) || dubs.find(d => d.isAniDub);
+  const chosen = aniDub || dubs[0];
+  if (chosen) {
+    selectVoiceover(`external:${chosen.key}`, true);
+  }
+}
+
+function renderFranchiseFromYaniViewingOrder(orderList, currentAnime) {
+  const grid = document.getElementById('modalFranchiseGrid');
+  const countBadge = document.getElementById('modalFranchiseCountBadge');
+  if (!grid || !Array.isArray(orderList) || !orderList.length) return;
+  if (countBadge) countBadge.textContent = `Частей: ${orderList.length}`;
+  grid.innerHTML = orderList.map((entry, idx) => {
+    const a = normalizeYaniAnime(entry);
+    if (!a) return '';
+    const isCurrent = a.id === currentAnime?.id || (a.yaniId && a.yaniId === currentAnime?.yaniId);
+    const safeId = escapeHtml(a.id);
+    return `
+      <div
+        onclick="${isCurrent ? '' : `openAnimeById('${safeId}')`}"
+        class="p-3 rounded-2xl border transition-colors flex items-center gap-3 ${isCurrent ? 'bg-brand-600/15 border-brand-500 cursor-default' : 'bg-dark-800/80 hover:bg-dark-800 border-white/10 hover:border-brand-500/50 cursor-pointer group'}"
+      >
+        <img src="${escapeHtml(a.poster)}" onerror="this.src='${POSTER_FALLBACK_SVG}'" alt="" class="w-12 h-16 rounded-lg object-cover shrink-0 bg-dark-900" />
+        <div class="min-w-0 flex-1 space-y-0.5">
+          <div class="text-[11px] font-bold ${isCurrent ? 'text-brand-300' : 'text-zinc-400'}">${isCurrent ? 'Смотришь сейчас' : `Часть ${idx + 1}`}</div>
+          <div class="font-display font-bold text-xs text-white line-clamp-2 ${isCurrent ? '' : 'group-hover:text-brand-300'}">${escapeHtml(getAnimeDisplayTitle(a))}</div>
+          <div class="text-[11px] text-zinc-400 tabular-nums">${a.year || ''} · ${escapeHtml(a.type || 'ТВ')}</div>
+        </div>
+      </div>
+    `;
+  }).join('');
 }
 
 // =========================================================================
@@ -1523,30 +1719,23 @@ async function fetchExternalVoiceoversForAnime(anime) {
     return externalDubsCache.get(cacheKey);
   }
 
-  const queries = [];
-  if (anime.title) queries.push(anime.title);
-  if (anime.altTitle && anime.altTitle !== anime.title) queries.push(anime.altTitle);
-  if (!queries.length) return [];
+  let matchedYaniId = anime.yaniId || null;
 
-  let matchedAnime = null;
-  const targetMal = Number(anime.malId) || 0;
-  const targetRu = normalizeTitleForMatch(anime.title);
-  const targetEn = normalizeTitleForMatch(anime.altTitle);
-  const targetYear = Number(anime.year) || 0;
+  if (!matchedYaniId) {
+    const queries = [];
+    if (anime.title) queries.push(anime.title);
+    if (anime.altTitle && anime.altTitle !== anime.title) queries.push(anime.altTitle);
+    if (!queries.length) return [];
 
-  for (const q of queries) {
-    const ctrl = new AbortController();
-    const timer = setTimeout(() => ctrl.abort(), 5500);
-    try {
-      const res = await fetch(`${YANI_API}/anime?q=${encodeURIComponent(q)}&limit=10`, {
-        headers: { Accept: 'application/json' },
-        signal: ctrl.signal
-      });
-      clearTimeout(timer);
-      if (!res.ok) continue;
-      const json = await res.json();
-      const list = Array.isArray(json?.response) ? json.response : [];
-      if (!list.length) continue;
+    let matchedAnime = null;
+    const targetMal = Number(anime.malId) || 0;
+    const targetRu = normalizeTitleForMatch(anime.title);
+    const targetEn = normalizeTitleForMatch(anime.altTitle);
+    const targetYear = Number(anime.year) || 0;
+
+    for (const q of queries) {
+      const list = await fetchYaniJson(`/anime?q=${encodeURIComponent(q)}&limit=10`, 5500);
+      if (!Array.isArray(list) || !list.length) continue;
 
       if (targetMal) {
         matchedAnime = list.find(item =>
@@ -1562,28 +1751,19 @@ async function fetchExternalVoiceoversForAnime(anime) {
         });
       }
       if (matchedAnime) break;
-    } catch (e) {
-      clearTimeout(timer);
     }
+    matchedYaniId = matchedAnime?.anime_id || null;
   }
 
-  if (!matchedAnime?.anime_id) {
+  if (!matchedYaniId) {
     externalDubsCache.set(cacheKey, []);
     return [];
   }
 
-  const ctrl2 = new AbortController();
-  const timer2 = setTimeout(() => ctrl2.abort(), 6500);
-  try {
-    const res2 = await fetch(`${YANI_API}/anime/${encodeURIComponent(matchedAnime.anime_id)}/videos`, {
-      headers: { Accept: 'application/json' },
-      signal: ctrl2.signal
-    });
-    clearTimeout(timer2);
-    if (!res2.ok) return [];
-    const json2 = await res2.json();
-    const vids = Array.isArray(json2?.response) ? json2.response : [];
+  const vids = await fetchYaniJson(`/anime/${encodeURIComponent(matchedYaniId)}/videos`, 6500);
+  if (!Array.isArray(vids)) return [];
 
+  try {
     // Keep only verified embeddable Kodik streams (HTTP 200, zero X-Frame-Options/CSP block)
     const grouped = new Map();
     vids.forEach(v => {
@@ -1591,7 +1771,6 @@ async function fetchExternalVoiceoversForAnime(anime) {
       const rawDub = String(v?.data?.dubbing || '').trim();
       let iframeUrl = String(v?.iframe_url || '').trim();
       if (!rawDub || !iframeUrl || !/kodik/i.test(player) || !/kodik/i.test(iframeUrl)) return;
-      if (/anilibria/i.test(rawDub)) return; // Already served natively in 1080p HLS
       if (iframeUrl.startsWith('//')) iframeUrl = 'https:' + iframeUrl;
 
       const epNum = parseInt(String(v.number || '').replace(/[^\d]/g, ''), 10);
@@ -1655,7 +1834,6 @@ async function fetchExternalVoiceoversForAnime(anime) {
     externalDubsCache.set(cacheKey, sorted);
     return sorted;
   } catch (e) {
-    clearTimeout(timer2);
     return [];
   }
 }
@@ -1668,11 +1846,11 @@ async function loadExternalVoiceoversForModal(anime) {
   renderVoiceoverBar(false);
 
   const aniDub = dubs.find(d => d.isExactAniDub) || dubs.find(d => d.isAniDub);
-  // Auto-switch if user prefers AniDUB by default OR if AniLibria has zero episodes for this anime
+  // Auto-switch if user prefers AniDUB by default OR if AniLibria has zero episodes / lookup done without HLS
   if (!state.manualVoiceSelected) {
     if (state.siteSettings.preferredVoice === 'anidub' && aniDub) {
       selectVoiceover(`external:${aniDub.key}`, true);
-    } else if (!state.anilibriaEpisodes.length && state.currentAnimeFullApi && (aniDub || dubs[0])) {
+    } else if (!state.anilibriaEpisodes.length && (state.anilibriaLookupDone || !anime.releaseId) && (aniDub || dubs[0])) {
       selectVoiceover(`external:${(aniDub || dubs[0]).key}`, true);
     }
   }
@@ -1697,10 +1875,21 @@ function renderVoiceoverBar(isLoading = false) {
   const isAlActive = state.activeVoiceSource === 'anilibria';
   const isAdActive = Boolean(activeExt && aniDub && activeExt.key === aniDub.key);
 
+  const alLbl = document.getElementById('voiceBtnAniLibriaLabel');
+  const hasNativeAl = state.anilibriaEpisodes.length > 0;
   if (alBtn) {
-    alBtn.className = isAlActive
+    const alUnavailable = state.anilibriaLookupDone && !hasNativeAl;
+    alBtn.disabled = alUnavailable;
+    if (alLbl) {
+      alLbl.textContent = alUnavailable
+        ? 'AniLibria · Нет HLS'
+        : (hasNativeAl ? `AniLibria · HLS (${state.anilibriaEpisodes.length} эп.)` : 'AniLibria · HLS');
+    }
+    alBtn.className = isAlActive && !alUnavailable
       ? 'px-3.5 py-1.5 rounded-xl bg-brand-600 text-white text-xs font-bold transition-colors cursor-pointer shadow-md shadow-brand-600/20'
-      : 'px-3.5 py-1.5 rounded-xl bg-dark-800 hover:bg-white/10 border border-white/10 text-zinc-200 text-xs font-semibold transition-colors cursor-pointer';
+      : alUnavailable
+        ? 'px-3.5 py-1.5 rounded-xl bg-dark-800 border border-white/10 text-zinc-500 text-xs font-medium disabled:opacity-50 cursor-not-allowed'
+        : 'px-3.5 py-1.5 rounded-xl bg-dark-800 hover:bg-white/10 border border-white/10 text-zinc-200 text-xs font-semibold transition-colors cursor-pointer';
   }
 
   if (adBtn && adLbl) {
@@ -1828,17 +2017,25 @@ window.addEventListener('message', (event) => {
     if (Number.isFinite(sec)) {
       state.kodikCurrentTime = sec;
       handlePlayerTimeUpdate();
+      if (typeof syncKodikDockProgress === 'function') syncKodikDockProgress();
     }
   } else if (data.key === 'kodik_player_duration_update') {
     const dur = Number(data.value);
-    if (Number.isFinite(dur) && dur > 0) state.kodikDuration = dur;
+    if (Number.isFinite(dur) && dur > 0) {
+      state.kodikDuration = dur;
+      if (typeof syncKodikDockProgress === 'function') syncKodikDockProgress();
+      if (typeof syncKodikDockSegments === 'function') syncKodikDockSegments();
+    }
   } else if (data.key === 'kodik_player_play') {
     state.kodikPaused = false;
+    if (typeof syncKodikDockPlayState === 'function') syncKodikDockPlayState();
   } else if (data.key === 'kodik_player_pause') {
     state.kodikPaused = true;
     saveCurrentWatchProgress(true);
+    if (typeof syncKodikDockPlayState === 'function') syncKodikDockPlayState();
   } else if (data.key === 'kodik_player_video_ended') {
-    handleEpisodeEnded();
+    if (typeof handleCustomVideoEnded === 'function') handleCustomVideoEnded();
+    else handleEpisodeEnded();
   }
 });
 
@@ -2034,6 +2231,7 @@ function updateSkipToolbarHint() {
     }
   }
   if (typeof syncTimelineSkipSegments === 'function') syncTimelineSkipSegments();
+  if (typeof syncKodikDockSegments === 'function') syncKodikDockSegments();
 }
 
 function selectEpisode(ep, resumeSec = 0, skipSavePrev = false) {
@@ -2056,7 +2254,7 @@ function selectEpisode(ep, resumeSec = 0, skipSavePrev = false) {
     const extEp = activeExt.episodes.get(ep) || activeExt.episodes.values().next().value;
     resolveEpisodeSkipTimestamps(epObj, extEp);
     if (!extEp || !extEp.url) {
-      showPlayerError(`Серия ${ep} отсутствует в озвучке ${activeExt.label}`, 'Переключитесь на AniLibria HLS или выберите другую серию.');
+      showPlayerError(`Серия ${ep} отсутствует в озвучке ${activeExt.label}`, 'Переключитесь на другую озвучку или выберите другую серию.');
       return;
     }
     const extIframe = document.getElementById('externalDubIframe');
@@ -2066,10 +2264,19 @@ function selectEpisode(ep, resumeSec = 0, skipSavePrev = false) {
     }
     hidePlayerLoading();
     document.getElementById('playerErrorOverlay')?.classList.add('hidden');
+    if (typeof showKodikLoadingCurtain === 'function') {
+      showKodikLoadingCurtain(`Серия ${extEp.ep} · Озвучка ${activeExt.label}`);
+    }
+    const finalUrl = typeof decorateKodikUrl === 'function'
+      ? decorateKodikUrl(extEp.url, resumeSec || state.pendingResumeSec || 0)
+      : extEp.url;
+    state.pendingResumeSec = 0;
     if (extIframe) {
       extIframe.classList.remove('hidden');
-      extIframe.src = extEp.url;
+      extIframe.src = finalUrl;
     }
+    if (typeof syncKodikDockSegments === 'function') syncKodikDockSegments();
+    if (typeof syncKodikDockProgress === 'function') syncKodikDockProgress();
     return;
   }
 
@@ -3208,7 +3415,13 @@ function renderModalSimilarFallback(anime) {
 }
 
 async function openAnimeBySearchQuery(query) {
-  showToast(`Ищем «${query}» на AniLibria...`);
+  showToast(`Ищем «${query}» по всей базе аниме...`);
+  const yRaw = await fetchYaniJson(`/anime?q=${encodeURIComponent(query)}&limit=5`, 5000);
+  const yFound = Array.isArray(yRaw) ? yRaw.map(normalizeYaniAnime).filter(Boolean) : [];
+  if (yFound.length) {
+    openAnimePlayer(yFound[0]);
+    return;
+  }
   const raw = await fetchAniLibriaJson(`/app/search/releases?query=${encodeURIComponent(query)}`, 5000);
   const found = (Array.isArray(raw) ? raw : (raw?.data || [])).map(normalizeRelease).filter(Boolean);
   if (found.length) {
@@ -3221,7 +3434,7 @@ async function openAnimeBySearchQuery(query) {
       inp.value = query;
       handleSearchInput(query);
     }
-    showToast(`Озвучка «${query}» не найдена на AniLibria`);
+    showToast(`Тайтл «${query}» не найден`);
   }
 }
 
@@ -4524,6 +4737,12 @@ function handleTierSearch(query) {
   clearTimeout(tierSearchTimer);
   if (!q) return;
   tierSearchTimer = setTimeout(async () => {
+    const yRaw = await fetchYaniJson(`/anime?q=${encodeURIComponent(q)}&limit=14`, 4500);
+    if (Array.isArray(yRaw) && yRaw.length) {
+      state.tierPoolExtra = yRaw.map(normalizeYaniAnime).filter(Boolean);
+      renderTierListPage();
+      return;
+    }
     const raw = await fetchAniLibriaJson(`/app/search/releases?query=${encodeURIComponent(q)}`, 4500);
     if (!raw) return;
     state.tierPoolExtra = (Array.isArray(raw) ? raw : (raw.data || [])).map(normalizeRelease).filter(Boolean);

@@ -45,7 +45,7 @@
     };
   </script>
 
-  <link rel="stylesheet" href="css/styles.css?v=2026.2" />
+  <link rel="stylesheet" href="css/styles.css?v=2026.3" />
 </head>
 <body class="min-h-screen flex flex-col font-sans selection:bg-brand-500 selection:text-white anim-60fps pb-20 lg:pb-0">
 
@@ -144,7 +144,7 @@
             oninput="handleSearchInput(this.value)"
             onfocus="handleSearchInput(this.value)"
             onkeydown="if(event.key === 'Enter') { event.preventDefault(); handleSearchInput(this.value); } else if(event.key === 'Escape') { clearSearch(); this.blur(); }"
-            placeholder="Поиск аниме по базе AniLibria..."
+            placeholder="Поиск по всей базе аниме (Наруто, Фрирен, Блич...)"
             class="w-full h-full bg-transparent text-[13px] font-medium text-white placeholder-zinc-400 outline-none"
           />
 
@@ -1500,15 +1500,25 @@
           </div>
         </div>
 
-        <!-- Внешний плеер для озвучки AniDUB и других студий (Kodik) -->
+        <!-- Внешний плеер для озвучки AniDUB и других студий (Kodik в оболочке KITSUNE) -->
         <iframe
           id="externalDubIframe"
           title="Плеер альтернативной озвучки"
+          onload="if(typeof hideKodikLoadingCurtain==='function') hideKodikLoadingCurtain();"
           class="hidden w-full h-full border-0 bg-black"
           allow="autoplay; fullscreen; encrypted-media; picture-in-picture"
           allowfullscreen
           referrerpolicy="no-referrer-when-downgrade"
         ></iframe>
+
+        <!-- Фирменная шторка загрузки KITSUNE для плеера Kodik (убирает вспышки и чужой прелоадер) -->
+        <div id="kodikLoadingCurtain" class="hidden pointer-events-none absolute inset-0 z-25 bg-[#06070b]/95 flex flex-col items-center justify-center gap-3 p-4 text-center transition-opacity duration-300">
+          <div class="w-11 h-11 rounded-2xl bg-brand-600/20 border border-brand-500/45 text-brand-400 flex items-center justify-center">
+            <svg class="w-6 h-6" viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="4.5" stroke-linejoin="round"><path d="M12 12 L24 25 L32 23 L40 25 L52 12 L48 37 L32 54 L16 37 Z"/></svg>
+          </div>
+          <div id="kodikCurtainText" class="text-xs sm:text-sm font-display font-bold text-white">Подключаем озвучку AniDUB...</div>
+          <div class="w-36 h-1 rounded-full bg-white/10 overflow-hidden"><div class="h-full w-1/2 bg-brand-500 animate-pulse rounded-full"></div></div>
+        </div>
 
         <!-- Реальный индикатор загрузки потока (вместо подставного демо-видео) -->
         <div id="playerLoadingOverlay" class="hidden absolute inset-0 z-20 bg-black/80 backdrop-blur-sm flex flex-col items-center justify-center gap-3 p-4 text-center">
@@ -1576,6 +1586,51 @@
         </div>
       </div>
 
+      <!-- ФИРМЕННАЯ ПАНЕЛЬ УПРАВЛЕНИЯ KITSUNE ДЛЯ ПЛЕЕРА KODIK (ANIDUB И ДР. ОЗВУЧКИ) -->
+      <div id="kodikCinemaDock" class="hidden bg-[#080a11] border-b border-white/10 px-4 sm:px-6 py-2.5 space-y-2 select-none">
+        <!-- Синхронизированный KITSUNE таймлайн с подсветкой Опенинга и Эндинга -->
+        <div
+          id="kodikTimelineTrack"
+          onclick="handleKodikTimelineClick(event)"
+          onpointermove="updateKodikTimelineHover(event)"
+          onpointerleave="hideKodikTimelineHover()"
+          class="relative h-4 flex items-center cursor-pointer group/ktl"
+        >
+          <div class="relative w-full h-1.5 group-hover/ktl:h-2 rounded-full bg-white/15 overflow-hidden transition-[height] duration-150">
+            <div id="kodikOpSegment" class="hidden absolute inset-y-0 bg-amber-400/90 z-10" title="Опенинг"></div>
+            <div id="kodikEdSegment" class="hidden absolute inset-y-0 bg-sky-400/90 z-10" title="Эндинг"></div>
+            <div id="kodikPlayedBar" class="absolute inset-y-0 left-0 bg-brand-500 z-20 origin-left" style="transform:scaleX(0)"></div>
+          </div>
+          <div id="kodikHoverTooltip" class="hidden pointer-events-none absolute -top-7 -translate-x-1/2 px-2 py-0.5 rounded-lg bg-black/95 border border-white/15 text-[10px] font-mono text-white whitespace-nowrap tabular-nums z-40">00:00</div>
+        </div>
+
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-1.5">
+            <button type="button" onclick="stepEpisode(-1); this.blur();" title="Предыдущая серия (P)" class="px-2 h-7 rounded-lg bg-white/[0.06] hover:bg-white/[0.14] text-zinc-200 text-xs font-bold cursor-pointer">←</button>
+            <button type="button" id="kodikPlayPauseBtn" onclick="toggleKodikPlayPause(); this.blur();" title="Воспроизвести / Пауза" class="w-8 h-7 rounded-lg bg-brand-600 hover:bg-brand-500 text-white flex items-center justify-center cursor-pointer">
+              <svg class="w-3.5 h-3.5 fill-current" viewBox="0 0 24 24"><polygon points="6 4 20 12 6 20 6 4"/></svg>
+            </button>
+            <button type="button" onclick="seekKodikBy(-10); this.blur();" class="px-2 h-7 rounded-lg bg-white/[0.06] hover:bg-white/[0.14] text-zinc-200 text-[11px] font-bold cursor-pointer tabular-nums">-10с</button>
+            <button type="button" onclick="seekKodikBy(10); this.blur();" class="px-2 h-7 rounded-lg bg-white/[0.06] hover:bg-white/[0.14] text-zinc-200 text-[11px] font-bold cursor-pointer tabular-nums">+10с</button>
+            <button type="button" onclick="stepEpisode(1); this.blur();" title="Следующая серия (N)" class="px-2 h-7 rounded-lg bg-white/[0.06] hover:bg-white/[0.14] text-zinc-200 text-xs font-bold cursor-pointer">→</button>
+            <span class="text-[11px] font-mono text-zinc-300 tabular-nums ml-1.5">
+              <span id="kodikTimeCurrent">00:00</span>
+              <span class="text-zinc-500"> / </span>
+              <span id="kodikTimeDuration" class="text-zinc-400">--:--</span>
+            </span>
+          </div>
+
+          <div class="flex items-center gap-2">
+            <span id="kodikSegLegend" class="hidden sm:inline-flex items-center gap-2 text-[10px] font-semibold text-zinc-400">
+              <span class="inline-flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-amber-400"></span>ОП</span>
+              <span class="inline-flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-sky-400"></span>ЭД</span>
+            </span>
+            <button type="button" onclick="toggleSleepTimerMenu(event); this.blur();" title="Таймер сна" class="px-2.5 h-7 rounded-lg bg-white/[0.06] hover:bg-white/[0.14] text-zinc-200 text-[11px] font-semibold cursor-pointer">Сон</button>
+            <span class="text-[10px] font-mono uppercase tracking-wider text-brand-400/90 font-bold">KITSUNE // KODIK</span>
+          </div>
+        </div>
+      </div>
+
       <!-- Панель выбора озвучки, управления скипом, хоткеями и статусом -->
       <div class="p-4 sm:p-6 space-y-5">
         <!-- Переключатель озвучек: AniLibria HLS / AniDUB / Другие студии -->
@@ -1586,8 +1641,8 @@
               type="button"
               id="voiceBtn-anilibria"
               onclick="selectVoiceover('anilibria'); this.blur();"
-              class="px-3.5 py-1.5 rounded-xl bg-brand-600 text-white text-xs font-bold transition-colors cursor-pointer"
-            >AniLibria · HLS</button>
+              class="px-3.5 py-1.5 rounded-xl bg-brand-600 text-white text-xs font-bold transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+            ><span id="voiceBtnAniLibriaLabel">AniLibria · HLS</span></button>
             <button
               type="button"
               id="voiceBtn-anidub"
@@ -1965,7 +2020,7 @@
       <div class="flex items-center gap-2.5">
         <span class="font-display font-black text-white tracking-tight">KITSUNE // ANIME</span>
         <span class="text-zinc-600">·</span>
-        <span>AniLibria HLS · AniDUB · AniSkip · AniList · Shikimori</span>
+        <span>Полная база 15 000+ аниме · AniLibria HLS · AniDUB · Kodik · AniSkip · Shikimori</span>
       </div>
       <div class="flex items-center gap-5">
         <button type="button" onclick="navigateTo('home')" class="hover:text-white transition-colors cursor-pointer">Каталог</button>
@@ -1976,8 +2031,8 @@
     </div>
   </footer>
 
-  <script src="js/themes.js?v=2026.2"></script>
-  <script src="js/app.js?v=2026.2"></script>
-  <script src="js/cinema-pro.js?v=2026.2"></script>
+  <script src="js/themes.js?v=2026.3"></script>
+  <script src="js/app.js?v=2026.3"></script>
+  <script src="js/cinema-pro.js?v=2026.3"></script>
 </body>
 </html>

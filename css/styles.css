@@ -2484,15 +2484,22 @@ body.is-scrolling #seasonParticlesLayer * {
   }
 }
 
-/* Night & cinema color filters on native video */
-#animeVideoElement[data-vfilter="warm_night"] {
+/* Night & cinema color filters on BOTH native HLS video and Kodik iframe */
+#animeVideoElement[data-vfilter="warm_night"],
+#externalDubIframe[data-vfilter="warm_night"] {
   filter: sepia(0.18) saturate(0.92) brightness(0.91) contrast(1.04);
 }
-#animeVideoElement[data-vfilter="oled_cinema"] {
+#animeVideoElement[data-vfilter="oled_cinema"],
+#externalDubIframe[data-vfilter="oled_cinema"] {
   filter: contrast(1.12) saturate(1.15) brightness(0.97);
 }
-#animeVideoElement[data-vfilter="bright"] {
+#animeVideoElement[data-vfilter="bright"],
+#externalDubIframe[data-vfilter="bright"] {
   filter: brightness(1.15) contrast(1.03);
+}
+#externalDubIframe {
+  background: #05060a;
+  color-scheme: dark;
 }
 
 /* Streaming shelves & GPU-only shimmer skeletons */
