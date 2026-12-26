@@ -2130,6 +2130,7 @@ function toggleHideFillers() {
 // =========================================================================
 function applyModalAnimeTint(hexColor) {
   const box = document.getElementById('playerCinemaBox');
+  const modal = document.getElementById('playerModal');
   if (!box) return;
   if (!hexColor || !/^#[0-9a-f]{3,6}$/i.test(hexColor)) {
     clearModalAnimeTint();
@@ -2138,18 +2139,43 @@ function applyModalAnimeTint(hexColor) {
   const { r, g, b } = hexToRgbObj(hexColor);
   // Gently desaturate & clamp luminance so the tint stays editorial obsidian (never garish neon)
   const avg = (r + g + b) / 3;
-  const nr = Math.round(avg + (r - avg) * 0.68);
-  const ng = Math.round(avg + (g - avg) * 0.68);
-  const nb = Math.round(avg + (b - avg) * 0.68);
-  box.style.setProperty('--anime-tint-r', String(Math.max(40, Math.min(220, nr))));
-  box.style.setProperty('--anime-tint-g', String(Math.max(40, Math.min(220, ng))));
-  box.style.setProperty('--anime-tint-b', String(Math.max(40, Math.min(220, nb))));
+  const nr = String(Math.max(40, Math.min(220, Math.round(avg + (r - avg) * 0.68))));
+  const ng = String(Math.max(40, Math.min(220, Math.round(avg + (g - avg) * 0.68))));
+  const nb = String(Math.max(40, Math.min(220, Math.round(avg + (b - avg) * 0.68))));
+  [box, modal].forEach(el => {
+    if (!el) return;
+    el.style.setProperty('--anime-tint-r', nr);
+    el.style.setProperty('--anime-tint-g', ng);
+    el.style.setProperty('--anime-tint-b', nb);
+  });
   box.classList.add('has-anime-tint');
 }
 
 function clearModalAnimeTint() {
   const box = document.getElementById('playerCinemaBox');
+  const modal = document.getElementById('playerModal');
   if (box) box.classList.remove('has-anime-tint');
+  if (modal) {
+    modal.style.removeProperty('--anime-tint-r');
+    modal.style.removeProperty('--anime-tint-g');
+    modal.style.removeProperty('--anime-tint-b');
+  }
+}
+
+function syncCinemaSideWings(anime, epNum) {
+  const epEl = document.getElementById('cinemaWingEpLabel');
+  const fillEl = document.getElementById('cinemaWingProgressFill');
+  const titleEl = document.getElementById('cinemaWingRightTitle');
+  if (!anime) return;
+  const ep = Math.max(1, Number(epNum) || Number(state.currentEpisode) || 1);
+  const total = Math.max(ep, typeof getCurrentTotalEpisodes === 'function' ? getCurrentTotalEpisodes() : (Number(anime.episodes) || ep));
+  const pct = Math.min(100, Math.max(6, Math.round((ep / Math.max(1, total)) * 100)));
+  if (epEl) epEl.textContent = `${String(ep).padStart(2, '0')} / ${String(total).padStart(2, '0')}`;
+  if (fillEl) fillEl.style.height = `${pct}%`;
+  if (titleEl) {
+    const spine = anime.altTitle || anime.title || 'KITSUNE CINEMA';
+    titleEl.textContent = String(spine).slice(0, 34);
+  }
 }
 
 // =========================================================================
@@ -3442,7 +3468,7 @@ function renderActiveFriendDmMessages() {
       registerAnime(m.animeCard);
       const safeAid = escapeHtml(m.animeCard.id);
       extraCard = `
-        <div onclick="openAnimeById('${safeAid}')" class="mt-2 p-2 rounded-xl bg-black/40 border border-white/12 hover:border-brand-400 flex items-center gap-2.5 cursor-pointer text-left">
+        <div onclick="openAnimeById('${safeAid}')" class="mt-2 p-2 rounded-xl bg-black/40 border border-white/15 hover:border-brand-400 flex items-center gap-2.5 cursor-pointer text-left">
           <img src="${escapeHtml(m.animeCard.poster || POSTER_FALLBACK_SVG)}" onerror="this.src='${POSTER_FALLBACK_SVG}'" alt="" class="w-9 h-12 rounded-md object-cover shrink-0" />
           <div class="min-w-0">
             <div class="text-[11px] font-bold text-white truncate">${escapeHtml(m.animeCard.title)}</div>

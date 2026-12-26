@@ -1312,7 +1312,7 @@ function updateHeroBanner(anime, animateSwap = false) {
           type="button"
           onclick="selectHeroSlide(${idx})"
           data-active="${active}"
-          class="hero-slide-thumb shrink-0 w-44 sm:w-52 p-2 rounded-xl bg-[#09090b]/84 border ${active ? 'border-brand-400' : 'border-white/10'} flex items-center gap-2.5 text-left cursor-pointer"
+          class="hero-slide-thumb shrink-0 w-44 sm:w-52 p-2 rounded-xl bg-[#09090b]/85 border ${active ? 'border-brand-400' : 'border-white/10'} flex items-center gap-2.5 text-left cursor-pointer"
         >
           <img src="${escapeHtml(slide.poster)}" onerror="this.src='${POSTER_FALLBACK_SVG}'" alt="" class="w-8 h-11 rounded-md object-cover shrink-0" />
           <div class="min-w-0 flex-1">
@@ -2154,7 +2154,7 @@ function handleSearchInput(query) {
 
       const safeEffectiveJs = escapeHtml(effectiveQ).replace(/'/g, "\\'");
       const layoutBanner = usedLayoutFix
-        ? `<div class="px-4 py-2 bg-amber-500/12 border-b border-amber-400/20 flex items-center justify-between text-xs text-amber-200">
+        ? `<div class="px-4 py-2 bg-amber-500/15 border-b border-amber-400/20 flex items-center justify-between text-xs text-amber-200">
              <span>Исправлена раскладка: <span class="line-through opacity-70">${escapeHtml(q)}</span> → <strong class="text-white">${escapeHtml(effectiveQ)}</strong></span>
            </div>`
         : '';
@@ -2475,6 +2475,7 @@ async function openAnimePlayer(anime, startEp = null, resumeSec = 0) {
   if (typeof syncNightAudioUI === 'function') syncNightAudioUI();
   if (typeof syncPiPButtonUI === 'function') syncPiPButtonUI();
   if (typeof applyVideoAspectZoom === 'function') applyVideoAspectZoom(state.siteSettings?.videoZoom === 'fill', false);
+  if (typeof syncCinemaSideWings === 'function') syncCinemaSideWings(anime, startEp || 1);
   stopHeroBackgroundTrailer();
   clearCinemaDim();
   const modal = document.getElementById('playerModal');
@@ -3436,7 +3437,7 @@ function renderEpisodesRibbon(total, activeEp, syncRangeToActive = true) {
             <img src="${escapeHtml(previewUrl)}" onerror="this.src='${POSTER_FALLBACK_SVG}'" alt="" loading="lazy" decoding="async" class="w-full h-full object-cover ${imgPos} group-hover:scale-105 transition-transform duration-300" />
             <div class="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/85 via-black/15 to-black/20"></div>
             <div class="absolute top-2 left-2 flex items-center gap-1">
-              <span class="px-2 py-0.5 rounded-md text-[10px] font-bold tabular-nums ${isCurrent ? 'bg-brand-600 text-white shadow' : 'bg-[#09090b]/84 text-zinc-100 border border-white/10'}">${isCurrent ? `▶ Эп. ${i}` : `Эп. ${i}`}</span>
+              <span class="px-2 py-0.5 rounded-md text-[10px] font-bold tabular-nums ${isCurrent ? 'bg-brand-600 text-white shadow' : 'bg-[#09090b]/85 text-zinc-100 border border-white/10'}">${isCurrent ? `▶ Эп. ${i}` : `Эп. ${i}`}</span>
               ${isFiller ? '<span class="px-1.5 py-0.5 rounded-md bg-amber-500/85 text-zinc-950 text-[9px] font-black uppercase tracking-wide">Филлер</span>' : ''}
             </div>
             ${isWatched ? `<span class="absolute top-2 right-2 w-5 h-5 rounded-full bg-emerald-500/90 text-black flex items-center justify-center shadow" title="Просмотрено"><svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg></span>` : ''}
@@ -3587,6 +3588,7 @@ function selectEpisode(ep, resumeSec = 0, skipSavePrev = false) {
   if (typeof syncEpisodeCommentsSelect === 'function') syncEpisodeCommentsSelect(totalEps, ep);
   if (typeof renderEpisodeSpoilerComments === 'function') renderEpisodeSpoilerComments();
   if (typeof renderMomentBookmarksStrip === 'function') renderMomentBookmarksStrip();
+  if (typeof syncCinemaSideWings === 'function') syncCinemaSideWings(state.currentAnime, ep);
 
   const epObj = state.anilibriaEpisodes.find(e => Number(e.ordinal) === Number(ep)) || state.anilibriaEpisodes[ep - 1];
 
@@ -6198,7 +6200,7 @@ function renderContinueWatching() {
           <div class="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#09090b] via-[#09090b]/30 to-black/25"></div>
 
           <div class="absolute top-2.5 left-2.5 flex items-center gap-1.5 z-10">
-            <span class="px-2.5 py-1 rounded-lg bg-[#09090b]/84 border border-white/15 text-[11px] font-bold text-white tabular-nums">
+            <span class="px-2.5 py-1 rounded-lg bg-[#09090b]/85 border border-white/15 text-[11px] font-bold text-white tabular-nums">
               Серия ${Number(h.episode) || 1}
             </span>
             ${(() => {
@@ -6224,7 +6226,7 @@ function renderContinueWatching() {
             </span>
           </div>
 
-          <span class="absolute bottom-2.5 right-2.5 px-2 py-0.5 rounded-md bg-black/78 text-[10px] font-mono text-zinc-200 tabular-nums">
+          <span class="absolute bottom-2.5 right-2.5 px-2 py-0.5 rounded-md bg-black/80 text-[10px] font-mono text-zinc-200 tabular-nums">
             ${formatClockTime(cur)} / ${formatClockTime(dur)}
           </span>
 
@@ -7767,7 +7769,7 @@ function syncProfileUI() {
     headerAvatar.innerHTML = avatarSrc ? `<img src="${escapeHtml(avatarSrc)}" alt="" class="w-full h-full object-cover" />` : (u ? escapeHtml(u.name.slice(0, 1).toUpperCase()) : defaultFoxSvg);
   }
   if (bigAvatar) {
-    bigAvatar.className = `w-16 h-16 sm:w-20 sm:h-20 rounded-2xl ${avatarSrc || u ? 'bg-brand-600' : 'bg-[#18181c] border border-white/12'} text-white flex items-center justify-center font-display font-black text-2xl overflow-hidden cursor-pointer shadow-xl transition-transform group-hover:scale-105 ${frame}`;
+    bigAvatar.className = `w-16 h-16 sm:w-20 sm:h-20 rounded-2xl ${avatarSrc || u ? 'bg-brand-600' : 'bg-[#18181c] border border-white/15'} text-white flex items-center justify-center font-display font-black text-2xl overflow-hidden cursor-pointer shadow-xl transition-transform group-hover:scale-105 ${frame}`;
     bigAvatar.innerHTML = avatarSrc ? `<img src="${escapeHtml(avatarSrc)}" alt="" class="w-full h-full object-cover" />` : (u ? escapeHtml(u.name.slice(0, 1).toUpperCase()) : bigDefaultFoxSvg);
   }
   if (resetAvatarBtn) resetAvatarBtn.classList.toggle('hidden', !avatarSrc);

@@ -8,7 +8,7 @@
   <link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32.png?v=2026.8" />
   <link rel="shortcut icon" href="favicon.ico?v=2026.8" />
   <link rel="apple-touch-icon" sizes="180x180" href="assets/apple-touch-icon.png?v=2026.8" />
-  <link rel="manifest" href="manifest.webmanifest?v=2026.21" />
+  <link rel="manifest" href="manifest.webmanifest?v=2026.22" />
   <meta name="theme-color" content="#09090b" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
@@ -53,7 +53,7 @@
     };
   </script>
 
-  <link rel="stylesheet" href="css/styles.css?v=2026.21" />
+  <link rel="stylesheet" href="css/styles.css?v=2026.22" />
 </head>
 <body class="min-h-screen flex flex-col font-sans selection:bg-brand-500 selection:text-white anim-60fps pb-20 lg:pb-0">
 
@@ -91,7 +91,7 @@
       <!-- Бренд -->
       <div class="flex items-center gap-3 shrink-0">
         <a href="#home" onclick="navigateTo('home'); return false;" class="flex items-center gap-2.5 group">
-          <div id="headerLogoBox" class="w-9 h-9 rounded-full bg-[#111114] border border-white/12 group-hover:border-white/30 flex items-center justify-center p-1 transition-colors overflow-hidden">
+          <div id="headerLogoBox" class="w-9 h-9 rounded-full bg-[#111114] border border-white/15 group-hover:border-white/30 flex items-center justify-center p-1 transition-colors overflow-hidden">
             <img id="headerKamonImg" src="assets/kitsune-kamon.png?v=2026.8" alt="KITSUNE" class="w-full h-full object-contain transition-transform duration-300 group-hover:scale-110" />
             <svg id="headerFoxSvg" class="hidden w-5 h-5 text-brand-500 transition-transform duration-300 group-hover:scale-110" viewBox="0 0 64 64" fill="none">
               <path d="M12 12 L24 25 L32 23 L40 25 L52 12 L48 37 L32 54 L16 37 Z" stroke="currentColor" stroke-width="4.5" stroke-linejoin="round" />
@@ -262,7 +262,7 @@
           <div
             id="omikujiPopoverCard"
             onclick="event.stopPropagation()"
-            class="dropdown-unfold hidden absolute right-0 top-full mt-2.5 w-80 sm:w-[400px] bg-[#111115] border border-white/12 rounded-2xl shadow-[0_28px_80px_rgba(0,0,0,0.92)] p-4 z-50 space-y-3.5"
+            class="dropdown-unfold hidden absolute right-0 top-full mt-2.5 w-80 sm:w-[400px] bg-[#111115] border border-white/15 rounded-2xl shadow-[0_28px_80px_rgba(0,0,0,0.92)] p-4 z-50 space-y-3.5"
           >
             <div class="flex items-center justify-between border-b border-white/10 pb-2.5">
               <div>
@@ -340,7 +340,7 @@
 
           <div
             id="themeMiniMenuDropdown"
-            class="dropdown-unfold hidden absolute right-0 top-full mt-2 w-80 bg-[#111115] border border-white/12 rounded-2xl shadow-2xl p-3.5 z-50 space-y-3"
+            class="dropdown-unfold hidden absolute right-0 top-full mt-2 w-80 bg-[#111115] border border-white/15 rounded-2xl shadow-2xl p-3.5 z-50 space-y-3"
           >
             <div class="grid grid-cols-2 gap-1.5 pb-2 border-b border-white/10">
               <button type="button" id="bgModeHeaderBtn" onclick="cycleBackgroundMode()" class="flex items-center justify-center px-2.5 py-2 rounded-xl text-xs font-semibold bg-white/[0.05] hover:bg-white/10 border border-white/10 text-zinc-200 transition-colors cursor-pointer truncate">
@@ -349,7 +349,7 @@
               <button type="button" id="eveningVibeQuickBtn" onclick="activateEveningVibePreset()" class="flex items-center justify-center px-2.5 py-2 rounded-xl text-xs font-semibold bg-white/[0.05] hover:bg-amber-500/20 border border-white/10 text-zinc-200 hover:text-amber-200 transition-colors cursor-pointer truncate">
                 <span class="truncate">Вечерний лаунж</span>
               </button>
-              <button type="button" id="winterSnowQuickBtn" onclick="toggleGlobalSnowOverlay()" class="col-span-2 flex items-center justify-between px-3 py-2 rounded-xl text-xs font-semibold bg-white/[0.06] hover:bg-white/[0.11] border border-white/12 text-slate-100 transition-colors cursor-pointer">
+              <button type="button" id="winterSnowQuickBtn" onclick="toggleGlobalSnowOverlay()" class="col-span-2 flex items-center justify-between px-3 py-2 rounded-xl text-xs font-semibold bg-white/[0.06] hover:bg-white/[0.11] border border-white/15 text-slate-100 transition-colors cursor-pointer">
                 <span class="inline-flex items-center gap-2 truncate">
                   <svg class="w-3.5 h-3.5 text-slate-200 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M12 2v20M4.93 7l14.14 10M19.07 7L4.93 17"/><circle cx="12" cy="12" r="2.2"/></svg>
                   <span class="truncate">Снег на всех темах</span>
@@ -383,7 +383,7 @@
 
           <div
             id="headerMiniMenuDropdown"
-            class="dropdown-unfold hidden absolute right-0 top-full mt-2 w-64 bg-[#111115] border border-white/12 rounded-2xl shadow-2xl p-2 z-50 space-y-1"
+            class="dropdown-unfold hidden absolute right-0 top-full mt-2 w-64 bg-[#111115] border border-white/15 rounded-2xl shadow-2xl p-2 z-50 space-y-1"
           >
             <button type="button" onclick="closeHeaderMiniMenu(); navigateTo('settings');" class="w-full flex items-center justify-between px-3 py-2.5 rounded-xl bg-brand-500/15 hover:bg-brand-500/25 text-left text-xs font-semibold text-brand-300 cursor-pointer">
               <span>Студия дизайна и плеера</span>
@@ -483,7 +483,7 @@
         ></iframe>
       </div>
       <!-- Многослойная кинематографичная виньетка (плавно растворяется в чистом режиме трейлера) -->
-      <div id="heroScrimLeft" class="hero-scrim-layer pointer-events-none absolute inset-0 bg-gradient-to-r from-[#09090b] via-[#09090b]/82 to-[#09090b]/18 z-10"></div>
+      <div id="heroScrimLeft" class="hero-scrim-layer pointer-events-none absolute inset-0 bg-gradient-to-r from-[#09090b] via-[#09090b]/80 to-[#09090b]/20 z-10"></div>
       <div id="heroScrimBottom" class="hero-scrim-layer pointer-events-none absolute inset-0 bg-gradient-to-t from-[#09090b] via-[#09090b]/30 to-transparent z-10"></div>
 
       <!-- Водяной знак активного мира (активируется в тематических мирах) -->
@@ -493,7 +493,7 @@
 
       <!-- Компактное управление фоновым HD-трейлером -->
       <div id="heroTrailerControlBar" class="hidden absolute top-4 right-4 sm:top-6 sm:right-6 z-30 flex items-center gap-1.5">
-        <span id="heroTrailerLivePill" class="hidden sm:inline-flex items-center gap-1.5 px-2.5 h-8 rounded-xl bg-[#09090b]/84 border border-white/12 text-[11px] font-semibold text-zinc-200 select-none">
+        <span id="heroTrailerLivePill" class="hidden sm:inline-flex items-center gap-1.5 px-2.5 h-8 rounded-xl bg-[#09090b]/85 border border-white/15 text-[11px] font-semibold text-zinc-200 select-none">
           <span class="w-1.5 h-1.5 rounded-full bg-brand-400"></span>
           <span>HD-трейлер</span>
         </span>
@@ -503,7 +503,7 @@
           onclick="toggleHeroTrailerMute(event); this.blur();"
           title="Включить или выключить звук фонового трейлера"
           aria-label="Звук фонового трейлера"
-          class="w-8 h-8 rounded-xl bg-[#09090b]/84 hover:bg-[#1a1a20] border border-white/15 text-zinc-100 flex items-center justify-center transition-colors cursor-pointer"
+          class="w-8 h-8 rounded-xl bg-[#09090b]/85 hover:bg-[#1a1a20] border border-white/15 text-zinc-100 flex items-center justify-center transition-colors cursor-pointer"
         >
           <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg>
         </button>
@@ -512,7 +512,7 @@
           id="heroTrailerToggleBtn"
           onclick="toggleHeroAutoTrailer(event); this.blur();"
           title="Включить или отключить беззвучный трейлер на баннере"
-          class="px-2.5 h-8 rounded-xl bg-[#09090b]/84 hover:bg-[#1a1a20] border border-white/15 text-[11px] font-semibold text-zinc-200 transition-colors cursor-pointer"
+          class="px-2.5 h-8 rounded-xl bg-[#09090b]/85 hover:bg-[#1a1a20] border border-white/15 text-[11px] font-semibold text-zinc-200 transition-colors cursor-pointer"
         >Трейлер: Вкл</button>
       </div>
 
@@ -621,7 +621,7 @@
           <span id="studioFilterTitle" class="font-display font-bold text-sm text-white truncate">MADHOUSE</span>
           <span id="studioFilterCount" class="text-xs text-zinc-400 tabular-nums"></span>
         </div>
-        <button type="button" onclick="clearStudioSpotlight()" class="px-3 py-1.5 rounded-xl bg-white/[0.08] hover:bg-white/[0.15] border border-white/12 text-xs font-semibold text-zinc-200 hover:text-white transition-colors cursor-pointer">
+        <button type="button" onclick="clearStudioSpotlight()" class="px-3 py-1.5 rounded-xl bg-white/[0.08] hover:bg-white/[0.15] border border-white/15 text-xs font-semibold text-zinc-200 hover:text-white transition-colors cursor-pointer">
           Вернуться в каталог ×
         </button>
       </div>
@@ -1320,7 +1320,7 @@
               id="profileBigAvatar"
               onclick="triggerAvatarFilePicker()"
               title="Выбрать аватар с компьютера"
-              class="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-[#18181c] border border-white/12 text-white flex items-center justify-center font-display font-black text-2xl overflow-hidden cursor-pointer shadow-xl transition-transform group-hover:scale-105"
+              class="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-[#18181c] border border-white/15 text-white flex items-center justify-center font-display font-black text-2xl overflow-hidden cursor-pointer shadow-xl transition-transform group-hover:scale-105"
             >
               <img src="assets/kitsune-kamon.png?v=2026.8" alt="KITSUNE" class="w-11 h-11 object-contain" />
             </div>
@@ -1524,7 +1524,7 @@
                 placeholder="Твой ник для друзей..."
                 class="w-40 bg-dark-900 border border-white/15 focus:border-brand-500 rounded-xl px-3 py-1.5 text-xs text-white placeholder-zinc-500 outline-none"
               />
-              <button type="button" onclick="saveQuickSocialNickname()" class="px-3 py-1.5 rounded-xl bg-white/[0.08] hover:bg-white/[0.15] border border-white/12 text-xs font-semibold text-white cursor-pointer">
+              <button type="button" onclick="saveQuickSocialNickname()" class="px-3 py-1.5 rounded-xl bg-white/[0.08] hover:bg-white/[0.15] border border-white/15 text-xs font-semibold text-white cursor-pointer">
                 Сохранить ник
               </button>
               <button type="button" onclick="copyMySocialNickname()" class="px-3 py-1.5 rounded-xl bg-brand-600 hover:bg-brand-500 text-xs font-bold text-white cursor-pointer">
@@ -1612,7 +1612,7 @@
                     id="friendDmInput"
                     autocomplete="off"
                     placeholder="Написать сообщение..."
-                    class="flex-1 bg-dark-900 border border-white/12 focus:border-brand-500 rounded-xl px-3.5 py-2 text-xs text-white placeholder-zinc-500 outline-none"
+                    class="flex-1 bg-dark-900 border border-white/15 focus:border-brand-500 rounded-xl px-3.5 py-2 text-xs text-white placeholder-zinc-500 outline-none"
                   />
                   <button type="submit" class="px-4 py-2 rounded-xl bg-brand-600 hover:bg-brand-500 text-white text-xs font-bold cursor-pointer shrink-0">
                     Отправить
@@ -1751,8 +1751,43 @@
   </section>
 
   <!-- МОДАЛЬНОЕ ОКНО КИНОЗАЛА, ПЛЕЕРА И КАРТОЧКИ ТАЙТЛА -->
-  <div id="playerModal" onclick="if(event.target === this) closePlayerModal()" class="fixed inset-0 z-50 hidden bg-[#040407]/94 overflow-y-auto p-2 sm:p-6">
-    <div id="playerCinemaBox" class="modal-panel max-w-6xl mx-auto bg-dark-900 border border-white/10 rounded-3xl overflow-hidden shadow-2xl my-auto transition-shadow duration-500">
+  <div id="playerModal" onclick="if(event.target === this) closePlayerModal()" class="fixed inset-0 z-50 hidden bg-[#040407]/95 overflow-y-auto p-2 sm:p-6">
+    <!-- Левое затемнённое крыло кинозала (архитектурная линейка + прогресс сезона) -->
+    <aside id="cinemaWingLeft" class="cinema-side-wing cinema-side-wing-left" aria-hidden="true">
+      <div class="cinema-wing-hairline"></div>
+      <div class="cinema-wing-seal">
+        <img src="assets/kitsune-kamon.png?v=2026.8" alt="" class="w-4 h-4 object-contain opacity-75" />
+      </div>
+      <div class="cinema-wing-vertical-stamp">狐 · KITSUNE HALL</div>
+      <div class="cinema-wing-progress-track" title="Прогресс по сезону">
+        <div id="cinemaWingProgressFill" class="cinema-wing-progress-fill" style="height:0%"></div>
+      </div>
+      <div id="cinemaWingEpLabel" class="cinema-wing-ep-readout tabular-nums">EP 01</div>
+      <div class="cinema-wing-hairline cinema-wing-hairline-bottom"></div>
+    </aside>
+
+    <!-- Правое затемнённое крыло кинозала (вертикальный корешок тайтла + быстрый док) -->
+    <aside id="cinemaWingRight" class="cinema-side-wing cinema-side-wing-right">
+      <div class="cinema-wing-hairline"></div>
+      <div id="cinemaWingRightTitle" class="cinema-wing-title-spine">KITSUNE CINEMA</div>
+      <div class="cinema-wing-dock" onclick="event.stopPropagation()">
+        <button type="button" onclick="toggleCinemaDim(); this.blur();" title="Приглушить свет (L)" aria-label="Приглушить свет" class="cinema-wing-btn">
+          <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+        </button>
+        <button type="button" onclick="toggleAmbilight(); this.blur();" title="Амбилайт" aria-label="Амбилайт" class="cinema-wing-btn">
+          <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+        </button>
+        <button type="button" onclick="toggleWatchPartyBar(); this.blur();" title="Watch Party чат" aria-label="Watch Party чат" class="cinema-wing-btn">
+          <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+        </button>
+        <button type="button" onclick="const pm=document.getElementById('playerModal'); if(pm) pm.scrollTo({top:0,behavior:'smooth'}); this.blur();" title="Наверх к плееру" aria-label="Наверх к плееру" class="cinema-wing-btn">
+          <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 15l-6-6-6 6"/></svg>
+        </button>
+      </div>
+      <div class="cinema-wing-hairline cinema-wing-hairline-bottom"></div>
+    </aside>
+
+    <div id="playerCinemaBox" class="modal-panel relative z-10 max-w-6xl mx-auto bg-dark-900 border border-white/10 rounded-3xl overflow-hidden shadow-2xl my-auto transition-shadow duration-500">
 
       <!-- Верхняя панель кинозала -->
       <div id="playerModalTopBar" class="px-4 sm:px-5 py-3 border-b border-white/10 flex flex-wrap lg:flex-nowrap items-center justify-between gap-2.5 bg-[#0a0c13]">
@@ -1836,7 +1871,7 @@
         <div
           id="customVideoControls"
           onclick="event.stopPropagation()"
-          class="cinema-hud-bar absolute inset-x-0 bottom-0 z-30 pt-12 pb-3 px-3 sm:px-5 bg-gradient-to-t from-black/92 via-black/55 to-transparent transition-opacity duration-200"
+          class="cinema-hud-bar absolute inset-x-0 bottom-0 z-30 pt-12 pb-3 px-3 sm:px-5 bg-gradient-to-t from-black/90 via-black/55 to-transparent transition-opacity duration-200"
         >
           <!-- Интерактивный таймлайн с подсветкой Опенинга и Эндинга -->
           <div
@@ -1944,7 +1979,7 @@
         </div>
 
         <!-- Реальный индикатор загрузки потока (вместо подставного демо-видео) -->
-        <div id="playerLoadingOverlay" class="hidden absolute inset-0 z-20 bg-black/82 flex flex-col items-center justify-center gap-3 p-4 text-center">
+        <div id="playerLoadingOverlay" class="hidden absolute inset-0 z-20 bg-black/85 flex flex-col items-center justify-center gap-3 p-4 text-center">
           <div class="w-9 h-9 rounded-full border-2 border-brand-500 border-t-transparent animate-spin"></div>
           <div id="playerLoadingText" class="text-xs sm:text-sm font-semibold text-zinc-200">Загружаем поток AniLibria HLS...</div>
         </div>
@@ -1969,7 +2004,7 @@
           id="fullscreenEpisodeBar"
           class="opacity-0 transition-opacity duration-300 absolute top-3 left-3 right-3 z-30 flex items-center justify-between pointer-events-none"
         >
-          <div class="pointer-events-auto inline-flex items-center gap-1.5 rounded-2xl bg-[#09090d]/88 border border-white/15 p-1.5 shadow-2xl">
+          <div class="pointer-events-auto inline-flex items-center gap-1.5 rounded-2xl bg-[#09090d]/90 border border-white/15 p-1.5 shadow-2xl">
             <button type="button" id="fsPrevEpBtn" onclick="stepEpisode(-1); this.blur();" class="px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 disabled:opacity-35 text-xs font-bold text-white cursor-pointer">← Пред.</button>
             <div class="relative">
               <button type="button" onclick="toggleFullscreenEpDropdown(); this.blur();" class="px-3.5 py-1.5 rounded-xl bg-brand-600 hover:bg-brand-500 text-xs font-bold text-white inline-flex items-center gap-1.5 cursor-pointer tabular-nums">
@@ -1981,7 +2016,7 @@
             <button type="button" id="fsNextEpBtn" onclick="stepEpisode(1); this.blur();" class="px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 disabled:opacity-35 text-xs font-bold text-white cursor-pointer">След. →</button>
           </div>
 
-          <button type="button" id="fsToggleBtnLabel" onclick="togglePlayerFullscreen(); this.blur();" class="pointer-events-auto px-3.5 py-2 rounded-xl bg-[#09090d]/88 hover:bg-brand-600 border border-white/15 text-xs font-bold text-white cursor-pointer">Полный экран (F)</button>
+          <button type="button" id="fsToggleBtnLabel" onclick="togglePlayerFullscreen(); this.blur();" class="pointer-events-auto px-3.5 py-2 rounded-xl bg-[#09090d]/90 hover:bg-brand-600 border border-white/15 text-xs font-bold text-white cursor-pointer">Полный экран (F)</button>
         </div>
 
         <!-- ПЛАВАЮЩАЯ КНОПКА СКИПА ОПЕНИНГА / ЭНДИНГА (РАБОТАЕТ В ОБЫЧНОМ И ПОЛНОЭКРАННОМ РЕЖИМЕ) -->
@@ -1990,7 +2025,7 @@
             type="button"
             id="skipSegmentCancelBtn"
             onclick="cancelAutoSkipCountdown(event)"
-            class="hidden px-3 py-2.5 rounded-xl bg-[#09090d]/88 hover:bg-[#1a1a22] border border-white/20 text-xs font-semibold text-zinc-200 cursor-pointer"
+            class="hidden px-3 py-2.5 rounded-xl bg-[#09090d]/90 hover:bg-[#1a1a22] border border-white/20 text-xs font-semibold text-zinc-200 cursor-pointer"
           >Отмена</button>
           <button
             type="button"
@@ -2098,7 +2133,7 @@
                 type="text"
                 id="watchPartyCodeInput"
                 placeholder="Код WP:..."
-                class="flex-1 min-w-0 bg-dark-900 border border-white/12 focus:border-emerald-400 rounded-lg px-2.5 py-1.5 text-[11px] font-mono text-white outline-none"
+                class="flex-1 min-w-0 bg-dark-900 border border-white/15 focus:border-emerald-400 rounded-lg px-2.5 py-1.5 text-[11px] font-mono text-white outline-none"
               />
               <button type="button" onclick="joinWatchPartyRoom()" class="px-2.5 py-1.5 rounded-lg bg-brand-600 hover:bg-brand-500 text-white text-[11px] font-bold cursor-pointer shrink-0">Войти</button>
               <button type="button" onclick="copyWatchPartyCode()" title="Скопировать код комнаты" class="px-2 py-1.5 rounded-lg bg-white/[0.07] hover:bg-white/[0.14] text-zinc-200 text-[11px] font-semibold cursor-pointer shrink-0">Коп.</button>
@@ -2139,7 +2174,7 @@
                 id="watchPartyChatInput"
                 autocomplete="off"
                 placeholder="Написать в чат..."
-                class="flex-1 min-w-0 bg-dark-900 border border-white/12 focus:border-emerald-400 rounded-xl px-3 py-2 text-xs text-white placeholder-zinc-500 outline-none"
+                class="flex-1 min-w-0 bg-dark-900 border border-white/15 focus:border-emerald-400 rounded-xl px-3 py-2 text-xs text-white placeholder-zinc-500 outline-none"
               />
               <button type="submit" class="px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold cursor-pointer shrink-0">
                 →
@@ -2273,7 +2308,7 @@
         </div>
 
         <!-- Быстрое добавление таймкод-метки и список сохранённых моментов -->
-        <div id="momentComposerRow" class="hidden p-3 rounded-2xl bg-[#121218] border border-white/12 flex flex-wrap items-center gap-2">
+        <div id="momentComposerRow" class="hidden p-3 rounded-2xl bg-[#121218] border border-white/15 flex flex-wrap items-center gap-2">
           <span id="momentComposerStamp" class="px-2.5 py-1 rounded-lg bg-brand-600/20 border border-brand-500/40 text-brand-300 font-mono text-xs font-bold tabular-nums shrink-0">Эп. 1 · 00:00</span>
           <input
             type="text"
@@ -2281,7 +2316,7 @@
             maxlength="80"
             onkeydown="if(event.key==='Enter'){ event.preventDefault(); saveCurrentMomentBookmark(); }"
             placeholder="Короткая заметка (например: Топ файт или Саундтрек)..."
-            class="flex-1 min-w-[180px] bg-dark-900 border border-white/12 focus:border-brand-500 rounded-xl px-3 py-1.5 text-xs text-white placeholder-zinc-500 outline-none"
+            class="flex-1 min-w-[180px] bg-dark-900 border border-white/15 focus:border-brand-500 rounded-xl px-3 py-1.5 text-xs text-white placeholder-zinc-500 outline-none"
           />
           <button type="button" onclick="saveCurrentMomentBookmark()" class="px-3.5 py-1.5 rounded-xl bg-brand-600 hover:bg-brand-500 text-white text-xs font-bold cursor-pointer shrink-0">Сохранить</button>
           <button type="button" onclick="document.getElementById('momentComposerRow')?.classList.add('hidden')" class="px-2.5 py-1.5 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] text-zinc-300 text-xs cursor-pointer shrink-0">✕</button>
@@ -2304,7 +2339,7 @@
                 <button type="button" onclick="scrollEpisodesCarousel(-1); this.blur();" aria-label="Предыдущие серии" class="w-7 h-7 rounded-lg bg-white/[0.05] hover:bg-white/[0.12] border border-white/10 text-zinc-300 hover:text-white flex items-center justify-center text-xs cursor-pointer">←</button>
                 <button type="button" onclick="scrollEpisodesCarousel(1); this.blur();" aria-label="Следующие серии" class="w-7 h-7 rounded-lg bg-white/[0.05] hover:bg-white/[0.12] border border-white/10 text-zinc-300 hover:text-white flex items-center justify-center text-xs cursor-pointer">→</button>
               </div>
-              <button type="button" id="epHideFillersBtn" onclick="toggleHideFillers(); this.blur();" class="hidden h-7 px-2.5 rounded-lg bg-amber-500/12 hover:bg-amber-500/22 border border-amber-400/30 text-amber-200 text-[11px] font-semibold transition-colors cursor-pointer">
+              <button type="button" id="epHideFillersBtn" onclick="toggleHideFillers(); this.blur();" class="hidden h-7 px-2.5 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-400/30 text-amber-200 text-[11px] font-semibold transition-colors cursor-pointer">
                 Скрыть филлеры
               </button>
               <button type="button" id="epMarkModeBtn" onclick="toggleEpisodeMarkMode(); this.blur();" class="h-7 px-2.5 rounded-lg bg-dark-800 hover:bg-white/10 border border-white/10 text-zinc-300 text-[11px] font-semibold transition-colors cursor-pointer">
@@ -2422,10 +2457,10 @@
                         autocomplete="off"
                         maxlength="320"
                         placeholder="Напиши отзыв... Прячь спойлеры в ||двойные палки||"
-                        class="flex-1 bg-dark-900 border border-white/12 focus:border-brand-500 rounded-xl px-3 py-2 text-xs text-white placeholder-zinc-500 outline-none"
+                        class="flex-1 bg-dark-900 border border-white/15 focus:border-brand-500 rounded-xl px-3 py-2 text-xs text-white placeholder-zinc-500 outline-none"
                       />
                       <div class="flex items-center gap-1.5 shrink-0">
-                        <select id="episodeCommentEpSelect" aria-label="Привязка к серии" class="bg-dark-900 border border-white/12 rounded-xl px-2.5 py-2 text-[11px] font-semibold text-zinc-200 outline-none cursor-pointer">
+                        <select id="episodeCommentEpSelect" aria-label="Привязка к серии" class="bg-dark-900 border border-white/15 rounded-xl px-2.5 py-2 text-[11px] font-semibold text-zinc-200 outline-none cursor-pointer">
                           <option value="0">Без серии</option>
                         </select>
                         <button type="button" onclick="wrapCommentSelectionWithSpoiler()" title="Обернуть выделенный текст в ||спойлер||" class="px-2.5 py-2 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-400/30 text-amber-200 text-[11px] font-bold cursor-pointer whitespace-nowrap">||Спойлер||</button>
@@ -2450,7 +2485,7 @@
                 Остановить трек ■
               </button>
             </div>
-            <div id="modalOstVideoWrap" class="hidden rounded-2xl overflow-hidden bg-black border border-white/12 max-w-xl">
+            <div id="modalOstVideoWrap" class="hidden rounded-2xl overflow-hidden bg-black border border-white/15 max-w-xl">
               <video id="modalOstVideo" controls playsinline class="w-full aspect-video bg-black"></video>
             </div>
             <audio id="modalOstAudio" preload="none" class="hidden"></audio>
@@ -2613,7 +2648,7 @@
           d="M 5 11.4 C 9 6.2, 22 2.4, 42 2.8 C 62 3.1, 74 1.3, 96 2.5 C 118 3.7, 134 2.0, 156 5.0 C 174 7.4, 188 9.2, 212 9.4 C 234 9.5, 248 6.4, 270 4.6 C 292 2.8, 312 1.8, 336 3.0 C 356 4.0, 376 2.4, 396 4.6 C 407 5.8, 413 8.2, 415 11.4 C 406 11.8, 395 11.2, 386 12.6 C 378 13.8, 371 11.3, 360 11.5 C 348 11.7, 344 15.8, 338 15.6 C 332 15.4, 330 11.7, 316 11.4 C 296 11.1, 282 13.0, 268 11.8 C 254 10.7, 232 11.4, 212 11.4 C 190 11.4, 174 11.0, 158 12.2 C 145 13.2, 139 11.5, 128 11.6 C 118 11.7, 114 15.4, 108 15.2 C 102 15.0, 100 11.6, 86 11.5 C 70 11.4, 62 14.4, 54 14.1 C 46 13.8, 44 11.4, 30 11.6 C 20 11.8, 12 13.0, 5 11.4 Z"
         />
       </svg>
-      <div class="modal-panel w-full bg-[#111115]/95 border border-white/12 rounded-2xl shadow-[0_32px_90px_rgba(0,0,0,0.95)] overflow-hidden">
+      <div class="modal-panel w-full bg-[#111115]/95 border border-white/15 rounded-2xl shadow-[0_32px_90px_rgba(0,0,0,0.95)] overflow-hidden">
       <div class="flex items-center gap-3 px-4 py-3.5 border-b border-white/[0.08]">
         <svg class="w-4 h-4 text-zinc-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-4.35-4.35M17 11a6 6 0 11-12 0 6 6 0 0112 0z"/></svg>
         <input
@@ -2657,7 +2692,7 @@
   </button>
 
   <!-- Уведомление -->
-  <div id="toast" class="fixed bottom-32 lg:bottom-20 right-6 z-50 translate-y-12 opacity-0 pointer-events-none transition-[transform,opacity] duration-200 ease-out bg-[#111115] border border-white/12 text-white px-4 py-3 rounded-2xl shadow-2xl flex items-center gap-2.5 text-xs sm:text-sm font-semibold">
+  <div id="toast" class="fixed bottom-32 lg:bottom-20 right-6 z-50 translate-y-12 opacity-0 pointer-events-none transition-[transform,opacity] duration-200 ease-out bg-[#111115] border border-white/15 text-white px-4 py-3 rounded-2xl shadow-2xl flex items-center gap-2.5 text-xs sm:text-sm font-semibold">
     <span class="w-2 h-2 rounded-full bg-brand-500 shrink-0"></span>
     <span id="toastMessage">Готово</span>
   </div>
@@ -2679,8 +2714,8 @@
     </div>
   </footer>
 
-  <script src="js/themes.js?v=2026.21"></script>
-  <script src="js/app.js?v=2026.21"></script>
-  <script src="js/cinema-pro.js?v=2026.21"></script>
+  <script src="js/themes.js?v=2026.22"></script>
+  <script src="js/app.js?v=2026.22"></script>
+  <script src="js/cinema-pro.js?v=2026.22"></script>
 </body>
 </html>
