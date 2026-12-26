@@ -26,6 +26,29 @@
         patternSize: '100% 100%',
         b300: '#fda4af', b400: '#fb7185', b500: '#f43f5e', b600: '#e11d48'
       },
+      winter_obsidian: {
+        name: 'Зимняя ночь · Снег',
+        short: 'Зима',
+        desc: 'Тёмный обсидиан, лёгкий иней и плавный 60 FPS снег',
+        watermark: '雪 // WINTER',
+        badgeText: 'OBSIDIAN SNOW • 60 FPS',
+        arch: 'default',
+        morph: 'winter_obsidian',
+        dot: '#e2e8f0',
+        bg: '#07080d',
+        surface: '#0c0f16',
+        surface2: '#131722',
+        glow: 'rgba(226, 232, 240, 0.14)',
+        secondary: 'rgba(244, 63, 94, 0.10)',
+        cardRadius: '1rem',
+        panelRadius: '1.5rem',
+        btnRadius: '0.75rem',
+        border: 'rgba(226, 232, 240, 0.16)',
+        font: "'Outfit', 'Inter', sans-serif",
+        pattern: 'radial-gradient(ellipse 85% 42% at 50% -12%, rgba(226, 232, 240, 0.12), transparent 68%), radial-gradient(ellipse 55% 35% at 88% 8%, rgba(225, 29, 72, 0.08), transparent 65%)',
+        patternSize: '100% 100%',
+        b300: '#fda4af', b400: '#fb7185', b500: '#e11d48', b600: '#be123c'
+      },
       cat: {
         name: 'Манэки-нэко',
         short: 'Кот',
@@ -1102,6 +1125,13 @@
         watermark: '狐 // NEON',
         pill: 'SPATIAL GLASS • 60 FPS HLS'
       },
+      winter_obsidian: {
+        name: 'Зимняя ночь // Obsidian Snow',
+        themeKey: 'winter_obsidian',
+        bgMode: 'minimal',
+        watermark: '雪 // WINTER',
+        pill: 'OBSIDIAN SNOW • 60 FPS'
+      },
       nerv: {
         name: 'NERV // Tactical CRT OS',
         themeKey: 'emerald',
@@ -1353,7 +1383,7 @@
       const layer = document.getElementById('seasonParticlesLayer');
       if (!layer) return;
       const reducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-      if (state.siteSettings.smoothAnim === false || reducedMotion) {
+      if (season === 'winter_obsidian' || state.siteSettings.smoothAnim === false || reducedMotion) {
         layer.innerHTML = '';
         return;
       }
@@ -1379,8 +1409,173 @@
       biolum:    { c: ['#00060f', '#04304a', '#0a8f9e', '#8ff5e6'], vein: 0.45, stars: 1, speed: 0.9 }
     };
     let shaderBgState = null;
+    let obsidianSnowState = null;
+
+    function stopObsidianSnow() {
+      if (!obsidianSnowState) return;
+      cancelAnimationFrame(obsidianSnowState.raf);
+      document.removeEventListener('visibilitychange', obsidianSnowState.onVis);
+      window.removeEventListener('resize', obsidianSnowState.onResize);
+      window.removeEventListener('pointermove', obsidianSnowState.onPointer);
+      if (obsidianSnowState.canvas && obsidianSnowState.canvas.parentNode) {
+        obsidianSnowState.canvas.parentNode.removeChild(obsidianSnowState.canvas);
+      }
+      obsidianSnowState = null;
+    }
+
+    function _createSnowFlakeSprite(size, innerStop) {
+      const c = document.createElement('canvas');
+      c.width = size;
+      c.height = size;
+      const g = c.getContext('2d');
+      const half = size / 2;
+      const grad = g.createRadialGradient(half, half, 0, half, half, half);
+      grad.addColorStop(0, 'rgba(244, 247, 252, 1)');
+      grad.addColorStop(innerStop, 'rgba(232, 238, 248, 0.72)');
+      grad.addColorStop(0.75, 'rgba(214, 224, 240, 0.20)');
+      grad.addColorStop(1, 'rgba(203, 213, 225, 0)');
+      g.fillStyle = grad;
+      g.fillRect(0, 0, size, size);
+      return c;
+    }
+
+    function startObsidianSnow() {
+      stopObsidianSnow();
+      const cv = document.createElement('canvas');
+      cv.id = 'winterSnowCanvas';
+      cv.setAttribute('aria-hidden', 'true');
+      cv.style.cssText = 'position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;z-index:35;opacity:0;transition:opacity 0.45s ease;';
+      document.body.appendChild(cv);
+
+      const ctx = cv.getContext('2d', { alpha: true });
+      if (!ctx) { cv.remove(); return; }
+
+      const sharpSprite = _createSnowFlakeSprite(16, 0.42);
+      const bokehSprite = _createSnowFlakeSprite(32, 0.26);
+
+      let w = window.innerWidth;
+      let h = window.innerHeight;
+      let dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+      const resize = () => {
+        w = window.innerWidth;
+        h = window.innerHeight;
+        dpr = Math.min(window.devicePixelRatio || 1, 2);
+        cv.width = Math.max(1, Math.round(w * dpr));
+        cv.height = Math.max(1, Math.round(h * dpr));
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      };
+      resize();
+
+      const count = w < 768 ? 48 : 92;
+      const flakes = [];
+      const rand = (min, max) => min + Math.random() * (max - min);
+      for (let i = 0; i < count; i++) {
+        const p = i / count;
+        const depth = p < 0.46 ? 0 : p < 0.84 ? 1 : 2;
+        flakes.push({
+          depth,
+          x: Math.random() * w,
+          y: Math.random() * h,
+          r: depth === 0 ? rand(1.1, 1.8) : depth === 1 ? rand(2.0, 3.1) : rand(3.6, 5.4),
+          vy: depth === 0 ? rand(13, 24) : depth === 1 ? rand(25, 41) : rand(38, 56),
+          vx: depth === 0 ? rand(-4, 6) : depth === 1 ? rand(-7, 9) : rand(-10, 13),
+          alpha: depth === 0 ? rand(0.18, 0.34) : depth === 1 ? rand(0.30, 0.50) : rand(0.34, 0.54),
+          swayAmp: depth === 0 ? rand(5, 11) : depth === 1 ? rand(11, 20) : rand(15, 26),
+          swayFreq: rand(0.42, 0.95),
+          phase: rand(0, Math.PI * 2),
+          twinkleFreq: rand(0.7, 1.7),
+          twinklePhase: rand(0, Math.PI * 2)
+        });
+      }
+
+      let wind = 4.5;
+      let targetWind = 4.5;
+      let lastPointerX = null;
+
+      const onPointer = (e) => {
+        if (lastPointerX !== null) {
+          const dx = e.clientX - lastPointerX;
+          targetWind = Math.max(-26, Math.min(26, targetWind + dx * 0.14));
+        }
+        lastPointerX = e.clientX;
+      };
+
+      const reduced = (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches)
+        || (typeof state !== 'undefined' && state.siteSettings && state.siteSettings.smoothAnim === false);
+
+      const drawFrame = (dt, tSec) => {
+        ctx.clearRect(0, 0, w, h);
+        targetWind += (4.5 - targetWind) * Math.min(1, dt * 1.4);
+        wind += (targetWind - wind) * Math.min(1, dt * 3.2);
+
+        for (let i = 0; i < flakes.length; i++) {
+          const f = flakes[i];
+          if (dt > 0) {
+            const windScale = f.depth === 0 ? 0.35 : f.depth === 1 ? 0.72 : 1.15;
+            const swayVx = Math.cos(tSec * f.swayFreq + f.phase) * f.swayAmp * 0.45;
+            f.x += (f.vx + swayVx + wind * windScale) * dt;
+            f.y += f.vy * dt;
+
+            if (f.y > h + f.r * 2) {
+              f.y = -f.r * 2;
+              f.x = Math.random() * w;
+            }
+            if (f.x > w + f.r * 2) f.x = -f.r * 2;
+            else if (f.x < -f.r * 2) f.x = w + f.r * 2;
+          }
+
+          const twinkle = 0.84 + 0.16 * Math.sin(tSec * f.twinkleFreq + f.twinklePhase);
+          ctx.globalAlpha = f.alpha * twinkle;
+          const sprite = f.depth === 2 ? bokehSprite : sharpSprite;
+          const d = f.r * 2;
+          ctx.drawImage(sprite, f.x - f.r, f.y - f.r, d, d);
+        }
+        ctx.globalAlpha = 1;
+      };
+
+      const st = { canvas: cv, raf: 0, last: performance.now(), t0: performance.now(), onPointer };
+      const tick = (now) => {
+        if (!obsidianSnowState || obsidianSnowState !== st) return;
+        const paused = document.hidden
+          || document.body.classList.contains('player-open')
+          || document.body.classList.contains('is-scrolling');
+        if (!paused) {
+          const dt = Math.min(0.05, Math.max(0.001, (now - st.last) / 1000));
+          st.last = now;
+          drawFrame(dt, (now - st.t0) / 1000);
+        } else {
+          st.last = now;
+        }
+        if (!reduced) st.raf = requestAnimationFrame(tick);
+      };
+
+      st.onVis = () => {
+        if (!document.hidden && !reduced && obsidianSnowState === st) {
+          st.last = performance.now();
+          cancelAnimationFrame(st.raf);
+          st.raf = requestAnimationFrame(tick);
+        }
+      };
+      st.onResize = () => {
+        resize();
+        if (reduced) drawFrame(0, 0);
+      };
+
+      document.addEventListener('visibilitychange', st.onVis);
+      window.addEventListener('resize', st.onResize);
+      if (!reduced) window.addEventListener('pointermove', onPointer, { passive: true });
+      obsidianSnowState = st;
+
+      drawFrame(0, 0);
+      requestAnimationFrame(() => {
+        if (obsidianSnowState === st) cv.style.opacity = '1';
+      });
+      if (!reduced) st.raf = requestAnimationFrame(tick);
+    }
 
     function stopShaderBg() {
+      stopObsidianSnow();
       if (!shaderBgState) return;
       cancelAnimationFrame(shaderBgState.raf);
       document.removeEventListener('visibilitychange', shaderBgState.onVis);
@@ -3279,6 +3474,7 @@ function renderAnimeUniverseBackdropAndEmblem(themeKey, morphKey) {
   const activeKey = (morphKey && morphKey !== 'spatial') ? morphKey : themeKey;
   const topStatus = document.getElementById('omikujiTopStatus');
   const WORLD_TAGS = {
+    winter_obsidian: 'WINTER // SNOW',
     haikyuu: 'HARUKO // COURT #1',
     horimiya: 'HORIMIYA // PAGE 14',
     jjk: 'JUJUTSU // DOMAIN',
@@ -3297,6 +3493,17 @@ function renderAnimeUniverseBackdropAndEmblem(themeKey, morphKey) {
   };
   if (topStatus) {
     topStatus.textContent = WORLD_TAGS[activeKey] || 'ОМИКУДЗИ // ДЕНЬ';
+  }
+  if (stage && (activeKey === 'winter_obsidian' || themeKey === 'winter_obsidian')) {
+    stage.innerHTML = `
+      <div style="position:absolute;inset:0;background:
+        radial-gradient(ellipse 85% 42% at 50% -8%, rgba(226, 232, 240, 0.11) 0%, rgba(148, 163, 184, 0.04) 48%, transparent 74%),
+        radial-gradient(ellipse 52% 36% at 14% 96%, rgba(225, 29, 72, 0.075) 0%, transparent 68%),
+        radial-gradient(ellipse 48% 34% at 88% 12%, rgba(203, 213, 225, 0.06) 0%, transparent 65%),
+        linear-gradient(180deg, #07080d 0%, #0a0c14 50%, #06070b 100%);"></div>
+    `;
+    startObsidianSnow();
+    return;
   }
   if (_renderV8Backdrop(themeKey, morphKey)) return;
   if (_renderV5Backdrop(themeKey, morphKey)) return;

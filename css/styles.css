@@ -2325,15 +2325,43 @@ button:active:not(:disabled) {
   opacity: 1;
 }
 /* Preserve all custom UI morph themes (Netflix, Crunchyroll, Manga, Persona 5, Kintsugi, etc.) with zero double-frame conflict */
-body[data-ui-morph] .anime-card::before,
-body[data-ui-morph] .anime-card .card-surface::after {
+body[data-ui-morph]:not([data-ui-morph="winter_obsidian"]) .anime-card::before,
+body[data-ui-morph]:not([data-ui-morph="winter_obsidian"]) .anime-card .card-surface::after {
   display: none;
 }
-body[data-ui-morph] .anime-card .card-surface {
+body[data-ui-morph]:not([data-ui-morph="winter_obsidian"]) .anime-card .card-surface {
   background: transparent;
   border: 0;
   border-radius: inherit;
   transform: none !important;
+}
+
+/* OBSIDIAN WINTER SNOW (Antigravity / Claude inspired dark frosted night, zero neon cyan) */
+body[data-ui-morph="winter_obsidian"] {
+  background-color: #07080d !important;
+}
+body[data-ui-morph="winter_obsidian"] header {
+  background: rgba(7, 9, 15, 0.82) !important;
+  border-bottom: 1px solid rgba(226, 232, 240, 0.12) !important;
+  box-shadow: inset 0 -1px 0 rgba(241, 245, 249, 0.05), 0 12px 34px -14px rgba(0, 0, 0, 0.85) !important;
+}
+body[data-ui-morph="winter_obsidian"] .anime-card .card-surface {
+  background: rgba(12, 15, 22, 0.88);
+  border-color: rgba(226, 232, 240, 0.11);
+  box-shadow: inset 0 1px 0 rgba(241, 245, 249, 0.13);
+}
+body[data-ui-morph="winter_obsidian"] .anime-card:hover .card-surface {
+  border-color: rgba(241, 245, 249, 0.24);
+}
+body[data-ui-morph="winter_obsidian"] #heroBannerSection {
+  border-color: rgba(226, 232, 240, 0.15) !important;
+  box-shadow: inset 0 1px 0 rgba(248, 250, 252, 0.15), 0 28px 68px -24px rgba(0, 0, 0, 0.92) !important;
+}
+body[data-ui-morph="winter_obsidian"] #heroThemeWatermark {
+  color: rgba(226, 232, 240, 0.09) !important;
+}
+body.player-open #winterSnowCanvas {
+  opacity: 0 !important;
 }
 .anime-card .card-poster-img {
   transition: transform 0.38s cubic-bezier(0.16, 1, 0.3, 1);

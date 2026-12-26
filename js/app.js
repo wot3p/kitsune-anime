@@ -6011,6 +6011,36 @@ function toggleSmoothAnimations(enabled) {
   persistSiteSettings();
   document.body.classList.toggle('anim-60fps', state.siteSettings.smoothAnim);
   renderSeasonParticles(state.siteSettings.seasonTheme || 'default');
+  if (state.siteSettings.seasonTheme === 'winter_obsidian' || state.siteSettings.uiMorph === 'winter_obsidian') {
+    renderAnimeUniverseBackdropAndEmblem(state.siteSettings.seasonTheme, state.siteSettings.uiMorph);
+  }
+}
+
+function toggleWinterObsidianPreset() {
+  const isWinter = state.siteSettings.seasonTheme === 'winter_obsidian' || state.siteSettings.uiMorph === 'winter_obsidian';
+  if (isWinter) {
+    applySeasonTheme('default', true);
+    setBackgroundMode('aurora', false);
+  } else {
+    applySeasonTheme('winter_obsidian', true);
+    setBackgroundMode('minimal', false);
+  }
+  document.getElementById('themeMiniMenuDropdown')?.classList.add('hidden');
+}
+
+function syncWinterQuickToggleUI() {
+  const isWinter = state.siteSettings.seasonTheme === 'winter_obsidian' || state.siteSettings.uiMorph === 'winter_obsidian';
+  const btn = document.getElementById('winterSnowQuickBtn');
+  const st = document.getElementById('winterSnowQuickState');
+  if (btn) {
+    btn.classList.toggle('border-slate-200/45', isWinter);
+    btn.classList.toggle('bg-[#161c2a]', isWinter);
+  }
+  if (st) {
+    st.textContent = isWinter ? 'Вкл' : 'Выкл';
+    st.classList.toggle('text-emerald-300', isWinter);
+    st.classList.toggle('text-slate-400', !isWinter);
+  }
 }
 
 function renderThemeSelectors() {
@@ -6177,6 +6207,13 @@ function applySeasonTheme(season, notify = true) {
     btn.classList.toggle('ring-brand-500', isCurrent);
   });
 
+  document.querySelectorAll('.ui-morph-btn').forEach(btn => {
+    const active = btn.getAttribute('data-morph-card') === (state.siteSettings.uiMorph || 'spatial');
+    btn.classList.toggle('ring-2', active);
+    btn.classList.toggle('ring-brand-500', active);
+  });
+
+  syncWinterQuickToggleUI();
   renderSeasonParticles(state.siteSettings.seasonTheme);
   renderAnimeUniverseBackdropAndEmblem(state.siteSettings.seasonTheme, state.siteSettings.uiMorph);
   if (notify) showToast(`Оформление: ${theme.name}`);
@@ -6200,6 +6237,7 @@ function applyUiMorphMode(mode, notify = true) {
     btn.classList.toggle('ring-brand-500', active);
   });
 
+  syncWinterQuickToggleUI();
   renderAnimeUniverseBackdropAndEmblem(state.siteSettings.seasonTheme, m);
   if (notify) showToast(`Мир оформления: ${cfg.name}`);
 }
