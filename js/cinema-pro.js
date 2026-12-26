@@ -560,9 +560,25 @@ function syncVolumeIconUI() {
     : `<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>`;
 }
 
+function syncPiPButtonUI() {
+  const inPip = Boolean(document.pictureInPictureElement);
+  const hdr = document.getElementById('pipHeaderBtn');
+  const hud = document.getElementById('hudPipBtn');
+  if (hdr) {
+    hdr.className = inPip
+      ? 'px-2 py-1.5 rounded-lg bg-emerald-500/20 border border-emerald-400/45 text-[11px] text-emerald-300 font-semibold transition-colors cursor-pointer whitespace-nowrap'
+      : 'px-2 py-1.5 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-[11px] text-zinc-200 font-medium transition-colors cursor-pointer whitespace-nowrap';
+  }
+  if (hud) hud.classList.toggle('text-emerald-300', inPip);
+}
+
 async function toggleVideoPiP() {
   const video = document.getElementById('animeVideoElement');
   if (!video || state.activeVoiceSource !== 'anilibria') {
+    if (typeof toggleKodikPiP === 'function' && state.activeVoiceSource !== 'anilibria') {
+      toggleKodikPiP();
+      return;
+    }
     showToast('Картинка в картинке доступна для потока AniLibria HLS');
     return;
   }
@@ -578,6 +594,7 @@ async function toggleVideoPiP() {
       await video.requestPictureInPicture();
       triggerPlayerHud('Картинка в картинке');
     }
+    syncPiPButtonUI();
   } catch (e) {
     showToast('Сначала запусти воспроизведение серии');
   }
@@ -1400,7 +1417,7 @@ async function loadHomeStreamingShelves() {
 // -------------------------------------------------------------------------
 // 6. SMART EVENING PICKER ("ЧТО ПОСМОТРЕТЬ СЕГОДНЯ?")
 // -------------------------------------------------------------------------
-const eveningPickerState = { len: 'short', status: 'completed', mood: 'any' };
+const eveningPickerState = { len: 'short', status: 'completed', mood: 'any', hideSeen: true };
 
 function toggleSmartEveningPopover(e) {
   if (e) e.stopPropagation();
@@ -1411,6 +1428,11 @@ function toggleSmartEveningPopover(e) {
   closeHeaderMiniMenu();
   card.classList.toggle('hidden');
   if (willOpen) runSmartEveningPicker(false);
+}
+
+function toggleEveningHideSeen(checked) {
+  eveningPickerState.hideSeen = Boolean(checked);
+  runSmartEveningPicker(false);
 }
 
 function setEveningFilter(type, value) {
@@ -1431,28 +1453,56 @@ async function runSmartEveningPicker(shuffle = false) {
   box.innerHTML = `<div class="py-4 text-center text-xs text-zinc-400">Подбираем реальные тайтлы...</div>`;
 
   const moodKeywords = {
-    action: ['экшен', 'боевик', 'сёнен', 'приключения'],
-    fantasy: ['фэнтези', 'магия', 'исэкай'],
-    thriller: ['триллер', 'детектив', 'психолог', 'фантастика'],
-    cozy: ['романтика', 'повседневность', 'комедия', 'драма']
+    action: ['экшен', 'боевик', 'сёнен', 'приключения', 'самураи', 'боевые'],
+    fantasy: ['фэнтези', 'магия', 'исэкай', 'сверхъестественное'],
+    thriller: ['триллер', 'детектив', 'психолог', 'фантастика', 'мистика', 'тайна'],
+    drama: ['драма', 'трагедия', 'психолог', 'исторический'],
+    comedy: ['комедия', 'пародия', 'школа'],
+    cozy: ['романтика', 'повседневность', 'комедия', 'музыка']
   };
 
   const pool = [...state.catalog, ...FALLBACK_CATALOG];
   const uniqueMap = new Map();
   pool.forEach(a => { if (a?.id) uniqueMap.set(a.id, a); });
 
-  if (eveningPickerState.status === 'completed') {
+  if (eveningPickerState.len === 'movie') {
+    const yMov = await fetchYaniJson('/anime?limit=30&types=movie&sort=top', 4500);
+    (Array.isArray(yMov) ? yMov : []).map(normalizeYaniAnime).forEach(a => {
+      if (a?.id) uniqueMap.set(a.id, a);
+    });
+  } else if (eveningPickerState.status === 'completed') {
     const yExtra = await fetchYaniJson('/anime?limit=30&status=released&sort=top', 4500);
     (Array.isArray(yExtra) ? yExtra : []).map(normalizeYaniAnime).forEach(a => {
       if (a?.id) uniqueMap.set(a.id, a);
     });
   }
 
+  const seenIds = new Set();
+  const seenMalIds = new Set();
+  if (eveningPickerState.hideSeen) {
+    Object.values(state.myList || {}).forEach(item => {
+      if (item && (item.userStatus === 'completed' || item.userStatus === 'watching')) {
+        seenIds.add(item.id);
+        if (item.malId) seenMalIds.add(Number(item.malId));
+      }
+    });
+    Object.values(state.watchHistory || {}).forEach(h => {
+      if (h?.anime?.id) seenIds.add(h.anime.id);
+      if (h?.anime?.malId) seenMalIds.add(Number(h.anime.malId));
+    });
+  }
+
   let list = Array.from(uniqueMap.values()).filter(a => {
+    if (eveningPickerState.hideSeen) {
+      if (seenIds.has(a.id) || (a.malId && seenMalIds.has(Number(a.malId)))) return false;
+    }
     if (eveningPickerState.status === 'completed' && a.isOngoing) return false;
     const eps = Number(a.episodes) || 0;
-    if (eveningPickerState.len === 'short' && eps > 13) return false;
+    const isMovie = /фильм|movie|п\/ф/i.test(`${a.type || ''} ${a.title || ''}`) || eps === 1;
+    if (eveningPickerState.len === 'movie' && !isMovie) return false;
+    if (eveningPickerState.len === 'short' && (eps > 13 || isMovie)) return false;
     if (eveningPickerState.len === 'mid' && (eps < 14 || eps > 26)) return false;
+    if (eveningPickerState.len === 'long' && eps < 27) return false;
     if (eveningPickerState.mood !== 'any') {
       const kws = moodKeywords[eveningPickerState.mood] || [];
       const gs = (a.genres || []).join(' ').toLowerCase();
@@ -1462,13 +1512,13 @@ async function runSmartEveningPicker(shuffle = false) {
   });
 
   if (!list.length) {
-    box.innerHTML = `<div class="py-4 text-center text-xs text-zinc-400">Под такие строгие фильтры сейчас нет совпадений — попробуй «Любой вайб» или «Любая длина».</div>`;
+    box.innerHTML = `<div class="py-4 text-center text-xs text-zinc-400">Под такие строгие фильтры сейчас нет совпадений — попробуй «Любой вайб», «Любая длина» или сними «Без просмотренных».</div>`;
     return;
   }
 
   list.sort((a, b) => (parseFloat(b.rating) || 0) - (parseFloat(a.rating) || 0));
   if (shuffle && list.length > 3) {
-    const topSlice = list.slice(0, Math.min(18, list.length));
+    const topSlice = list.slice(0, Math.min(20, list.length));
     for (let i = topSlice.length - 1; i > 0; i--) {
       const j = Math.floor(Math.random() * (i + 1));
       [topSlice[i], topSlice[j]] = [topSlice[j], topSlice[i]];
@@ -1480,12 +1530,14 @@ async function runSmartEveningPicker(shuffle = false) {
   box.innerHTML = picks.map(a => {
     registerAnime(a);
     const safeId = escapeHtml(a.id);
+    const isMov = /фильм|movie|п\/ф/i.test(`${a.type || ''} ${a.title || ''}`) || Number(a.episodes) === 1;
+    const lenLabel = isMov ? 'Фильм' : (a.episodes ? `${a.episodes} эп.` : '');
     return `
       <div onclick="document.getElementById('omikujiPopoverCard').classList.add('hidden'); openAnimeById('${safeId}');" class="p-2 rounded-xl bg-dark-800 hover:bg-dark-700 border border-white/10 hover:border-brand-500/50 flex items-center gap-3 cursor-pointer transition-colors group">
         <img src="${escapeHtml(a.poster || POSTER_FALLBACK_SVG)}" onerror="this.src='${POSTER_FALLBACK_SVG}'" alt="" class="w-10 h-14 rounded-lg object-cover shrink-0" />
         <div class="min-w-0 flex-1">
           <div class="text-xs font-bold text-white truncate group-hover:text-brand-300">${escapeHtml(getAnimeDisplayTitle(a))}</div>
-          <div class="text-[11px] text-amber-300 font-semibold tabular-nums mt-0.5">${a.rating ? '★ ' + escapeHtml(a.rating) + ' · ' : ''}${a.episodes ? a.episodes + ' эп.' : ''}${a.year ? ' · ' + a.year : ''}</div>
+          <div class="text-[11px] text-amber-300 font-semibold tabular-nums mt-0.5">${a.rating ? '★ ' + escapeHtml(a.rating) + ' · ' : ''}${lenLabel}${a.year ? ' · ' + a.year : ''}</div>
           <div class="text-[11px] text-zinc-400 truncate">${escapeHtml((a.genres || []).slice(0, 2).join(', '))}</div>
         </div>
       </div>
@@ -3492,4 +3544,592 @@ function acceptWatchPartyInvite(roomCode, animeId, epNum = 1) {
 window.addEventListener('DOMContentLoaded', () => {
   loadSocialDmChats();
   setTimeout(() => initSocialMessengerPeer(false), 1200);
+  const v = document.getElementById('animeVideoElement');
+  if (v) {
+    v.addEventListener('enterpictureinpicture', syncPiPButtonUI);
+    v.addEventListener('leavepictureinpicture', syncPiPButtonUI);
+    v.addEventListener('play', () => {
+      if (state.siteSettings?.nightAudio) ensureNightAudioGraph(true);
+    });
+  }
+  syncNightAudioUI();
+  syncPiPButtonUI();
 });
+
+// =========================================================================
+// 18. CINEMA UTILITY SUITE v2026.20:
+//     Night Audio Compressor, Clean Frame Screenshot, Timestamp Moments,
+//     Preferred Studio Pin, +New Episodes Badge, AniList Import, Spoiler Comments
+// =========================================================================
+
+// --- 18A. NIGHT AUDIO MODE (WEB AUDIO API DYNAMIC COMPRESSOR) ---
+const nightAudioGraph = {
+  ctx: null,
+  source: null,
+  compressor: null,
+  voiceBoost: null,
+  wetGain: null,
+  dryGain: null,
+  failed: false
+};
+
+function ensureNightAudioGraph(enabled) {
+  const video = document.getElementById('animeVideoElement');
+  if (!video || nightAudioGraph.failed) return false;
+  try {
+    if (!nightAudioGraph.ctx) {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (!AudioCtx) return false;
+      const ctx = new AudioCtx();
+      const source = ctx.createMediaElementSource(video);
+      const dryGain = ctx.createGain();
+      const compressor = ctx.createDynamicsCompressor();
+      compressor.threshold.setValueAtTime(-28, ctx.currentTime);
+      compressor.knee.setValueAtTime(24, ctx.currentTime);
+      compressor.ratio.setValueAtTime(9, ctx.currentTime);
+      compressor.attack.setValueAtTime(0.003, ctx.currentTime);
+      compressor.release.setValueAtTime(0.22, ctx.currentTime);
+
+      const voiceBoost = ctx.createBiquadFilter();
+      voiceBoost.type = 'peaking';
+      voiceBoost.frequency.setValueAtTime(2600, ctx.currentTime);
+      voiceBoost.Q.setValueAtTime(1.1, ctx.currentTime);
+      voiceBoost.gain.setValueAtTime(2.6, ctx.currentTime);
+
+      const wetGain = ctx.createGain();
+
+      source.connect(dryGain);
+      dryGain.connect(ctx.destination);
+
+      source.connect(compressor);
+      compressor.connect(voiceBoost);
+      voiceBoost.connect(wetGain);
+      wetGain.connect(ctx.destination);
+
+      nightAudioGraph.ctx = ctx;
+      nightAudioGraph.source = source;
+      nightAudioGraph.compressor = compressor;
+      nightAudioGraph.voiceBoost = voiceBoost;
+      nightAudioGraph.wetGain = wetGain;
+      nightAudioGraph.dryGain = dryGain;
+    }
+
+    const ctx = nightAudioGraph.ctx;
+    if (ctx.state === 'suspended') ctx.resume().catch(() => {});
+    const now = ctx.currentTime;
+    nightAudioGraph.dryGain.gain.setTargetAtTime(enabled ? 0.0 : 1.0, now, 0.03);
+    nightAudioGraph.wetGain.gain.setTargetAtTime(enabled ? 1.32 : 0.0, now, 0.03);
+    return true;
+  } catch (e) {
+    nightAudioGraph.failed = true;
+    return false;
+  }
+}
+
+function syncNightAudioUI() {
+  const on = Boolean(state.siteSettings?.nightAudio);
+  const btn = document.getElementById('nightAudioHeaderBtn');
+  const chk = document.getElementById('settingNightAudio');
+  if (btn) {
+    btn.className = on
+      ? 'px-2 py-1.5 rounded-lg bg-emerald-500/20 border border-emerald-400/45 text-[11px] text-emerald-300 font-semibold transition-colors cursor-pointer whitespace-nowrap'
+      : 'px-2 py-1.5 rounded-lg bg-white/[0.06] hover:bg-emerald-500/20 border border-white/10 text-[11px] text-zinc-200 font-medium transition-colors cursor-pointer whitespace-nowrap';
+    btn.textContent = on ? 'Ночной звук: Вкл' : 'Ночной звук';
+  }
+  if (chk) chk.checked = on;
+}
+
+function toggleNightAudioMode(forceVal) {
+  const next = typeof forceVal === 'boolean' ? forceVal : !Boolean(state.siteSettings?.nightAudio);
+  state.siteSettings.nightAudio = next;
+  persistSiteSettings();
+  syncNightAudioUI();
+
+  if (state.activeVoiceSource !== 'anilibria' && next) {
+    showToast('Ночной звук сохранён (компрессия работает на потоках AniLibria HLS)');
+    return;
+  }
+  if (next || nightAudioGraph.ctx) {
+    const ok = ensureNightAudioGraph(next);
+    if (!ok && next) {
+      showToast('Браузер ограничил Web Audio на этом потоке');
+      return;
+    }
+  }
+  if (typeof triggerPlayerHud === 'function') {
+    triggerPlayerHud(next ? 'Ночной звук: Вкл (ровная громкость)' : 'Ночной звук: Выкл');
+  }
+  showToast(next ? 'Ночной режим звука включён: диалоги чётче, пики мягче' : 'Ночной режим звука выключен');
+}
+
+// --- 18B. PIN CURRENT STUDIO AS GLOBAL DEFAULT ---
+function pinCurrentVoiceAsDefault() {
+  if (state.activeVoiceSource === 'anilibria') {
+    updatePlayerPreference('preferredVoice', 'anilibria');
+    const sel = document.getElementById('settingPreferredVoice');
+    if (sel) sel.value = 'anilibria';
+    showToast('AniLibria HLS закреплена как озвучка по умолчанию');
+    return;
+  }
+  const activeExt = typeof getActiveExternalDub === 'function' ? getActiveExternalDub() : null;
+  if (!activeExt) return;
+  const lbl = String(activeExt.label || '').toLowerCase();
+  let mapped = 'anidub';
+  if (/anidub|анидаб/i.test(lbl)) mapped = 'anidub';
+  else if (/shiza|шиза/i.test(lbl)) mapped = 'shiza';
+  else if (/dream\s*cast|дрим\s*каст/i.test(lbl)) mapped = 'dreamcast';
+  else if (/studio\s*band|студийная\s*банда|студия\s*банда/i.test(lbl)) mapped = 'studioband';
+  else if (/anistar|анистар/i.test(lbl)) mapped = 'anistar';
+  else if (activeExt.isSubtitle || /субтитр|sub/i.test(lbl)) mapped = 'subtitles';
+  else {
+    showToast(`Озвучка «${activeExt.label}» запомнена для этого аниме`);
+    return;
+  }
+  updatePlayerPreference('preferredVoice', mapped);
+  const sel = document.getElementById('settingPreferredVoice');
+  if (sel) sel.value = mapped;
+  showToast(`Озвучка по умолчанию: ${activeExt.label}`);
+}
+
+// --- 18C. CLEAN VIDEO FRAME SCREENSHOT (PNG) ---
+function captureCleanVideoScreenshot() {
+  const video = document.getElementById('animeVideoElement');
+  if (!video || state.activeVoiceSource !== 'anilibria') {
+    showToast('Чистый скриншот кадра доступен в плеере AniLibria HLS');
+    return;
+  }
+  if (!video.videoWidth || !video.videoHeight) {
+    showToast('Сначала дождись загрузки видеокадра');
+    return;
+  }
+  try {
+    const canvas = document.createElement('canvas');
+    canvas.width = video.videoWidth;
+    canvas.height = video.videoHeight;
+    const ctx = canvas.getContext('2d');
+    ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+    const dataUrl = canvas.toDataURL('image/png');
+    const a = document.createElement('a');
+    const titleSlug = String(state.currentAnime?.title || 'anime')
+      .toLowerCase()
+      .replace(/[^a-z0-9а-яё]+/gi, '_')
+      .replace(/^_|_$/g, '')
+      .slice(0, 32) || 'anime';
+    const ep = Number(state.currentEpisode) || 1;
+    const sec = Math.floor(video.currentTime || 0);
+    const mm = String(Math.floor(sec / 60)).padStart(2, '0');
+    const ss = String(sec % 60).padStart(2, '0');
+    a.href = dataUrl;
+    a.download = `kitsune_${titleSlug}_ep${ep}_${mm}-${ss}.png`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    if (typeof triggerPlayerHud === 'function') triggerPlayerHud(`Скриншот ${canvas.width}×${canvas.height}`);
+    showToast(`Чистый кадр сохранён (${canvas.width}×${canvas.height} PNG)`);
+  } catch (e) {
+    showToast('Сервер потока ограничил захват кадра (CORS)');
+  }
+}
+
+// --- 18D. TIMESTAMP MOMENT BOOKMARKS (SAVE, JUMP, SHARE TO CHAT/DM) ---
+function getActivePlayerCurrentSeconds() {
+  if (state.activeVoiceSource === 'anilibria') {
+    const v = document.getElementById('animeVideoElement');
+    return Math.max(0, Math.floor(v?.currentTime || 0));
+  }
+  return Math.max(0, Math.floor(state.kodikCurrentTime || 0));
+}
+
+function toggleMomentBookmarkComposer() {
+  const row = document.getElementById('momentComposerRow');
+  const stamp = document.getElementById('momentComposerStamp');
+  const inp = document.getElementById('momentNoteInput');
+  if (!row || !state.currentAnime) return;
+  const willShow = row.classList.contains('hidden');
+  row.classList.toggle('hidden');
+  if (willShow) {
+    const ep = Number(state.currentEpisode) || 1;
+    const sec = getActivePlayerCurrentSeconds();
+    if (stamp) {
+      stamp.textContent = `Эп. ${ep} · ${formatClockTime(sec)}`;
+      stamp.dataset.ep = String(ep);
+      stamp.dataset.sec = String(sec);
+    }
+    if (inp) {
+      inp.value = '';
+      setTimeout(() => inp.focus(), 40);
+    }
+  }
+}
+
+function saveCurrentMomentBookmark() {
+  if (!state.currentAnime?.id) return;
+  const stamp = document.getElementById('momentComposerStamp');
+  const inp = document.getElementById('momentNoteInput');
+  const ep = Number(stamp?.dataset.ep) || Number(state.currentEpisode) || 1;
+  const sec = stamp?.dataset.sec !== undefined ? Number(stamp.dataset.sec) : getActivePlayerCurrentSeconds();
+  const note = (inp?.value || '').trim() || 'Любимый момент';
+
+  if (!state.momentBookmarks || typeof state.momentBookmarks !== 'object') state.momentBookmarks = {};
+  const aid = state.currentAnime.id;
+  if (!Array.isArray(state.momentBookmarks[aid])) state.momentBookmarks[aid] = [];
+  state.momentBookmarks[aid].unshift({
+    id: `m_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+    ep,
+    time: Math.max(0, Math.floor(sec || 0)),
+    note,
+    createdAt: Date.now()
+  });
+  state.momentBookmarks[aid] = state.momentBookmarks[aid].slice(0, 24);
+  saveUserScopedData();
+  document.getElementById('momentComposerRow')?.classList.add('hidden');
+  renderMomentBookmarksStrip();
+  showToast(`Момент сохранён: Эп. ${ep} · ${formatClockTime(sec)}`);
+}
+
+function renderMomentBookmarksStrip() {
+  const strip = document.getElementById('playerMomentsStrip');
+  if (!strip) return;
+  const aid = state.currentAnime?.id;
+  const list = aid && Array.isArray(state.momentBookmarks?.[aid]) ? state.momentBookmarks[aid] : [];
+  if (!list.length) {
+    strip.classList.add('hidden');
+    strip.innerHTML = '';
+    return;
+  }
+  strip.classList.remove('hidden');
+  strip.innerHTML = `
+    <span class="text-[11px] font-semibold text-zinc-400 mr-0.5">Метки:</span>
+    ${list.map(m => {
+      const safeId = escapeHtml(m.id);
+      return `
+        <div class="moment-chip">
+          <button type="button" onclick="jumpToMomentBookmark(${Number(m.ep) || 1}, ${Number(m.time) || 0})" class="inline-flex items-center gap-1.5 cursor-pointer text-left">
+            <span class="font-mono font-bold text-amber-300 tabular-nums">Эп.${Number(m.ep) || 1} · ${formatClockTime(m.time)}</span>
+            <span class="max-w-[160px] truncate text-zinc-200">${escapeHtml(m.note)}</span>
+          </button>
+          <button type="button" onclick="shareMomentBookmark('${safeId}')" title="Поделиться моментом в чат или скопировать" class="text-zinc-400 hover:text-emerald-300 cursor-pointer px-0.5">↗</button>
+          <button type="button" onclick="deleteMomentBookmark('${safeId}')" title="Удалить метку" class="text-zinc-500 hover:text-rose-400 cursor-pointer">×</button>
+        </div>
+      `;
+    }).join('')}
+  `;
+}
+
+function jumpToMomentBookmark(ep, sec) {
+  const targetEp = Math.max(1, Number(ep) || 1);
+  const targetSec = Math.max(0, Number(sec) || 0);
+  if (Number(state.currentEpisode) !== targetEp) {
+    selectEpisode(targetEp, targetSec, false);
+  } else if (state.activeVoiceSource === 'anilibria') {
+    const v = document.getElementById('animeVideoElement');
+    if (v) {
+      v.currentTime = targetSec;
+      v.play().catch(() => {});
+    }
+  } else if (typeof seekKodikTo === 'function') {
+    seekKodikTo(targetSec, true);
+  }
+  if (typeof triggerPlayerHud === 'function') triggerPlayerHud(`Эп. ${targetEp} · ${formatClockTime(targetSec)}`);
+}
+
+function shareMomentBookmark(momentId) {
+  const aid = state.currentAnime?.id;
+  const list = aid ? (state.momentBookmarks?.[aid] || []) : [];
+  const m = list.find(x => x.id === momentId);
+  if (!m || !state.currentAnime) return;
+  const label = `⏱ ${getAnimeDisplayTitle(state.currentAnime)} — Эп. ${m.ep}, ${formatClockTime(m.time)}: «${m.note}»`;
+  const wpBar = document.getElementById('watchPartyBar');
+  if (wpBar && !wpBar.classList.contains('hidden') && typeof watchParty !== 'undefined' && (watchParty.active || watchParty.roomCode)) {
+    const inp = document.getElementById('watchPartyChatInput');
+    if (inp) {
+      inp.value = label;
+      if (typeof handleWatchPartyChatSubmit === 'function') handleWatchPartyChatSubmit();
+      showToast('Таймкод отправлен в чат Watch Party');
+      return;
+    }
+  }
+  if (navigator.clipboard?.writeText) {
+    navigator.clipboard.writeText(label).then(() => showToast('Таймкод скопирован — можно отправить другу')).catch(() => showToast(label));
+  } else {
+    showToast(label);
+  }
+}
+
+function deleteMomentBookmark(momentId) {
+  const aid = state.currentAnime?.id;
+  if (!aid || !Array.isArray(state.momentBookmarks?.[aid])) return;
+  state.momentBookmarks[aid] = state.momentBookmarks[aid].filter(x => x.id !== momentId);
+  saveUserScopedData();
+  renderMomentBookmarksStrip();
+}
+
+// --- 18E. "+N НОВАЯ СЕРИЯ" BADGE ENGINE ---
+function pluralizeNewEpisodesRu(n) {
+  const mod10 = n % 10;
+  const mod100 = n % 100;
+  if (mod10 === 1 && mod100 !== 11) return 'новая серия';
+  if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) return 'новые серии';
+  return 'новых серий';
+}
+
+function getNewEpisodesBadgeInfo(anime, explicitWatchedEp = 0) {
+  if (!anime || !anime.id) return null;
+  const listRec = state.myList?.[anime.id];
+  if (listRec && listRec.userStatus === 'completed') return null;
+
+  const histRec = state.watchHistory?.[anime.id];
+  const watchedArr = Array.isArray(state.watchedEpisodes?.[anime.id]) ? state.watchedEpisodes[anime.id] : [];
+  const maxWatchedArr = watchedArr.length ? Math.max(...watchedArr.map(Number).filter(Number.isFinite), 0) : 0;
+  const userEp = Math.max(Number(explicitWatchedEp) || 0, Number(histRec?.episode) || 0, maxWatchedArr);
+  if (userEp <= 0) return null;
+
+  const reg = typeof getAnimeById === 'function' ? getAnimeById(anime.id) : null;
+  let releasedEps = Math.max(Number(anime.episodes) || 0, Number(reg?.episodes) || 0);
+  if (anime.malId && typeof getCachedAiringEntry === 'function') {
+    const air = getCachedAiringEntry(anime.malId);
+    if (air && Number(air.episode) > 1) {
+      releasedEps = Math.max(releasedEps, Number(air.episode) - 1);
+    }
+  }
+  const diff = releasedEps - userEp;
+  if (diff <= 0) return null;
+  return {
+    count: diff,
+    shortLabel: `+${diff} нов.`,
+    fullLabel: `+${diff} ${pluralizeNewEpisodesRu(diff)}`
+  };
+}
+
+// --- 18F. REAL ANILIST LIST IMPORT BY USERNAME (GRAPHQL, NO PASSWORD) ---
+async function importAniListUserList() {
+  const inp = document.getElementById('anilistNicknameInput');
+  const statusEl = document.getElementById('shikiImportStatus');
+  const btn = document.getElementById('anilistImportBtn');
+  const nick = (inp?.value || '').trim().replace(/^@+/, '');
+  if (!nick) {
+    showToast('Введи никнейм пользователя на AniList');
+    return;
+  }
+
+  if (btn) btn.disabled = true;
+  if (statusEl) {
+    statusEl.classList.remove('hidden');
+    statusEl.textContent = `Загружаем публичный список @${nick} с AniList...`;
+  }
+
+  try {
+    const query = `
+      query ($userName: String) {
+        MediaListCollection(userName: $userName, type: ANIME) {
+          lists {
+            status
+            entries {
+              status
+              progress
+              score(format: POINT_10)
+              media {
+                id
+                idMal
+                title { romaji english native }
+                episodes
+                seasonYear
+                format
+                status
+                averageScore
+                genres
+                coverImage { large extraLarge }
+              }
+            }
+          }
+        }
+      }
+    `;
+    const res = await fetch('https://graphql.anilist.co', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify({ query, variables: { userName: nick } })
+    });
+    const json = await res.json();
+    if (!res.ok || json.errors) {
+      throw new Error(json.errors?.[0]?.message || 'Профиль не найден или список скрыт');
+    }
+    const lists = json.data?.MediaListCollection?.lists || [];
+    const statusMap = {
+      CURRENT: 'watching',
+      REPEATING: 'watching',
+      PLANNING: 'planned',
+      PAUSED: 'planned',
+      COMPLETED: 'completed'
+    };
+
+    let imported = 0;
+    lists.forEach(lst => {
+      (lst.entries || []).forEach(entry => {
+        const mapped = statusMap[entry.status || lst.status];
+        const m = entry.media;
+        if (!mapped || !m) return;
+        const malId = Number(m.idMal) || null;
+        const existingByMal = malId ? Array.from(animeRegistry.values()).find(x => Number(x.malId) === malId) : null;
+        const itemId = existingByMal ? existingByMal.id : `al_imp_${malId || m.id}`;
+        const poster = m.coverImage?.large || m.coverImage?.extraLarge || POSTER_FALLBACK_SVG;
+        const animeObj = registerAnime(Object.assign({
+          id: itemId,
+          releaseId: existingByMal?.releaseId || null,
+          malId,
+          title: existingByMal?.title || m.title?.english || m.title?.romaji || 'Без названия',
+          altTitle: m.title?.romaji || m.title?.native || '',
+          year: m.seasonYear || existingByMal?.year || null,
+          type: (m.format || 'TV').toUpperCase(),
+          episodes: m.episodes || existingByMal?.episodes || null,
+          rating: m.averageScore ? (m.averageScore / 10).toFixed(1) : (existingByMal?.rating || ''),
+          ratingSource: 'AniList',
+          genres: existingByMal?.genres || (m.genres || []).slice(0, 3),
+          poster: existingByMal?.poster || poster,
+          desc: existingByMal?.desc || '',
+          isOngoing: m.status === 'RELEASING'
+        }, existingByMal || {}));
+
+        state.myList[animeObj.id] = { ...animeObj, userStatus: mapped, addedAt: Date.now() };
+        const prog = Number(entry.progress) || 0;
+        if (prog > 0) {
+          const epsArr = [];
+          for (let e = 1; e <= Math.min(prog, 1500); e++) epsArr.push(e);
+          state.watchedEpisodes[animeObj.id] = epsArr;
+        }
+        imported++;
+      });
+    });
+
+    saveUserScopedData();
+    syncMyListBadge();
+    renderUserCollection();
+    renderCatalogGrid();
+    renderContinueWatching();
+    if (statusEl) statusEl.textContent = `Импортировано с AniList (@${nick}): ${imported} тайтлов с прогрессом серий.`;
+    showToast(`AniList: импортировано ${imported} тайтлов`);
+  } catch (err) {
+    if (statusEl) statusEl.textContent = `Ошибка AniList: ${err.message || 'не удалось загрузить список'}`;
+    showToast('Не удалось загрузить список AniList');
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+}
+
+// --- 18G. SPOILER MARKUP (||спойлер||) & EPISODE COMMENTS ---
+function formatSpoilerMarkupHtml(rawText) {
+  const safe = escapeHtml(String(rawText || ''));
+  return safe
+    .replace(/\|\|([\s\S]+?)\|\|/g, '<span class="kitsune-spoiler" title="Спойлер — нажми, чтобы открыть" onclick="event.stopPropagation(); this.classList.toggle(\'revealed\')">$1</span>')
+    .replace(/~!([\s\S]+?)!~/g, '<span class="kitsune-spoiler" title="Спойлер — нажми, чтобы открыть" onclick="event.stopPropagation(); this.classList.toggle(\'revealed\')">$1</span>')
+    .replace(/\[spoiler\]([\s\S]+?)\[\/spoiler\]/gi, '<span class="kitsune-spoiler" title="Спойлер — нажми, чтобы открыть" onclick="event.stopPropagation(); this.classList.toggle(\'revealed\')">$1</span>');
+}
+
+function syncEpisodeCommentsSelect(totalEps, currentEp) {
+  const sel = document.getElementById('episodeCommentEpSelect');
+  if (!sel) return;
+  const cur = Math.max(1, Number(currentEp) || 1);
+  const maxEp = Math.max(cur, Math.min(200, Number(totalEps) || cur));
+  const prevVal = sel.value;
+  let opts = `<option value="0">Без привязки к серии</option><option value="${cur}">К текущей (Серия ${cur})</option>`;
+  for (let i = 1; i <= maxEp; i++) {
+    if (i === cur) continue;
+    opts += `<option value="${i}">Серия ${i}</option>`;
+  }
+  sel.innerHTML = opts;
+  if (prevVal && sel.querySelector(`option[value="${prevVal}"]`)) {
+    sel.value = prevVal;
+  } else {
+    sel.value = String(cur);
+  }
+}
+
+function wrapCommentSelectionWithSpoiler() {
+  const inp = document.getElementById('episodeCommentInput');
+  if (!inp) return;
+  const start = inp.selectionStart ?? inp.value.length;
+  const end = inp.selectionEnd ?? inp.value.length;
+  const selected = inp.value.slice(start, end) || 'спойлер';
+  const before = inp.value.slice(0, start);
+  const after = inp.value.slice(end);
+  inp.value = `${before}||${selected}||${after}`;
+  inp.focus();
+  const selStart = before.length + 2;
+  inp.setSelectionRange(selStart, selStart + selected.length);
+}
+
+function handleEpisodeCommentSubmit(e) {
+  if (e) e.preventDefault();
+  const inp = document.getElementById('episodeCommentInput');
+  const sel = document.getElementById('episodeCommentEpSelect');
+  const text = (inp?.value || '').trim();
+  if (!text || !state.currentAnime?.id) return;
+
+  const epTag = Number(sel?.value) || 0;
+  const aid = state.currentAnime.id;
+  if (!state.episodeComments || typeof state.episodeComments !== 'object') state.episodeComments = {};
+  if (!Array.isArray(state.episodeComments[aid])) state.episodeComments[aid] = [];
+
+  state.episodeComments[aid].unshift({
+    id: `ec_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+    author: typeof getMySocialNickname === 'function' ? getMySocialNickname() : (state.user?.name || 'Гость'),
+    avatar: state.customAvatar || '',
+    ep: epTag,
+    text,
+    ts: Date.now()
+  });
+  state.episodeComments[aid] = state.episodeComments[aid].slice(0, 60);
+  saveUserScopedData();
+  if (inp) inp.value = '';
+  renderEpisodeSpoilerComments();
+  showToast('Комментарий добавлен');
+}
+
+function renderEpisodeSpoilerComments() {
+  const box = document.getElementById('episodeCommentsList');
+  if (!box) return;
+  const aid = state.currentAnime?.id;
+  const list = aid && Array.isArray(state.episodeComments?.[aid]) ? state.episodeComments[aid] : [];
+  if (!list.length) {
+    box.innerHTML = `<div class="text-[11px] text-zinc-500">Пока нет твоих заметок к сериям. Прячь сюжетные повороты в <code class="text-amber-300">||спойлер||</code>.</div>`;
+    return;
+  }
+
+  const hideFuture = document.getElementById('hideFutureEpCommentsChk')?.checked !== false;
+  const watchedArr = Array.isArray(state.watchedEpisodes?.[aid]) ? state.watchedEpisodes[aid] : [];
+  const maxWatched = Math.max(Number(state.currentEpisode) || 1, ...(watchedArr.map(Number).filter(Number.isFinite)));
+
+  box.innerHTML = list.map(c => {
+    const isFutureEp = hideFuture && Number(c.ep) > maxWatched;
+    const safeId = escapeHtml(c.id);
+    const timeStr = new Date(c.ts || Date.now()).toLocaleDateString('ru-RU', { day: '2-digit', month: 'short' });
+    const bodyHtml = isFutureEp
+      ? `<span class="kitsune-spoiler" title="Спойлер к серии ${Number(c.ep)} — нажми, чтобы открыть" onclick="this.classList.toggle('revealed')">${escapeHtml(c.text.replace(/\|\|/g, ''))}</span>`
+      : formatSpoilerMarkupHtml(c.text);
+
+    return `
+      <div class="p-3 rounded-xl bg-dark-900/90 border ${isFutureEp ? 'border-amber-400/25' : 'border-white/[0.07]'} space-y-1.5">
+        <div class="flex items-center justify-between gap-2 text-[11px]">
+          <div class="flex items-center gap-2 min-w-0">
+            <span class="font-bold text-white truncate">${escapeHtml(c.author || 'Зритель')}</span>
+            ${Number(c.ep) > 0 ? `<span class="px-1.5 py-0.5 rounded bg-white/[0.06] text-amber-300 font-mono text-[10px] font-bold">Серия ${Number(c.ep)}</span>` : ''}
+            ${isFutureEp ? `<span class="text-[10px] text-amber-300/80">скрыто (дальше эп. ${maxWatched})</span>` : ''}
+          </div>
+          <div class="flex items-center gap-2 shrink-0">
+            <span class="text-zinc-500 tabular-nums">${timeStr}</span>
+            <button type="button" onclick="deleteEpisodeComment('${safeId}')" title="Удалить" class="text-zinc-500 hover:text-rose-400 cursor-pointer">×</button>
+          </div>
+        </div>
+        <p class="text-xs text-zinc-200 leading-relaxed break-words">${bodyHtml}</p>
+      </div>
+    `;
+  }).join('');
+}
+
+function deleteEpisodeComment(commentId) {
+  const aid = state.currentAnime?.id;
+  if (!aid || !Array.isArray(state.episodeComments?.[aid])) return;
+  state.episodeComments[aid] = state.episodeComments[aid].filter(x => x.id !== commentId);
+  saveUserScopedData();
+  renderEpisodeSpoilerComments();
+}

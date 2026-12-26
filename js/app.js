@@ -406,6 +406,9 @@ function loadUserScopedData() {
   state.collectionShowcase = Array.isArray(rawShowcase) ? rawShowcase : [];
   const rawFriends = safeJsonParse(localStorage.getItem(`${prefix}_friends`), []);
   state.friendsList = Array.isArray(rawFriends) ? rawFriends : [];
+  state.animeDubMemory = safeJsonParse(localStorage.getItem(`${prefix}_anime_dub_memory`), {});
+  state.momentBookmarks = safeJsonParse(localStorage.getItem(`${prefix}_moment_bookmarks`), {});
+  state.episodeComments = safeJsonParse(localStorage.getItem(`${prefix}_episode_comments`), {});
   state.customAvatar = localStorage.getItem(`${prefix}_avatar`) || (state.user?.avatar || '');
 
   // Register and gently heal saved anime records (zero data loss for existing users)
@@ -426,6 +429,9 @@ function saveUserScopedData() {
   localStorage.setItem(`${prefix}_collection_notes`, JSON.stringify(state.collectionNotes));
   localStorage.setItem(`${prefix}_collection_showcase`, JSON.stringify(state.collectionShowcase));
   localStorage.setItem(`${prefix}_friends`, JSON.stringify(state.friendsList));
+  localStorage.setItem(`${prefix}_anime_dub_memory`, JSON.stringify(state.animeDubMemory || {}));
+  localStorage.setItem(`${prefix}_moment_bookmarks`, JSON.stringify(state.momentBookmarks || {}));
+  localStorage.setItem(`${prefix}_episode_comments`, JSON.stringify(state.episodeComments || {}));
   if (state.customAvatar) {
     localStorage.setItem(`${prefix}_avatar`, state.customAvatar);
   } else {
@@ -1965,6 +1971,12 @@ function buildAnimeCardHtml(anime, idx, sTierIds) {
             </div>
           ` : ''}
 
+          ${(() => {
+            if (typeof getNewEpisodesBadgeInfo !== 'function') return '';
+            const info = getNewEpisodesBadgeInfo(anime);
+            return info ? `<div title="Вышли новые серии после твоего прогресса" class="absolute top-10 right-2.5 px-2 py-0.5 rounded-lg bg-emerald-500/95 text-zinc-950 text-[10px] font-black tabular-nums shadow-lg">${escapeHtml(info.shortLabel)}</div>` : '';
+          })()}
+
           ${isSTier ? `<div class="hanko-stamp absolute bottom-9 right-2.5 px-1 py-0.5 text-amber-300 bg-black/80 text-xs font-black">神</div>` : ''}
           ${isCompleted ? `<div class="hanko-stamp absolute bottom-9 left-2.5 px-1 py-0.5 text-rose-400 bg-black/80 text-xs font-black">完</div>` : ''}
 
@@ -2456,6 +2468,11 @@ async function openAnimePlayer(anime, startEp = null, resumeSec = 0) {
   document.getElementById('modalThemesSection')?.classList.add('hidden');
   document.getElementById('modalCharactersSection')?.classList.add('hidden');
   document.getElementById('similarHideSeenBtn')?.classList.add('hidden');
+  document.getElementById('momentComposerRow')?.classList.add('hidden');
+  if (typeof renderMomentBookmarksStrip === 'function') renderMomentBookmarksStrip();
+  if (typeof renderEpisodeSpoilerComments === 'function') renderEpisodeSpoilerComments();
+  if (typeof syncNightAudioUI === 'function') syncNightAudioUI();
+  if (typeof syncPiPButtonUI === 'function') syncPiPButtonUI();
   stopHeroBackgroundTrailer();
   clearCinemaDim();
   const modal = document.getElementById('playerModal');
@@ -2609,6 +2626,33 @@ async function openAnimePlayer(anime, startEp = null, resumeSec = 0) {
   loadCommunityPulse(false);
 }
 
+function findExternalDubMatchingPref(dubs, prefKey, hasFullFn) {
+  if (!Array.isArray(dubs) || !dubs.length || !prefKey || prefKey === 'anilibria') return null;
+  const rxMap = {
+    anidub: /anidub|анидаб/i,
+    shiza: /shiza|шиза/i,
+    dreamcast: /dream\s*cast|дрим\s*каст/i,
+    studioband: /studio\s*band|студийная\s*банда|студия\s*банда/i,
+    anistar: /anistar|анистар/i,
+    subtitles: /субтитр|subtitles|\bsub\b/i
+  };
+  if (prefKey === 'anidub') {
+    return dubs.find(d => d.playerType === 'kodik' && d.isExactAniDub && hasFullFn(d))
+      || dubs.find(d => d.isExactAniDub && hasFullFn(d))
+      || dubs.find(d => d.isAniDub);
+  }
+  const rx = rxMap[prefKey];
+  if (!rx) return null;
+  if (prefKey === 'subtitles') {
+    return dubs.find(d => d.playerType === 'kodik' && d.isSubtitle && hasFullFn(d))
+      || dubs.find(d => (d.isSubtitle || rx.test(d.label || '')) && hasFullFn(d))
+      || dubs.find(d => d.isSubtitle || rx.test(d.label || ''));
+  }
+  return dubs.find(d => d.playerType === 'kodik' && rx.test(d.label || '') && hasFullFn(d))
+    || dubs.find(d => rx.test(d.label || '') && hasFullFn(d))
+    || dubs.find(d => rx.test(d.label || ''));
+}
+
 function autoFallbackToExternalVoiceover() {
   if (state.activeVoiceSource !== 'anilibria') return;
   const dubs = state.externalDubs || [];
@@ -2616,12 +2660,7 @@ function autoFallbackToExternalVoiceover() {
   const maxEpCount = Math.max(...dubs.map(d => d.episodes?.size || 0), 1);
   const hasFullEps = (d) => (d.episodes?.size || 0) >= Math.max(1, Math.floor(maxEpCount * 0.8));
 
-  let chosen = null;
-  if (state.siteSettings.preferredVoice === 'anidub') {
-    chosen = dubs.find(d => d.playerType === 'kodik' && d.isExactAniDub && hasFullEps(d))
-      || dubs.find(d => d.isExactAniDub && hasFullEps(d))
-      || dubs.find(d => d.isAniDub);
-  }
+  let chosen = findExternalDubMatchingPref(dubs, state.siteSettings.preferredVoice, hasFullEps);
   if (!chosen) {
     // Prefer Kodik player (full KITSUNE timeline + OP/ED skip) with complete episode set (AniLibria / AniDUB / StudioBand / JAM / etc.)
     chosen = dubs.find(d => d.playerType === 'kodik' && d.isAniLibriaMirror && hasFullEps(d))
@@ -2857,13 +2896,37 @@ async function loadExternalVoiceoversForModal(anime) {
   state.externalLookupDone = true;
   renderVoiceoverBar(false);
 
-  const aniDub = dubs.find(d => d.isExactAniDub) || dubs.find(d => d.isAniDub);
   if (!state.manualVoiceSelected) {
-    if (state.siteSettings.preferredVoice === 'anidub' && aniDub) {
-      selectVoiceover(`external:${aniDub.key}`, true);
-      return;
+    const maxEpCount = Math.max(...dubs.map(d => d.episodes?.size || 0), 1);
+    const hasFullEps = (d) => (d.episodes?.size || 0) >= Math.max(1, Math.floor(maxEpCount * 0.7));
+
+    // 1. Per-anime remembered voiceover has top priority!
+    const mem = (state.animeDubMemory || {})[anime.id];
+    if (mem && mem.sourceKey) {
+      if (mem.sourceKey === 'anilibria') {
+        finalizeVoiceoverFallbackIfNeeded();
+        return;
+      }
+      const memKey = mem.sourceKey.replace(/^external:/, '');
+      const memMatch = dubs.find(d => d.key === memKey)
+        || (mem.label ? dubs.find(d => (d.label || '').toLowerCase() === String(mem.label).toLowerCase()) : null);
+      if (memMatch) {
+        selectVoiceover(`external:${memMatch.key}`, true);
+        return;
+      }
     }
-    // Wait for native AniLibria lookup before falling back so AniLibria HLS isn't accidentally overridden by Kodik!
+
+    // 2. Global preferred studio setting (AniDUB, SHIZA, Dream Cast, StudioBand, AniStar, Subtitles)
+    const pref = state.siteSettings.preferredVoice || 'anilibria';
+    if (pref !== 'anilibria') {
+      const prefMatch = findExternalDubMatchingPref(dubs, pref, hasFullEps);
+      if (prefMatch) {
+        selectVoiceover(`external:${prefMatch.key}`, true);
+        return;
+      }
+    }
+
+    // 3. Otherwise wait for native AniLibria lookup before falling back
     finalizeVoiceoverFallbackIfNeeded();
   }
 }
@@ -2968,7 +3031,19 @@ function selectAniDubVoiceover() {
 
 function selectVoiceover(sourceKey, isAuto = false) {
   if (!sourceKey) return;
-  if (!isAuto) state.manualVoiceSelected = true;
+  if (!isAuto) {
+    state.manualVoiceSelected = true;
+    if (state.currentAnime?.id) {
+      if (!state.animeDubMemory || typeof state.animeDubMemory !== 'object') state.animeDubMemory = {};
+      const extObj = sourceKey === 'anilibria' ? null : (state.externalDubs || []).find(d => `external:${d.key}` === sourceKey);
+      state.animeDubMemory[state.currentAnime.id] = {
+        sourceKey,
+        label: sourceKey === 'anilibria' ? 'AniLibria HLS' : (extObj?.label || ''),
+        savedAt: Date.now()
+      };
+      saveUserScopedData();
+    }
+  }
   state.activeVoiceSource = sourceKey;
 
   const video = document.getElementById('animeVideoElement');
@@ -3507,6 +3582,9 @@ function selectEpisode(ep, resumeSec = 0, skipSavePrev = false) {
   const totalEps = getCurrentTotalEpisodes();
   renderEpisodesRibbon(totalEps, ep);
   syncFullscreenEpisodeControls();
+  if (typeof syncEpisodeCommentsSelect === 'function') syncEpisodeCommentsSelect(totalEps, ep);
+  if (typeof renderEpisodeSpoilerComments === 'function') renderEpisodeSpoilerComments();
+  if (typeof renderMomentBookmarksStrip === 'function') renderMomentBookmarksStrip();
 
   const epObj = state.anilibriaEpisodes.find(e => Number(e.ordinal) === Number(ep)) || state.anilibriaEpisodes[ep - 1];
 
@@ -4770,6 +4848,7 @@ async function loadCommunityPulse(forceGemini = false) {
   }
 
   const cardsHtml = [];
+  const fmtComment = (txt) => (typeof formatSpoilerMarkupHtml === 'function' ? formatSpoilerMarkupHtml(txt) : escapeHtml(txt));
   comments.slice(0, 4).forEach(c => {
     const author = c.author?.nickname || c.user?.nickname || 'Зритель AniLibria';
     const cleanMsg = String(c.message).replace(/<[^>]+>/g, '').trim();
@@ -4779,7 +4858,7 @@ async function loadCommunityPulse(forceGemini = false) {
           <span class="font-bold text-zinc-200">${escapeHtml(author)}</span>
           <span class="text-zinc-500">AniLibria</span>
         </div>
-        <p class="text-xs text-zinc-300 line-clamp-3 leading-relaxed">${escapeHtml(cleanMsg)}</p>
+        <p class="text-xs text-zinc-300 line-clamp-3 leading-relaxed">${fmtComment(cleanMsg)}</p>
       </div>
     `);
   });
@@ -4791,7 +4870,7 @@ async function loadCommunityPulse(forceGemini = false) {
           <span class="font-bold text-sky-300">${escapeHtml(rev.user?.name || 'AniList')}</span>
           <span class="font-bold text-amber-300 tabular-nums">${rev.score || 0}/100</span>
         </div>
-        <p class="text-xs text-zinc-300 line-clamp-3 leading-relaxed">${escapeHtml(rev.summary || '')}</p>
+        <p class="text-xs text-zinc-300 line-clamp-3 leading-relaxed">${fmtComment(rev.summary || '')}</p>
       </div>
     `);
   });
@@ -5342,9 +5421,29 @@ async function loadRealAniLibriaSchedule(force = false) {
   renderCalendarPage();
 }
 
+function toggleCalendarMyOnly() {
+  state.siteSettings.calendarMyOnly = !Boolean(state.siteSettings.calendarMyOnly);
+  persistSiteSettings();
+  renderCalendarPage();
+}
+
+function getCalendarUserMatchForAnime(anime) {
+  if (!anime) return null;
+  const byId = state.myList?.[anime.id];
+  if (byId && (byId.userStatus === 'watching' || byId.userStatus === 'planned')) return byId.userStatus;
+  if (anime.malId) {
+    const byMal = Object.values(state.myList || {}).find(x => x && Number(x.malId) === Number(anime.malId) && (x.userStatus === 'watching' || x.userStatus === 'planned'));
+    if (byMal) return byMal.userStatus;
+  }
+  if (state.watchHistory?.[anime.id]) return 'watching';
+  return null;
+}
+
 function renderCalendarPage() {
   const grid = document.getElementById('calendarDaysGrid');
   const modeBtn = document.getElementById('calendarViewModeBtn');
+  const myOnlyBtn = document.getElementById('calendarMyOnlyBtn');
+  const mySummaryBar = document.getElementById('calendarMySummaryBar');
   const subInfo = document.getElementById('calendarSubtitleInfo');
   if (!grid) return;
 
@@ -5352,10 +5451,16 @@ function renderCalendarPage() {
   const currentIso = getCurrentIsoWeekday(now);
   const hidePast = state.siteSettings.hidePastCalendarDays !== false;
   const hideClassic = state.siteSettings.hideClassicRedubs !== false;
+  const myOnly = Boolean(state.siteSettings.calendarMyOnly);
   const classicBtn = document.getElementById('calendarClassicToggleBtn');
 
   if (modeBtn) {
     modeBtn.textContent = hidePast ? 'Скрыть прошедшие: Вкл' : 'Показана вся неделя';
+  }
+  if (myOnlyBtn) {
+    myOnlyBtn.className = myOnly
+      ? 'px-3.5 py-2.5 rounded-xl bg-emerald-500/20 border border-emerald-400/45 text-xs font-bold text-emerald-200 cursor-pointer'
+      : 'px-3.5 py-2.5 rounded-xl bg-white/[0.06] hover:bg-emerald-500/20 border border-white/10 text-xs font-semibold text-zinc-200 cursor-pointer';
   }
 
   const sched = Array.isArray(state.scheduleWeekData) ? state.scheduleWeekData : [];
@@ -5364,25 +5469,36 @@ function renderCalendarPage() {
     return;
   }
 
-  // Group REAL releases by publish_day.value (1..7), cleanly separating current seasonal ongoings from classic re-dubs
+  // Group REAL releases by publish_day.value (1..7), pinning user's watching/planned ongoings to the TOP of each day!
   const byDay = { 1: [], 2: [], 3: [], 4: [], 5: [], 6: [], 7: [] };
   let visibleCount = 0;
   let classicRedubCount = 0;
+  let myWeekCount = 0;
+  let myTodayCount = 0;
+  const allNorms = [];
 
   sched.forEach(entry => {
     const rel = entry?.release;
     if (!rel) return;
     const norm = normalizeRelease(rel);
     const isClassicRedub = isClassicRedubRelease(norm);
-    if (isClassicRedub) {
+    const myStatus = getCalendarUserMatchForAnime(norm);
+    if (isClassicRedub && !myStatus) {
       classicRedubCount++;
       if (hideClassic) return;
     }
     const dayNum = Number(rel.publish_day?.value) || 1;
+    if (myStatus) {
+      myWeekCount++;
+      if (dayNum === currentIso) myTodayCount++;
+    }
+    if (myOnly && !myStatus) return;
     if (byDay[dayNum]) {
       visibleCount++;
+      allNorms.push(norm);
       byDay[dayNum].push({
         anime: norm,
+        myStatus,
         isClassicRedub,
         publishedEp: entry.published_release_episode?.ordinal || null,
         nextEp: entry.next_release_episode_number || null,
@@ -5390,6 +5506,33 @@ function renderCalendarPage() {
       });
     }
   });
+
+  Object.values(byDay).forEach(arr => {
+    arr.sort((a, b) => {
+      const rank = (s) => (s === 'watching' ? 2 : s === 'planned' ? 1 : 0);
+      return rank(b.myStatus) - rank(a.myStatus);
+    });
+  });
+
+  if (myOnlyBtn) {
+    myOnlyBtn.textContent = myOnly
+      ? `Мои онгоинги (${myWeekCount}): Вкл`
+      : `Только мои онгоинги${myWeekCount ? ` (${myWeekCount})` : ''}`;
+  }
+  if (mySummaryBar) {
+    if (myWeekCount > 0) {
+      mySummaryBar.classList.remove('hidden');
+      mySummaryBar.innerHTML = `
+        <div class="flex items-center gap-2 font-semibold">
+          <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+          <span>Твои онгоинги на этой неделе: <strong class="text-white tabular-nums">${myWeekCount}</strong>${myTodayCount ? ` · Выходят сегодня: <strong class="text-emerald-300 tabular-nums">${myTodayCount}</strong>` : ''}</span>
+        </div>
+        <span class="text-[11px] text-emerald-300/80">Закреплены сверху каждого дня</span>
+      `;
+    } else {
+      mySummaryBar.classList.add('hidden');
+    }
+  }
 
   if (classicBtn) {
     classicBtn.textContent = hideClassic
@@ -5402,7 +5545,9 @@ function renderCalendarPage() {
     const classicNote = hideClassic && classicRedubCount > 0
       ? ` · Скрыто переозвучек старых аниме: ${classicRedubCount}`
       : '';
-    subInfo.textContent = `Актуальные онгоинги AniLibria (${visibleCount} тайтлов на этой неделе${classicNote}). Сегодня — ${WEEKDAYS_META[currentIso - 1].name}.`;
+    subInfo.textContent = myOnly
+      ? `Показаны только твои онгоинги из «Смотрю» и «В планах» (${visibleCount} на неделе).`
+      : `Актуальные онгоинги AniLibria (${visibleCount} тайтлов на этой неделе${classicNote}). Сегодня — ${WEEKDAYS_META[currentIso - 1].name}.`;
   }
 
   grid.innerHTML = visibleDays.map(dayObj => {
@@ -5430,15 +5575,20 @@ function renderCalendarPage() {
           ${items.length ? items.map(entry => {
             const a = entry.anime;
             const safeId = escapeHtml(a.id);
+            const airEntry = a.malId ? getCachedAiringEntry(a.malId) : null;
             const epText = entry.publishedEp
               ? `Вышла серия ${entry.publishedEp}`
-              : (entry.nextEp ? `Ожидается серия ${entry.nextEp}` : (entry.fullReleased ? 'Сезон полностью' : 'В эфире'));
+              : (airEntry ? formatAiringCountdown(airEntry, true) : (entry.nextEp ? `Ожидается серия ${entry.nextEp}` : (entry.fullReleased ? 'Сезон полностью' : 'В эфире')));
+            const myBadge = entry.myStatus === 'watching'
+              ? '<span class="shrink-0 px-1.5 py-0.5 rounded bg-emerald-500/20 border border-emerald-400/40 text-[10px] font-bold text-emerald-300">Смотрю</span>'
+              : (entry.myStatus === 'planned' ? '<span class="shrink-0 px-1.5 py-0.5 rounded bg-amber-500/15 border border-amber-400/35 text-[10px] font-bold text-amber-200">В планах</span>' : '');
             return `
-              <div onclick="openAnimeById('${safeId}')" class="flex items-center gap-3 p-2.5 rounded-xl bg-dark-800/85 hover:bg-dark-700 border border-white/[0.06] hover:border-brand-500/45 cursor-pointer transition-colors group">
+              <div onclick="openAnimeById('${safeId}')" class="flex items-center gap-3 p-2.5 rounded-xl ${entry.myStatus ? 'bg-emerald-500/[0.08] border-emerald-400/35 hover:border-emerald-300/60' : 'bg-dark-800/85 hover:bg-dark-700 border-white/[0.06] hover:border-brand-500/45'} border cursor-pointer transition-colors group">
                 <img src="${escapeHtml(a.poster)}" onerror="this.src='${POSTER_FALLBACK_SVG}'" alt="" class="w-12 h-16 rounded-lg object-cover shrink-0" />
                 <div class="min-w-0 flex-1 space-y-0.5">
                   <div class="flex items-center gap-1.5 min-w-0">
                     <div class="text-xs font-bold text-white truncate group-hover:text-brand-300">${escapeHtml(getAnimeDisplayTitle(a))}</div>
+                    ${myBadge}
                     ${entry.isClassicRedub ? `<span class="shrink-0 px-1.5 py-0.5 rounded bg-sky-500/15 border border-sky-400/30 text-[10px] font-semibold text-sky-300 tabular-nums">Переозвучка ${a.year}</span>` : ''}
                   </div>
                   <div class="text-xs ${entry.publishedEp ? 'text-emerald-400' : 'text-zinc-300'} font-semibold tabular-nums">${escapeHtml(epText)}</div>
@@ -5446,12 +5596,13 @@ function renderCalendarPage() {
                 </div>
               </div>
             `;
-          }).join('') : '<div class="text-xs text-zinc-500 py-4 text-center">На этот день релизов не запланировано</div>'}
+          }).join('') : `<div class="text-xs text-zinc-500 py-4 text-center">${myOnly ? 'Твоих онгоингов в этот день нет' : 'На этот день релизов не запланировано'}</div>`}
         </div>
       </div>
     `;
   }).join('');
 
+  if (allNorms.length) fetchAiringCountdownsForAnimes(allNorms.slice(0, 25));
   updateRealtimeCalendarClock();
 }
 
@@ -6036,9 +6187,16 @@ function renderContinueWatching() {
           />
           <div class="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#09090b] via-[#09090b]/30 to-black/25"></div>
 
-          <span class="absolute top-2.5 left-2.5 px-2.5 py-1 rounded-lg bg-[#09090b]/84 border border-white/15 text-[11px] font-bold text-white tabular-nums">
-            Серия ${Number(h.episode) || 1}
-          </span>
+          <div class="absolute top-2.5 left-2.5 flex items-center gap-1.5 z-10">
+            <span class="px-2.5 py-1 rounded-lg bg-[#09090b]/84 border border-white/15 text-[11px] font-bold text-white tabular-nums">
+              Серия ${Number(h.episode) || 1}
+            </span>
+            ${(() => {
+              if (typeof getNewEpisodesBadgeInfo !== 'function') return '';
+              const info = getNewEpisodesBadgeInfo(h.anime, Number(h.episode) || 1);
+              return info ? `<span class="px-2 py-1 rounded-lg bg-emerald-500/95 text-zinc-950 text-[10px] font-black tabular-nums shadow">${escapeHtml(info.fullLabel)}</span>` : '';
+            })()}
+          </div>
 
           <button
             type="button"
@@ -7640,8 +7798,9 @@ function switchProfileTab(tab) {
 }
 
 function exportFullKitsuneBackupJson() {
+  const prefix = getStoragePrefix();
   const payload = {
-    version: 'KITSUNE_PRO_V16',
+    version: 'KITSUNE_PRO_V20',
     exportedAt: new Date().toISOString(),
     user: state.user,
     accountsDb: state.accountsDb,
@@ -7654,6 +7813,11 @@ function exportFullKitsuneBackupJson() {
     collectionNotes: state.collectionNotes,
     collectionShowcase: state.collectionShowcase,
     friendsList: state.friendsList,
+    animeDubMemory: state.animeDubMemory || {},
+    momentBookmarks: state.momentBookmarks || {},
+    episodeComments: state.episodeComments || {},
+    dmChats: safeJsonParse(localStorage.getItem(`${prefix}_dm_chats`), {}),
+    socialNick: localStorage.getItem('kitsune_quick_social_nick') || '',
     customAvatar: state.customAvatar || ''
   };
   const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
@@ -7688,6 +7852,16 @@ function importFullKitsuneBackupJson(event) {
       if (data.collectionNotes) state.collectionNotes = data.collectionNotes;
       if (data.collectionShowcase) state.collectionShowcase = data.collectionShowcase;
       if (data.friendsList) state.friendsList = data.friendsList;
+      if (data.animeDubMemory) state.animeDubMemory = data.animeDubMemory;
+      if (data.momentBookmarks) state.momentBookmarks = data.momentBookmarks;
+      if (data.episodeComments) state.episodeComments = data.episodeComments;
+      if (data.dmChats && typeof data.dmChats === 'object') {
+        localStorage.setItem(`${getStoragePrefix()}_dm_chats`, JSON.stringify(data.dmChats));
+        if (typeof loadSocialDmChats === 'function') loadSocialDmChats();
+      }
+      if (typeof data.socialNick === 'string' && data.socialNick.trim()) {
+        localStorage.setItem('kitsune_quick_social_nick', data.socialNick.trim());
+      }
       if (typeof data.customAvatar === 'string') state.customAvatar = data.customAvatar;
       saveUserScopedData();
       applySeasonTheme(state.siteSettings.seasonTheme || 'default', false);
@@ -8291,6 +8465,7 @@ function syncSettingsUI() {
   setChk('settingAutoNextEp', s.autoNextEp !== false);
   setChk('settingAmbilight', s.ambilight !== false);
   setChk('settingCinemaDim', s.cinemaDim !== false);
+  setChk('settingNightAudio', Boolean(s.nightAudio));
   setChk('settingHeroAutoTrailer', s.heroAutoTrailer !== false);
   setVal('radioVolumeSlider', state.radioVolume ?? 45);
   const langBadge = document.getElementById('headerLangBadge');

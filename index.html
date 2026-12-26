@@ -48,7 +48,7 @@
     };
   </script>
 
-  <link rel="stylesheet" href="css/styles.css?v=2026.19" />
+  <link rel="stylesheet" href="css/styles.css?v=2026.20" />
 </head>
 <body class="min-h-screen flex flex-col font-sans selection:bg-brand-500 selection:text-white anim-60fps pb-20 lg:pb-0">
 
@@ -274,21 +274,31 @@
             <div class="space-y-2">
               <div class="flex flex-wrap items-center gap-1.5">
                 <span class="text-[11px] text-zinc-400 mr-1">Длина:</span>
+                <button type="button" data-ev-len="movie" onclick="setEveningFilter('len','movie')" class="ev-chip px-2.5 py-1 rounded-lg bg-white/[0.06] text-zinc-300 text-[11px] font-semibold cursor-pointer">Фильм</button>
                 <button type="button" data-ev-len="short" onclick="setEveningFilter('len','short')" class="ev-chip px-2.5 py-1 rounded-lg bg-brand-600 text-white text-[11px] font-bold cursor-pointer">До 13 эп.</button>
                 <button type="button" data-ev-len="mid" onclick="setEveningFilter('len','mid')" class="ev-chip px-2.5 py-1 rounded-lg bg-white/[0.06] text-zinc-300 text-[11px] font-semibold cursor-pointer">14–26 эп.</button>
+                <button type="button" data-ev-len="long" onclick="setEveningFilter('len','long')" class="ev-chip px-2.5 py-1 rounded-lg bg-white/[0.06] text-zinc-300 text-[11px] font-semibold cursor-pointer">27+ эп.</button>
                 <button type="button" data-ev-len="any" onclick="setEveningFilter('len','any')" class="ev-chip px-2.5 py-1 rounded-lg bg-white/[0.06] text-zinc-300 text-[11px] font-semibold cursor-pointer">Любая</button>
               </div>
-              <div class="flex flex-wrap items-center gap-1.5">
-                <span class="text-[11px] text-zinc-400 mr-1">Статус:</span>
-                <button type="button" data-ev-status="completed" onclick="setEveningFilter('status','completed')" class="ev-chip px-2.5 py-1 rounded-lg bg-brand-600 text-white text-[11px] font-bold cursor-pointer">Завершённые</button>
-                <button type="button" data-ev-status="any" onclick="setEveningFilter('status','any')" class="ev-chip px-2.5 py-1 rounded-lg bg-white/[0.06] text-zinc-300 text-[11px] font-semibold cursor-pointer">Любой</button>
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="flex flex-wrap items-center gap-1.5">
+                  <span class="text-[11px] text-zinc-400 mr-1">Статус:</span>
+                  <button type="button" data-ev-status="completed" onclick="setEveningFilter('status','completed')" class="ev-chip px-2.5 py-1 rounded-lg bg-brand-600 text-white text-[11px] font-bold cursor-pointer">Завершённые</button>
+                  <button type="button" data-ev-status="any" onclick="setEveningFilter('status','any')" class="ev-chip px-2.5 py-1 rounded-lg bg-white/[0.06] text-zinc-300 text-[11px] font-semibold cursor-pointer">Любой</button>
+                </div>
+                <label class="inline-flex items-center gap-1.5 text-[11px] text-zinc-300 cursor-pointer select-none">
+                  <input type="checkbox" id="eveningHideSeenChk" checked onchange="toggleEveningHideSeen(this.checked)" class="w-3.5 h-3.5 accent-rose-500 cursor-pointer" />
+                  <span>Без просмотренных</span>
+                </label>
               </div>
               <div class="flex flex-wrap items-center gap-1.5">
                 <span class="text-[11px] text-zinc-400 mr-1">Вайб:</span>
                 <button type="button" data-ev-mood="any" onclick="setEveningFilter('mood','any')" class="ev-chip px-2.5 py-1 rounded-lg bg-brand-600 text-white text-[11px] font-bold cursor-pointer">Любой</button>
                 <button type="button" data-ev-mood="action" onclick="setEveningFilter('mood','action')" class="ev-chip px-2.5 py-1 rounded-lg bg-white/[0.06] text-zinc-300 text-[11px] font-semibold cursor-pointer">Экшен</button>
                 <button type="button" data-ev-mood="fantasy" onclick="setEveningFilter('mood','fantasy')" class="ev-chip px-2.5 py-1 rounded-lg bg-white/[0.06] text-zinc-300 text-[11px] font-semibold cursor-pointer">Фэнтези</button>
-                <button type="button" data-ev-mood="thriller" onclick="setEveningFilter('mood','thriller')" class="ev-chip px-2.5 py-1 rounded-lg bg-white/[0.06] text-zinc-300 text-[11px] font-semibold cursor-pointer">Триллер</button>
+                <button type="button" data-ev-mood="thriller" onclick="setEveningFilter('mood','thriller')" class="ev-chip px-2.5 py-1 rounded-lg bg-white/[0.06] text-zinc-300 text-[11px] font-semibold cursor-pointer">Детектив / Триллер</button>
+                <button type="button" data-ev-mood="drama" onclick="setEveningFilter('mood','drama')" class="ev-chip px-2.5 py-1 rounded-lg bg-white/[0.06] text-zinc-300 text-[11px] font-semibold cursor-pointer">Стекло / Драма</button>
+                <button type="button" data-ev-mood="comedy" onclick="setEveningFilter('mood','comedy')" class="ev-chip px-2.5 py-1 rounded-lg bg-white/[0.06] text-zinc-300 text-[11px] font-semibold cursor-pointer">Комедия</button>
                 <button type="button" data-ev-mood="cozy" onclick="setEveningFilter('mood','cozy')" class="ev-chip px-2.5 py-1 rounded-lg bg-white/[0.06] text-zinc-300 text-[11px] font-semibold cursor-pointer">Уют / Романтика</button>
               </div>
             </div>
@@ -763,15 +773,18 @@
         </p>
       </div>
 
-      <div class="flex flex-wrap items-center gap-3">
+      <div class="flex flex-wrap items-center gap-2.5">
         <div class="px-4 py-2 rounded-2xl bg-dark-800 border border-white/10 text-right tabular-nums">
           <div id="calendarRealtimeClock" class="font-bold text-base text-white">--:--:--</div>
           <div id="calendarRealtimeDate" class="text-xs text-zinc-400">Загрузка...</div>
         </div>
-        <button type="button" onclick="toggleCalendarClassicRedubs()" id="calendarClassicToggleBtn" class="px-4 py-2.5 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-xs font-semibold text-zinc-200 cursor-pointer">
+        <button type="button" onclick="toggleCalendarMyOnly()" id="calendarMyOnlyBtn" class="px-3.5 py-2.5 rounded-xl bg-white/[0.06] hover:bg-emerald-500/20 border border-white/10 text-xs font-semibold text-zinc-200 cursor-pointer">
+          Только мои онгоинги
+        </button>
+        <button type="button" onclick="toggleCalendarClassicRedubs()" id="calendarClassicToggleBtn" class="px-3.5 py-2.5 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-xs font-semibold text-zinc-200 cursor-pointer">
           Переозвучка классики: Скрыта
         </button>
-        <button type="button" onclick="toggleCalendarMode()" id="calendarViewModeBtn" class="px-4 py-2.5 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-xs font-semibold text-zinc-200 cursor-pointer">
+        <button type="button" onclick="toggleCalendarMode()" id="calendarViewModeBtn" class="px-3.5 py-2.5 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-xs font-semibold text-zinc-200 cursor-pointer">
           Скрыть прошедшие дни
         </button>
         <button type="button" onclick="loadRealAniLibriaSchedule(true)" class="px-4 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-500 text-xs font-bold text-white cursor-pointer">
@@ -779,6 +792,8 @@
         </button>
       </div>
     </div>
+
+    <div id="calendarMySummaryBar" class="hidden px-4 py-3 rounded-2xl bg-emerald-500/10 border border-emerald-500/25 flex flex-wrap items-center justify-between gap-2 text-xs text-emerald-200"></div>
 
     <div id="calendarDaysGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"></div>
   </section>
@@ -1058,6 +1073,11 @@
               <select id="settingPreferredVoice" onchange="updatePlayerPreference('preferredVoice', this.value)" class="bg-dark-800 border border-white/15 rounded-lg px-2.5 py-1.5 text-xs font-bold text-white outline-none cursor-pointer">
                 <option value="anilibria">AniLibria (HLS)</option>
                 <option value="anidub">AniDUB</option>
+                <option value="shiza">SHIZA Project</option>
+                <option value="dreamcast">Dream Cast</option>
+                <option value="studioband">Студийная Банда</option>
+                <option value="anistar">AniStar</option>
+                <option value="subtitles">Субтитры</option>
               </select>
             </div>
 
@@ -1126,6 +1146,14 @@
                 <div class="text-xs text-zinc-400">Мягко затемнять интерфейс во время просмотра (L)</div>
               </div>
               <input type="checkbox" id="settingCinemaDim" checked onchange="updatePlayerPreference('cinemaDim', this.checked)" class="w-4 h-4 accent-rose-500 cursor-pointer" />
+            </label>
+
+            <label class="p-3.5 rounded-xl bg-dark-900 border border-white/10 flex items-center justify-between gap-3 cursor-pointer">
+              <div>
+                <div class="text-xs font-bold text-white">Ночной режим звука</div>
+                <div class="text-xs text-zinc-400">Мягкий компрессор: диалоги чётче, взрывы тише</div>
+              </div>
+              <input type="checkbox" id="settingNightAudio" onchange="toggleNightAudioMode(this.checked)" class="w-4 h-4 accent-emerald-500 cursor-pointer" />
             </label>
 
             <label class="p-3.5 rounded-xl bg-dark-900 border border-white/10 flex items-center justify-between gap-3 cursor-pointer">
@@ -1625,11 +1653,23 @@
             <button type="button" onclick="logoutAccount()" class="px-4 py-2 rounded-xl bg-rose-500/20 hover:bg-rose-500/30 text-rose-300 text-xs font-bold cursor-pointer">Выйти</button>
           </div>
 
-          <!-- Реальный импорт списка с Shikimori / MAL -->
-          <div class="p-5 rounded-2xl bg-dark-800/75 border border-sky-500/30 space-y-3.5">
+          <!-- Реальный импорт списка с AniList, Shikimori и MyAnimeList -->
+          <div class="p-5 rounded-2xl bg-dark-800/75 border border-sky-500/30 space-y-4">
             <div>
-              <h4 class="font-display font-bold text-base text-white">Импорт списка с Shikimori и MyAnimeList</h4>
-              <p class="text-xs text-zinc-400 mt-0.5">Подтянет твои статусы «Смотрю», «В планах» и «Просмотрено» напрямую из публичного API Shikimori по никнейму (пароль не нужен) или из экспорта .XML.</p>
+              <h4 class="font-display font-bold text-base text-white">Импорт списка с AniList, Shikimori и MyAnimeList</h4>
+              <p class="text-xs text-zinc-400 mt-0.5">Переносит статусы «Смотрю», «В планах» и «Просмотрено» вместе с прогрессом серий напрямую по нику (пароль не нужен) или из экспорта .XML.</p>
+            </div>
+            <div class="flex flex-col sm:flex-row gap-2.5">
+              <input
+                type="text"
+                id="anilistNicknameInput"
+                onkeydown="if(event.key==='Enter'){ event.preventDefault(); importAniListUserList(); }"
+                placeholder="Никнейм на AniList (например: Josh)"
+                class="flex-1 bg-dark-900 border border-white/15 focus:border-brand-400 rounded-xl px-3.5 py-2.5 text-xs text-white placeholder-zinc-500 outline-none"
+              />
+              <button type="button" id="anilistImportBtn" onclick="importAniListUserList()" class="px-4 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-500 text-white text-xs font-bold transition-colors cursor-pointer shrink-0">
+                Импорт с AniList
+              </button>
             </div>
             <div class="flex flex-col sm:flex-row gap-2.5">
               <input
@@ -1640,7 +1680,7 @@
                 class="flex-1 bg-dark-900 border border-white/15 focus:border-sky-400 rounded-xl px-3.5 py-2.5 text-xs text-white placeholder-zinc-500 outline-none"
               />
               <button type="button" id="shikiImportBtn" onclick="importShikimoriUserList()" class="px-4 py-2.5 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-xs font-bold transition-colors cursor-pointer shrink-0">
-                Импортировать с Shikimori
+                Импорт с Shikimori
               </button>
               <input type="file" id="importMalXmlInput" accept=".xml,text/xml" onchange="importMalXmlList(event)" class="hidden" />
               <button type="button" onclick="document.getElementById('importMalXmlInput')?.click()" class="px-4 py-2.5 rounded-xl bg-white/[0.07] hover:bg-white/[0.13] border border-white/15 text-xs font-semibold text-zinc-200 cursor-pointer shrink-0">
@@ -1684,6 +1724,8 @@
 
         <div class="flex flex-wrap sm:flex-nowrap items-center gap-1.5 shrink-0">
           <button type="button" id="watchPartyHeaderBtn" onclick="toggleWatchPartyBar(); this.blur();" class="px-2 py-1.5 rounded-lg bg-white/[0.06] hover:bg-emerald-500/20 border border-white/10 text-[11px] text-zinc-200 font-medium transition-colors cursor-pointer whitespace-nowrap">Watch Party</button>
+          <button type="button" id="nightAudioHeaderBtn" onclick="toggleNightAudioMode(); this.blur();" title="Ночной режим звука (выравнивание громкости диалогов и взрывов)" class="px-2 py-1.5 rounded-lg bg-white/[0.06] hover:bg-emerald-500/20 border border-white/10 text-[11px] text-zinc-200 font-medium transition-colors cursor-pointer whitespace-nowrap">Ночной звук</button>
+          <button type="button" id="pipHeaderBtn" onclick="toggleVideoPiP(); this.blur();" title="Картинка в картинке (PiP)" class="px-2 py-1.5 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-[11px] text-zinc-200 font-medium transition-colors cursor-pointer whitespace-nowrap">PiP</button>
           <button type="button" id="videoFilterHeaderBtn" onclick="cycleVideoColorFilter(); this.blur();" title="Цветофильтр видео (ночной режим)" class="px-2 py-1.5 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-[11px] text-zinc-200 font-medium transition-colors cursor-pointer whitespace-nowrap">Цвет</button>
           <button type="button" id="ambilightToggleBtn" onclick="toggleAmbilight(); this.blur();" class="px-2 py-1.5 rounded-lg bg-brand-500/20 border border-brand-500/45 text-[11px] text-brand-300 font-semibold transition-colors cursor-pointer whitespace-nowrap">Амбилайт</button>
           <button type="button" id="cinemaDimToggleBtn" onclick="toggleCinemaDim(); this.blur();" title="Приглушить свет в зале (L)" class="inline-flex items-center gap-1 px-2 py-1.5 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-[11px] text-zinc-200 font-medium transition-colors cursor-pointer whitespace-nowrap">
@@ -2091,6 +2133,13 @@
             >
               <option value="">Другие озвучки...</option>
             </select>
+            <button
+              type="button"
+              id="pinDefaultVoiceBtn"
+              onclick="pinCurrentVoiceAsDefault(); this.blur();"
+              title="Сделать текущую студию озвучкой по умолчанию для всех новых тайтлов"
+              class="px-2.5 py-1.5 rounded-xl bg-white/[0.05] hover:bg-amber-500/20 border border-white/10 hover:border-amber-400/35 text-[11px] font-semibold text-zinc-300 hover:text-amber-200 transition-colors cursor-pointer"
+            >★ По умолч.</button>
           </div>
           <span id="voiceSourceHint" class="text-[11px] text-zinc-400">Прямой поток AniLibria HLS</span>
         </div>
@@ -2126,6 +2175,28 @@
             >
               <span id="autoNextEpToggleText">Авто-след.: Вкл</span>
             </button>
+
+            <button
+              type="button"
+              id="playerScreenshotBtn"
+              onclick="captureCleanVideoScreenshot(); this.blur();"
+              title="Сохранить чистый PNG-кадр без интерфейса плеера"
+              class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-dark-800 hover:bg-white/10 border border-white/10 text-zinc-200 text-xs font-semibold transition-colors cursor-pointer"
+            >
+              <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+              <span>Скрин</span>
+            </button>
+
+            <button
+              type="button"
+              id="playerBookmarkMomentBtn"
+              onclick="toggleMomentBookmarkComposer(); this.blur();"
+              title="Запомнить текущий таймкод и сцену"
+              class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-dark-800 hover:bg-brand-500/20 border border-white/10 hover:border-brand-400/40 text-zinc-200 text-xs font-semibold transition-colors cursor-pointer"
+            >
+              <svg class="w-3.5 h-3.5 shrink-0 text-amber-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+              <span>Метка момента</span>
+            </button>
           </div>
 
           <div class="flex flex-wrap items-center gap-2">
@@ -2156,8 +2227,24 @@
           </div>
         </div>
 
+        <!-- Быстрое добавление таймкод-метки и список сохранённых моментов -->
+        <div id="momentComposerRow" class="hidden p-3 rounded-2xl bg-[#121218] border border-white/12 flex flex-wrap items-center gap-2">
+          <span id="momentComposerStamp" class="px-2.5 py-1 rounded-lg bg-brand-600/20 border border-brand-500/40 text-brand-300 font-mono text-xs font-bold tabular-nums shrink-0">Эп. 1 · 00:00</span>
+          <input
+            type="text"
+            id="momentNoteInput"
+            maxlength="80"
+            onkeydown="if(event.key==='Enter'){ event.preventDefault(); saveCurrentMomentBookmark(); }"
+            placeholder="Короткая заметка (например: Топ файт или Саундтрек)..."
+            class="flex-1 min-w-[180px] bg-dark-900 border border-white/12 focus:border-brand-500 rounded-xl px-3 py-1.5 text-xs text-white placeholder-zinc-500 outline-none"
+          />
+          <button type="button" onclick="saveCurrentMomentBookmark()" class="px-3.5 py-1.5 rounded-xl bg-brand-600 hover:bg-brand-500 text-white text-xs font-bold cursor-pointer shrink-0">Сохранить</button>
+          <button type="button" onclick="document.getElementById('momentComposerRow')?.classList.add('hidden')" class="px-2.5 py-1.5 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] text-zinc-300 text-xs cursor-pointer shrink-0">✕</button>
+        </div>
+        <div id="playerMomentsStrip" class="hidden flex flex-wrap items-center gap-2"></div>
+
         <div class="text-xs text-zinc-400">
-          Хоткеи: <span class="text-zinc-200 font-semibold">Space</span> Пауза · <span class="text-zinc-200 font-semibold">← / →</span> Перемотка · <span class="text-zinc-200 font-semibold">S</span> Скип ОП/ЭД · <span class="text-zinc-200 font-semibold">F</span> Экран · <span class="text-zinc-200 font-semibold">N / P</span> Серия · <span class="text-zinc-200 font-semibold">Esc</span> Выход
+          Хоткеи: <span class="text-zinc-200 font-semibold">Space</span> Пауза · <span class="text-zinc-200 font-semibold">← / →</span> Перемотка · <span class="text-zinc-200 font-semibold">S</span> Скип ОП/ЭД · <span class="text-zinc-200 font-semibold">F</span> Экран · <span class="text-zinc-200 font-semibold">N / P</span> Серия · <span class="text-zinc-200 font-semibold">L</span> Свет · <span class="text-zinc-200 font-semibold">Esc</span> Выход
         </div>
 
         <!-- Выбор серий (Карусель кадров 16:9, диапазоны и компактная лента) -->
@@ -2269,6 +2356,37 @@
                 </div>
                 <div id="communityScoreDistBar" class="hidden"></div>
                 <div id="redditPulseContainer" class="text-xs text-zinc-400 leading-relaxed">Загружаем реальные отзывы зрителей...</div>
+
+                <!-- Локальные комментарии / заметки с поддержкой ||спойлеров|| и фильтром по серии -->
+                <div class="pt-3 mt-3 border-t border-white/[0.08] space-y-2.5">
+                  <div class="flex flex-wrap items-center justify-between gap-2">
+                    <span class="text-xs font-bold text-zinc-200">Заметки и комментарии с защитой от спойлеров</span>
+                    <label class="inline-flex items-center gap-1.5 text-[11px] text-zinc-400 cursor-pointer select-none">
+                      <input type="checkbox" id="hideFutureEpCommentsChk" checked onchange="renderEpisodeSpoilerComments()" class="w-3.5 h-3.5 accent-amber-400 cursor-pointer" />
+                      <span>Скрывать дальше моей серии</span>
+                    </label>
+                  </div>
+                  <form id="episodeCommentForm" onsubmit="handleEpisodeCommentSubmit(event)" class="space-y-2">
+                    <div class="flex flex-col sm:flex-row gap-2">
+                      <input
+                        type="text"
+                        id="episodeCommentInput"
+                        autocomplete="off"
+                        maxlength="320"
+                        placeholder="Напиши отзыв... Прячь спойлеры в ||двойные палки||"
+                        class="flex-1 bg-dark-900 border border-white/12 focus:border-brand-500 rounded-xl px-3 py-2 text-xs text-white placeholder-zinc-500 outline-none"
+                      />
+                      <div class="flex items-center gap-1.5 shrink-0">
+                        <select id="episodeCommentEpSelect" aria-label="Привязка к серии" class="bg-dark-900 border border-white/12 rounded-xl px-2.5 py-2 text-[11px] font-semibold text-zinc-200 outline-none cursor-pointer">
+                          <option value="0">Без серии</option>
+                        </select>
+                        <button type="button" onclick="wrapCommentSelectionWithSpoiler()" title="Обернуть выделенный текст в ||спойлер||" class="px-2.5 py-2 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-400/30 text-amber-200 text-[11px] font-bold cursor-pointer whitespace-nowrap">||Спойлер||</button>
+                        <button type="submit" class="px-3.5 py-2 rounded-xl bg-brand-600 hover:bg-brand-500 text-white text-xs font-bold cursor-pointer">Добавить</button>
+                      </div>
+                    </div>
+                  </form>
+                  <div id="episodeCommentsList" class="space-y-2"></div>
+                </div>
               </div>
             </div>
           </div>
@@ -2513,8 +2631,8 @@
     </div>
   </footer>
 
-  <script src="js/themes.js?v=2026.19"></script>
-  <script src="js/app.js?v=2026.19"></script>
-  <script src="js/cinema-pro.js?v=2026.19"></script>
+  <script src="js/themes.js?v=2026.20"></script>
+  <script src="js/app.js?v=2026.20"></script>
+  <script src="js/cinema-pro.js?v=2026.20"></script>
 </body>
 </html>

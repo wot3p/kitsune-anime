@@ -3021,6 +3021,44 @@ body.is-scrolling #cardQuickPeekPopover {
   opacity: 1;
 }
 
+/* Click-to-reveal inline spoiler pills (60 FPS lightweight, zero heavy blur filter) */
+.kitsune-spoiler {
+  display: inline;
+  padding: 0.06rem 0.35rem;
+  border-radius: 0.35rem;
+  background: rgba(255, 255, 255, 0.14);
+  color: transparent !important;
+  user-select: none;
+  cursor: pointer;
+  transition: background-color 0.18s ease, color 0.18s ease;
+}
+.kitsune-spoiler:hover {
+  background: rgba(255, 255, 255, 0.22);
+}
+.kitsune-spoiler.revealed {
+  background: rgba(251, 191, 36, 0.12);
+  color: #f4f4f5 !important;
+  user-select: text;
+}
+
+/* Moment bookmark chip */
+.moment-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.3rem 0.6rem;
+  border-radius: 0.75rem;
+  background: rgba(255, 255, 255, 0.045);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  font-size: 11px;
+  color: #e4e4e7;
+  transition: border-color 0.16s ease, background-color 0.16s ease;
+}
+.moment-chip:hover {
+  background: rgba(255, 255, 255, 0.09);
+  border-color: rgba(255, 255, 255, 0.22);
+}
+
 /* Reduced motion & GPU Shield hardening */
 body.player-open #seasonParticlesLayer,
 body.player-open #specialBgEffectsLayer,
