@@ -2467,12 +2467,14 @@ async function openAnimePlayer(anime, startEp = null, resumeSec = 0) {
   if (typeof stopModalOstPlayback === 'function') stopModalOstPlayback();
   document.getElementById('modalThemesSection')?.classList.add('hidden');
   document.getElementById('modalCharactersSection')?.classList.add('hidden');
+  document.getElementById('modalSourceMaterialBar')?.classList.add('hidden');
   document.getElementById('similarHideSeenBtn')?.classList.add('hidden');
   document.getElementById('momentComposerRow')?.classList.add('hidden');
   if (typeof renderMomentBookmarksStrip === 'function') renderMomentBookmarksStrip();
   if (typeof renderEpisodeSpoilerComments === 'function') renderEpisodeSpoilerComments();
   if (typeof syncNightAudioUI === 'function') syncNightAudioUI();
   if (typeof syncPiPButtonUI === 'function') syncPiPButtonUI();
+  if (typeof applyVideoAspectZoom === 'function') applyVideoAspectZoom(state.siteSettings?.videoZoom === 'fill', false);
   stopHeroBackgroundTrailer();
   clearCinemaDim();
   const modal = document.getElementById('playerModal');
@@ -4456,7 +4458,7 @@ async function loadAniListEnrichmentForModal(anime) {
   const gql = malId
     ? `query ($idMal: Int) {
         Media(idMal: $idMal, type: ANIME) {
-          id idMal averageScore meanScore popularity bannerImage
+          id idMal source averageScore meanScore popularity bannerImage
           coverImage { color }
           nextAiringEpisode { episode airingAt }
           studios(isMain: true) { nodes { name } }
@@ -4472,7 +4474,7 @@ async function loadAniListEnrichmentForModal(anime) {
             edges {
               relationType
               node {
-                id idMal status format season seasonYear startDate { year month } episodes
+                id idMal type status format season seasonYear startDate { year month } episodes chapters volumes siteUrl
                 title { romaji english }
                 coverImage { extraLarge large }
                 trailer { id site }
@@ -4495,7 +4497,7 @@ async function loadAniListEnrichmentForModal(anime) {
       }`
     : `query ($search: String) {
         Media(search: $search, type: ANIME) {
-          id idMal averageScore meanScore popularity bannerImage
+          id idMal source averageScore meanScore popularity bannerImage
           coverImage { color }
           nextAiringEpisode { episode airingAt }
           studios(isMain: true) { nodes { name } }
@@ -4511,7 +4513,7 @@ async function loadAniListEnrichmentForModal(anime) {
             edges {
               relationType
               node {
-                id idMal status format season seasonYear startDate { year month } episodes
+                id idMal type status format season seasonYear startDate { year month } episodes chapters volumes siteUrl
                 title { romaji english }
                 coverImage { extraLarge large }
                 trailer { id site }
@@ -4536,12 +4538,19 @@ async function loadAniListEnrichmentForModal(anime) {
   const data = await fetchAniListGraphQL(
     gql,
     malId ? { idMal: malId } : { search: searchQuery },
-    malId ? `al_mal_v2_${malId}` : `al_s_v2_${searchQuery}`
+    malId ? `al_mal_v3_${malId}` : `al_s_v3_${searchQuery}`
   );
 
   if (state.currentAnime?.id !== anime.id || !data?.Media) return;
   const media = data.Media;
   state.currentAnimeAniList = media;
+  const mainStudio = media.studios?.nodes?.[0]?.name || '';
+  if (mainStudio && !state.currentAnime.studio) {
+    state.currentAnime.studio = mainStudio;
+    registerAnime(state.currentAnime);
+    if (state.myList?.[state.currentAnime.id]) state.myList[state.currentAnime.id].studio = mainStudio;
+    if (state.watchHistory?.[state.currentAnime.id]?.anime) state.watchHistory[state.currentAnime.id].anime.studio = mainStudio;
+  }
   if (!state.currentAnime.malId && media.idMal) {
     state.currentAnime.malId = media.idMal;
     // Trigger AniSkip resolution & OP/ED OSTs if we just discovered MAL ID
@@ -4551,6 +4560,7 @@ async function loadAniListEnrichmentForModal(anime) {
   }
   if (typeof applyModalAnimeTint === 'function') applyModalAnimeTint(media.coverImage?.color);
   if (typeof renderModalCharacters === 'function') renderModalCharacters(media.characters?.edges || []);
+  if (typeof renderModalSourceMaterial === 'function') renderModalSourceMaterial(media);
   if (media.bannerImage && !state.currentAnime.backgroundCover) {
     state.currentAnime.backgroundCover = media.bannerImage;
     registerAnime(state.currentAnime);
@@ -6279,6 +6289,7 @@ function updateProfileStatsUI() {
   set('statMyListCount', Object.keys(state.myList || {}).length);
   set('statTierCount', tierTotal);
   set('statHistoryCount', Object.keys(state.watchHistory || {}).length);
+  if (typeof renderProfileTasteAnalytics === 'function') renderProfileTasteAnalytics();
 }
 
 function renderUserCollection() {

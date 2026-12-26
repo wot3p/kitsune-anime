@@ -1235,21 +1235,35 @@ function updateEpisodesProgressReadout() {
   const el = document.getElementById('episodesProgressReadout');
   if (!el || !state.currentAnime) return;
   const total = getCurrentTotalEpisodes();
-  const marked = Array.isArray(state.watchedEpisodes?.[state.currentAnime.id])
-    ? state.watchedEpisodes[state.currentAnime.id].filter(n => n <= total).length
-    : 0;
+  const aid = state.currentAnime.id;
+  const markedArr = Array.isArray(state.watchedEpisodes?.[aid])
+    ? state.watchedEpisodes[aid].filter(n => n <= total)
+    : [];
+  const hist = state.watchHistory?.[aid];
+  const histEp = Number(hist?.episode) || 0;
+  const completedCount = Math.max(markedArr.length, histEp > 1 ? Math.min(total, histEp - 1) : 0);
   const rawAvg = Number(state.currentAnime.avgDuration) || 24;
   const avgMin = (rawAvg >= 1 && rawAvg <= 180) ? rawAvg : 24;
-  const leftEps = Math.max(0, total - marked);
-  const leftMins = leftEps * avgMin;
+  const curWatchedMin = (hist && histEp > completedCount && histEp <= total)
+    ? Math.min(avgMin, Math.floor((Number(hist.time) || 0) / 60))
+    : 0;
+
+  const leftEps = Math.max(0, total - completedCount);
+  const leftMins = Math.max(0, leftEps * avgMin - curWatchedMin);
   const hrs = Math.floor(leftMins / 60);
   const mins = leftMins % 60;
-  if (marked === 0) {
-    el.textContent = total > 1 ? `Всего ~${Math.round((total * avgMin) / 60 * 10) / 10} ч` : '';
-  } else if (leftEps === 0) {
-    el.textContent = `Просмотрено все ${total} из ${total} эп.`;
+  const timeFmt = hrs > 0 ? `${hrs} ч${mins > 0 ? ' ' + mins + ' мин' : ''}` : `${Math.max(1, mins)} мин`;
+
+  if (total <= 1) {
+    el.textContent = completedCount >= 1 ? 'Просмотрено ✓' : `Длительность ~${avgMin} мин`;
+    return;
+  }
+  if (leftEps === 0) {
+    el.textContent = `Сезон просмотрен (${total}/${total}) ✓`;
+  } else if (completedCount > 0 || curWatchedMin > 0) {
+    el.textContent = `Просмотрено ${completedCount}/${total} · Осталось ${leftEps} эп. (~${timeFmt})`;
   } else {
-    el.textContent = `Просмотрено ${marked}/${total} · Осталось ~${hrs ? hrs + ' ч ' : ''}${mins} мин`;
+    el.textContent = `Весь сезон: ${total} эп. (~${timeFmt})`;
   }
 }
 
@@ -4132,4 +4146,270 @@ function deleteEpisodeComment(commentId) {
   state.episodeComments[aid] = state.episodeComments[aid].filter(x => x.id !== commentId);
   saveUserScopedData();
   renderEpisodeSpoilerComments();
+}
+
+// =========================================================================
+// 19. CINEMA & APP SUITE v2026.21:
+//     PWA Install & Service Worker, Video Aspect Zoom (Fit/Fill),
+//     Original Source Material (Manga/LN), Profile Taste Analytics
+// =========================================================================
+
+// --- 19A. PWA REGISTRATION & INSTALL PROMPT ---
+let deferredPwaInstallPrompt = null;
+
+window.addEventListener('beforeinstallprompt', (e) => {
+  e.preventDefault();
+  deferredPwaInstallPrompt = e;
+  document.getElementById('pwaInstallMenuBtn')?.classList.remove('hidden');
+});
+
+window.addEventListener('appinstalled', () => {
+  deferredPwaInstallPrompt = null;
+  document.getElementById('pwaInstallMenuBtn')?.classList.add('hidden');
+  showToast('KITSUNE // ANIME установлено как приложение!');
+});
+
+async function triggerPwaAppInstall() {
+  if (typeof closeHeaderMiniMenu === 'function') closeHeaderMiniMenu();
+  if (!deferredPwaInstallPrompt) {
+    showToast('Нажми значок установки в адресной строке браузера');
+    return;
+  }
+  try {
+    deferredPwaInstallPrompt.prompt();
+    const res = await deferredPwaInstallPrompt.userChoice;
+    if (res?.outcome === 'accepted') {
+      document.getElementById('pwaInstallMenuBtn')?.classList.add('hidden');
+    }
+    deferredPwaInstallPrompt = null;
+  } catch (e) {}
+}
+
+window.addEventListener('load', () => {
+  if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === '127.0.0.1' || location.hostname === 'localhost')) {
+    navigator.serviceWorker.register('./sw.js').catch(() => {});
+  }
+});
+
+// --- 19B. VIDEO ASPECT ZOOM (FIT vs FILL — NO BLACK BARS) ---
+function applyVideoAspectZoom(isFill, showFeedback = false) {
+  const video = document.getElementById('animeVideoElement');
+  const btn = document.getElementById('hudZoomBtn');
+  const lbl = document.getElementById('hudZoomBtnLabel');
+  if (video) {
+    video.classList.toggle('object-cover', Boolean(isFill));
+    video.classList.toggle('object-contain', !Boolean(isFill));
+  }
+  if (lbl) lbl.textContent = isFill ? 'Во весь кадр' : 'По экрану';
+  if (btn) btn.classList.toggle('text-brand-300', Boolean(isFill));
+  if (showFeedback && typeof triggerPlayerHud === 'function') {
+    triggerPlayerHud(isFill ? 'Масштаб: Без чёрных полос (Fill)' : 'Масштаб: По размеру (Fit)');
+  }
+}
+
+function toggleVideoAspectZoom() {
+  const nextFill = state.siteSettings?.videoZoom !== 'fill';
+  state.siteSettings.videoZoom = nextFill ? 'fill' : 'fit';
+  persistSiteSettings();
+  applyVideoAspectZoom(nextFill, true);
+}
+
+// --- 19C. ORIGINAL SOURCE MATERIAL (MANGA / LIGHT NOVEL) ---
+function renderModalSourceMaterial(media) {
+  const bar = document.getElementById('modalSourceMaterialBar');
+  if (!bar) return;
+  if (!media) {
+    bar.classList.add('hidden');
+    return;
+  }
+
+  const edges = media.relations?.edges || [];
+  const wantFmt = media.source === 'LIGHT_NOVEL' || media.source === 'NOVEL' ? 'NOVEL' : (media.source === 'MANGA' ? 'MANGA' : '');
+  const scoreSourceEdge = (e) => {
+    const n = e?.node;
+    if (!n) return -1;
+    let s = 0;
+    if (e.relationType === 'SOURCE') s += 100;
+    else if (e.relationType === 'ADAPTATION' && n.type === 'MANGA') s += 40;
+    else return -1;
+    if (wantFmt && n.format === wantFmt) s += 30;
+    if (n.format === 'MANGA') s += 10;
+    if (n.status === 'RELEASING') s += 8;
+    s += Math.min(20, (Number(n.volumes) || 0) / 5);
+    return s;
+  };
+  const sourceEdge = [...edges]
+    .map(e => ({ e, sc: scoreSourceEdge(e) }))
+    .filter(x => x.sc > 0)
+    .sort((a, b) => b.sc - a.sc)[0]?.e || null;
+
+  const sourceLabels = {
+    MANGA: 'Манга',
+    LIGHT_NOVEL: 'Ранобэ',
+    WEB_NOVEL: 'Веб-новелла',
+    NOVEL: 'Новелла',
+    ORIGINAL: 'Оригинальный сценарий',
+    VIDEO_GAME: 'Видеоигра',
+    VISUAL_NOVEL: 'Визуальная новелла',
+    GAME: 'Игра',
+    OTHER: 'Другой источник'
+  };
+  const statusLabels = {
+    RELEASING: 'Выходит',
+    FINISHED: 'Завершена',
+    HIATUS: 'На паузе',
+    CANCELLED: 'Отменена',
+    NOT_YET_RELEASED: 'Анонс'
+  };
+
+  if (sourceEdge && sourceEdge.node) {
+    const n = sourceEdge.node;
+    const fmt = n.format === 'NOVEL' ? 'Ранобэ' : (n.format === 'ONE_SHOT' ? 'Ваншот' : 'Манга');
+    const title = n.title?.english || n.title?.romaji || 'Первоисточник';
+    const meta = [];
+    if (n.status && statusLabels[n.status]) meta.push(statusLabels[n.status]);
+    if (Number(n.volumes) > 0) meta.push(`${n.volumes} т.`);
+    if (Number(n.chapters) > 0) meta.push(`${n.chapters} гл.`);
+    const linkHtml = n.siteUrl
+      ? `<a href="${escapeHtml(n.siteUrl)}" target="_blank" rel="noopener noreferrer" class="px-2.5 py-1 rounded-lg bg-white/[0.06] hover:bg-white/[0.14] border border-white/10 text-[11px] font-semibold text-zinc-200 hover:text-white transition-colors shrink-0">AniList ↗</a>`
+      : '';
+
+    bar.classList.remove('hidden');
+    bar.innerHTML = `
+      <div class="flex flex-wrap items-center gap-2 min-w-0">
+        <span class="px-2 py-0.5 rounded-md bg-brand-600/20 border border-brand-500/35 text-[10px] font-bold uppercase tracking-wider text-brand-300 shrink-0">${escapeHtml(fmt)}</span>
+        <span class="text-xs font-semibold text-white truncate max-w-[320px]">${escapeHtml(title)}</span>
+        ${meta.length ? `<span class="text-[11px] text-zinc-400 tabular-nums">· ${escapeHtml(meta.join(' · '))}</span>` : ''}
+      </div>
+      ${linkHtml}
+    `;
+    return;
+  }
+
+  if (media.source && sourceLabels[media.source]) {
+    bar.classList.remove('hidden');
+    bar.innerHTML = `
+      <div class="flex items-center gap-2 text-xs">
+        <span class="px-2 py-0.5 rounded-md bg-white/[0.07] border border-white/10 text-[10px] font-bold uppercase tracking-wider text-zinc-300">Первоисточник</span>
+        <span class="font-semibold text-zinc-200">${escapeHtml(sourceLabels[media.source])}</span>
+      </div>
+    `;
+    return;
+  }
+
+  bar.classList.add('hidden');
+}
+
+// --- 19D. PROFILE TASTE ANALYTICS (WRAPPED-STYLE, ZERO GACHA) ---
+function renderProfileTasteAnalytics() {
+  const card = document.getElementById('profileTasteAnalyticsCard');
+  if (!card) return;
+
+  const uniqueMap = new Map();
+  Object.values(state.myList || {}).forEach(a => { if (a?.id) uniqueMap.set(a.id, a); });
+  Object.values(state.favorites || {}).forEach(a => { if (a?.id && !uniqueMap.has(a.id)) uniqueMap.set(a.id, a); });
+  Object.values(state.watchHistory || {}).forEach(h => { if (h?.anime?.id && !uniqueMap.has(h.anime.id)) uniqueMap.set(h.anime.id, h.anime); });
+  ['S', 'A', 'B', 'C'].forEach(k => {
+    (state.tierList?.[k] || []).forEach(a => { if (a?.id && !uniqueMap.has(a.id)) uniqueMap.set(a.id, a); });
+  });
+
+  const items = Array.from(uniqueMap.values());
+  if (!items.length) {
+    card.classList.add('hidden');
+    return;
+  }
+  card.classList.remove('hidden');
+
+  const sampleLbl = document.getElementById('tasteAnalyticsSampleLabel');
+  if (sampleLbl) sampleLbl.textContent = `На основе ${items.length} тайтлов`;
+
+  // Top 3 genres
+  const genreCounts = new Map();
+  const studioCounts = new Map();
+  const typeCounts = new Map();
+  let yearSum = 0;
+  let yearN = 0;
+  let scoreSum = 0;
+  let scoreN = 0;
+
+  items.forEach(a => {
+    (a.genres || []).forEach(g => {
+      const clean = String(g || '').trim();
+      if (!clean || /^(shikimori|anilist|anilibria)$/i.test(clean)) return;
+      genreCounts.set(clean, (genreCounts.get(clean) || 0) + 1);
+    });
+    const reg = typeof getAnimeById === 'function' ? getAnimeById(a.id) : null;
+    const st = a.studio || reg?.studio || '';
+    if (st && st !== '—' && st !== 'Загрузка...') {
+      studioCounts.set(st, (studioCounts.get(st) || 0) + 1);
+    }
+    const tp = String(a.type || 'ТВ').trim();
+    if (tp) typeCounts.set(tp, (typeCounts.get(tp) || 0) + 1);
+
+    const yr = Number(a.year);
+    if (yr >= 1970 && yr <= 2030) { yearSum += yr; yearN++; }
+    const rt = parseFloat(a.rating);
+    if (Number.isFinite(rt) && rt > 0 && rt <= 10) { scoreSum += rt; scoreN++; }
+  });
+
+  const topGenres = Array.from(genreCounts.entries()).sort((a, b) => b[1] - a[1]).slice(0, 3);
+  const topGenreTotal = topGenres.reduce((s, x) => s + x[1], 0) || 1;
+  const barsEl = document.getElementById('tasteTopGenresBars');
+  if (barsEl) {
+    if (topGenres.length) {
+      barsEl.innerHTML = topGenres.map(([g, cnt], i) => {
+        const pct = Math.max(12, Math.round((cnt / topGenreTotal) * 100));
+        const barColor = i === 0 ? 'bg-brand-500' : i === 1 ? 'bg-amber-400/85' : 'bg-sky-400/80';
+        return `
+          <div class="space-y-1">
+            <div class="flex items-center justify-between text-xs">
+              <span class="font-semibold text-zinc-200">${escapeHtml(g)}</span>
+              <span class="text-[11px] text-zinc-400 tabular-nums">${cnt} · ${pct}%</span>
+            </div>
+            <div class="h-1.5 w-full rounded-full bg-white/[0.07] overflow-hidden">
+              <div class="h-full ${barColor} rounded-full" style="width:${pct}%"></div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    } else {
+      barsEl.innerHTML = `<div class="text-xs text-zinc-400">Добавь ещё пару тайтлов, чтобы сформировать профиль жанров.</div>`;
+    }
+  }
+
+  const eraEl = document.getElementById('tasteEraValue');
+  const eraSub = document.getElementById('tasteEraSub');
+  if (eraEl) {
+    if (yearN > 0) {
+      const avgY = Math.round(yearSum / yearN);
+      eraEl.textContent = `~${avgY}`;
+      if (eraSub) {
+        eraSub.textContent = avgY >= 2022 ? 'Новая волна' : avgY >= 2016 ? 'Современная эра' : avgY >= 2008 ? 'Золотые 2010-е' : 'Классика';
+      }
+    } else {
+      eraEl.textContent = '—';
+      if (eraSub) eraSub.textContent = '';
+    }
+  }
+
+  const avgEl = document.getElementById('tasteAvgRating');
+  if (avgEl) {
+    avgEl.textContent = scoreN > 0 ? `★ ${(scoreSum / scoreN).toFixed(2)}` : '—';
+  }
+
+  const stEl = document.getElementById('tasteTopStudio');
+  const stSub = document.getElementById('tasteTopStudioSub');
+  const topStudio = Array.from(studioCounts.entries()).sort((a, b) => b[1] - a[1])[0];
+  const topType = Array.from(typeCounts.entries()).sort((a, b) => b[1] - a[1])[0];
+  if (stEl) {
+    if (topStudio) {
+      stEl.textContent = topStudio[0];
+      if (stSub) stSub.textContent = `Студия · ${topStudio[1]} тайтл.`;
+    } else if (topType) {
+      stEl.textContent = topType[0];
+      if (stSub) stSub.textContent = `Формат · ${topType[1]} тайтл.`;
+    } else {
+      stEl.textContent = '—';
+    }
+  }
 }
