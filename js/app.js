@@ -1658,25 +1658,74 @@ async function fetchAniLibriaCatalog(page = 1, append = false) {
   const newlyAdded = [];
 
   try {
-    // 1. Primary: Full 15 000+ anime database (api.yani.tv)
-    const yaniPath = buildFullCatalogYaniPath(page);
-    const yaniList = await fetchYaniJson(yaniPath, 6500);
-    let normalized = Array.isArray(yaniList)
+    // Fetch native AniLibria 1080p HLS catalog AND full 15 000+ Yani database in parallel!
+    // AniLibria HLS releases always appear first so the native KITSUNE player opens by default,
+    // while every non-AniLibria title stays accessible seamlessly right in the catalog & search.
+    const currentYear = new Date().getFullYear();
+    const [alData, yaniList] = await Promise.all([
+      fetchAniLibriaJson(buildCatalogApiPath(page), 5500),
+      fetchYaniJson(buildFullCatalogYaniPath(page), 6000)
+    ]);
+
+    const alRaw = Array.isArray(alData?.data) ? alData.data : (Array.isArray(alData) ? alData : []);
+    const alNormalized = alRaw
+      .map(normalizeRelease)
+      .filter(a => a && !a.isAnnouncement && (!a.year || Number(a.year) <= currentYear) && (Number(a.episodes) > 0 || a.isOngoing || a.releaseId));
+
+    const yaniNormalized = Array.isArray(yaniList)
       ? yaniList.map(normalizeYaniAnime).filter(a => a && !a.isAnnouncement)
       : [];
 
-    // 2. Fallback to AniLibria API if full DB didn't return items
-    if (!normalized.length && !append) {
-      const alData = await fetchAniLibriaJson(buildCatalogApiPath(page), 6000);
-      const alItems = Array.isArray(alData?.data) ? alData.data : (Array.isArray(alData) ? alData : []);
-      normalized = alItems.map(normalizeRelease).filter(Boolean);
-    }
+    const mergedByKey = new Map();
+    const makeKey = (a) => {
+      if (a.alias) return `alias:${String(a.alias).toLowerCase()}`;
+      return `t:${normalizeTitleForMatch(a.title)}_${a.year || ''}`;
+    };
+
+    const alByAlias = new Map();
+    const alByTitleYr = new Map();
+    alNormalized.forEach(a => {
+      if (a.alias) alByAlias.set(String(a.alias).toLowerCase(), a);
+      alByTitleYr.set(`${normalizeTitleForMatch(a.title)}_${a.year || ''}`, a);
+    });
+
+    // Enrich AniLibria items with Yani ratings / malId / yaniId where matched
+    const consumedYaniIds = new Set();
+    yaniNormalized.forEach(y => {
+      const mAl = (y.alias && alByAlias.get(String(y.alias).toLowerCase()))
+        || alByTitleYr.get(`${normalizeTitleForMatch(y.title)}_${y.year || ''}`);
+      if (mAl) {
+        consumedYaniIds.add(y.id);
+        if (!mAl.yaniId && y.yaniId) mAl.yaniId = y.yaniId;
+        if (!mAl.malId && y.malId) mAl.malId = y.malId;
+        if (!mAl.rating && y.rating) { mAl.rating = y.rating; mAl.ratingSource = y.ratingSource; }
+        registerAnime(mAl);
+      }
+    });
+
+    // Order: 1) Playable AniLibria native HLS releases, 2) Remaining Yani releases (with AniLibria-alias ones first)
+    const remainingYani = yaniNormalized.filter(y => !consumedYaniIds.has(y.id));
+    remainingYani.sort((a, b) => (b.alias ? 1 : 0) - (a.alias ? 1 : 0));
+
+    const ordered = state.feedTab === 'top'
+      ? [...alNormalized.filter(a => Number(a.episodes) > 0 || a.isOngoing), ...remainingYani]
+      : [...alNormalized, ...remainingYani];
+
+    const normalized = [];
+    ordered.forEach(item => {
+      if (!item) return;
+      const k = makeKey(item);
+      if (mergedByKey.has(k)) return;
+      mergedByKey.set(k, true);
+      normalized.push(item);
+    });
 
     if (normalized.length > 0) {
       if (append) {
         const existingIds = new Set(state.catalog.map(x => x.id));
+        const existingAliases = new Set(state.catalog.map(x => x.alias).filter(Boolean));
         normalized.forEach(item => {
-          if (!existingIds.has(item.id)) {
+          if (!existingIds.has(item.id) && (!item.alias || !existingAliases.has(item.alias))) {
             state.catalog.push(item);
             newlyAdded.push(item);
           }
@@ -1694,7 +1743,7 @@ async function fetchAniLibriaCatalog(page = 1, append = false) {
         }
       }
       state.loadedPage = page;
-      state.hasMorePages = (Array.isArray(yaniList) ? yaniList.length : normalized.length) >= 15;
+      state.hasMorePages = alRaw.length >= 12 || (Array.isArray(yaniList) && yaniList.length >= 15);
     } else {
       if (!append) state.catalog = [];
       state.hasMorePages = false;
@@ -2310,7 +2359,8 @@ function classifyAnimeFormat(title, altTitle, typeStr) {
 function extractSeasonMarker(title, altTitle) {
   const txt = `${title || ''} ${altTitle || ''}`.toLowerCase().replace(/ё/g, 'е');
   const m = txt.match(/(?:сезон|season|часть|part|тв|tv)\s*(\d+)/i)
-    || txt.match(/(?:^|\s)(\d+)(?:\s*(?:сезон|season))(?=$|\s)/i)
+    || txt.match(/(?:^|\s)(\d+)(?:st|nd|rd|th)?(?:\s*(?:сезон|season))(?=$|\s)/i)
+    || txt.match(/\br([2-9])\b/i)
     || txt.match(/\s([2-9])(?=$|\s|:)/);
   if (m) return Number(m[1]);
   if (/\bii\b/i.test(txt)) return 2;
@@ -2325,6 +2375,7 @@ async function resolveNativeAniLibriaRelease(anime) {
   const targetSeason = extractSeasonMarker(anime.title, anime.altTitle);
   const targetMal = Number(anime.malId) || 0;
   const targetEps = Number(anime.episodes) || 0;
+  const targetYear = Number(anime.year) || 0;
 
   const isCompatibleCandidate = (x, epsLen = 0) => {
     if (!x) return false;
@@ -2332,7 +2383,13 @@ async function resolveNativeAniLibriaRelease(anime) {
     const candFormat = classifyAnimeFormat(x.title, x.altTitle, x.type);
     if (candFormat !== targetFormat) return false;
     const candSeason = extractSeasonMarker(x.title, x.altTitle);
-    if (candSeason !== targetSeason) return false;
+    const sameYrStrict = targetYear > 0 && Number(x.year) > 0 && Math.abs(Number(x.year) - targetYear) <= 1;
+    // Enforce season match strictly when both specify season > 1, OR when years don't match
+    // (allows subtitled sequels like "Магическая битва: Смертельная миграция" 2026 -> "Магическая битва 3" 2026!)
+    if (candSeason !== targetSeason) {
+      if (targetSeason > 1 && candSeason > 1) return false;
+      if (!sameYrStrict) return false;
+    }
     // Never match a 1–2 episode OVA/Special onto a multi-episode TV series (e.g. Black Clover 170 ep vs Black Clover Special 1 ep)
     const candEps = Number(epsLen || x.episodes || 0);
     if (targetFormat === 'tv' && targetEps >= 6 && candEps > 0 && candEps <= 2 && !x.isOngoing) return false;
@@ -2355,19 +2412,19 @@ async function resolveNativeAniLibriaRelease(anime) {
     }
   }
 
-  // 2. Smart parallel search fallback (Russian title + English/Romaji altTitle + clean base title)
+  // 2. Smart parallel search fallback (Russian title + English/Romaji altTitle + clean base franchise title!)
   const queries = [];
   const pushQ = (q) => {
     const clean = String(q || '').trim();
     if (clean.length >= 2 && !queries.includes(clean)) queries.push(clean);
   };
   pushQ(anime.title);
-  pushQ(anime.altTitle);
   const shortBase = String(anime.title || '').split(/[:—–\-]/)[0].trim();
   if (shortBase.length >= 4 && shortBase !== anime.title) pushQ(shortBase);
+  pushQ(anime.altTitle);
 
   const searchResults = await Promise.all(
-    queries.slice(0, 2).map(q => fetchAniLibriaJson(`/app/search/releases?query=${encodeURIComponent(q)}`, 3600))
+    queries.slice(0, 3).map(q => fetchAniLibriaJson(`/app/search/releases?query=${encodeURIComponent(q)}`, 3800))
   );
   const candidates = [];
   const seen = new Set();
@@ -2384,8 +2441,8 @@ async function resolveNativeAniLibriaRelease(anime) {
 
   if (!candidates.length) return null;
   const targetRu = normalizeTitleForMatch(anime.title);
+  const targetRuBase = normalizeTitleForMatch(shortBase);
   const targetEn = normalizeTitleForMatch(anime.altTitle);
-  const targetYear = Number(anime.year) || 0;
 
   let matched = null;
   if (targetMal) {
@@ -2402,8 +2459,16 @@ async function resolveNativeAniLibriaRelease(anime) {
       );
     }) || null;
   }
+  if (!matched && targetYear > 0 && targetRuBase.length >= 5) {
+    // Subtitled sequel match in same year (e.g. "Магическая битва: Смертельная миграция" 2026 -> "Магическая битва 3" 2026)
+    matched = candidates.find(x => {
+      if (!x.year || Math.abs(Number(x.year) - targetYear) > 1) return false;
+      const xBase = normalizeTitleForMatch(String(x.title || '').split(/[:—–\-]/)[0]).replace(/\s+\d+$/, '').trim();
+      return xBase && (xBase === targetRuBase || xBase.startsWith(targetRuBase) || targetRuBase.startsWith(xBase));
+    }) || null;
+  }
   if (!matched) {
-    // Strict season- & format-safe overlap match (threshold 0.80 prevents matching unrelated specials/spinoffs)
+    // Strict season- & format-safe overlap match
     const targetWords = new Set(targetRu.split(' ').filter(w => w.length >= 3));
     if (targetWords.size >= 2) {
       let best = null;
@@ -2414,7 +2479,7 @@ async function resolveNativeAniLibriaRelease(anime) {
         const xWords = normalizeTitleForMatch(x.title).split(' ').filter(w => w.length >= 3);
         const overlap = xWords.filter(w => targetWords.has(w)).length;
         const score = overlap / Math.max(targetWords.size, xWords.length, 1);
-        if (score >= 0.80 && score > bestScore) {
+        if (score >= 0.72 && score > bestScore) {
           bestScore = score;
           best = x;
         }
@@ -2903,7 +2968,7 @@ async function loadExternalVoiceoversForModal(anime) {
     const maxEpCount = Math.max(...dubs.map(d => d.episodes?.size || 0), 1);
     const hasFullEps = (d) => (d.episodes?.size || 0) >= Math.max(1, Math.floor(maxEpCount * 0.7));
 
-    // 1. Per-anime remembered voiceover has top priority!
+    // 1. Per-anime remembered voiceover (never let a Kodik AniLibria mirror override native AniLibria HLS!)
     const mem = (state.animeDubMemory || {})[anime.id];
     if (mem && mem.sourceKey) {
       if (mem.sourceKey === 'anilibria') {
@@ -2913,7 +2978,7 @@ async function loadExternalVoiceoversForModal(anime) {
       const memKey = mem.sourceKey.replace(/^external:/, '');
       const memMatch = dubs.find(d => d.key === memKey)
         || (mem.label ? dubs.find(d => (d.label || '').toLowerCase() === String(mem.label).toLowerCase()) : null);
-      if (memMatch) {
+      if (memMatch && !memMatch.isAniLibriaMirror) {
         selectVoiceover(`external:${memMatch.key}`, true);
         return;
       }
