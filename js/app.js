@@ -319,6 +319,12 @@ const state = {
   skipCountdownTimer: null,
   episodeViewMode: 'grid',
   episodeRangePage: 0,
+  hideFillers: false,
+  similarHideSeen: true,
+  currentSimilarRecs: [],
+  recentSearches: null,
+  activeStudioFilter: null,
+  seasonGuide: null,
   hlsInstance: null,
   theaterMode: false,
   ambilightRaf: 0,
@@ -474,6 +480,7 @@ function toggleTitleLanguage() {
 
 function navigateTo(pageName, pushHash = true) {
   state.activePage = pageName;
+  if (typeof hideCardQuickPeek === 'function') hideCardQuickPeek(true);
   document.querySelectorAll('.page-view').forEach(el => el.classList.add('hidden'));
   const target = document.getElementById(`page-${pageName}`);
   if (target) target.classList.remove('hidden');
@@ -497,6 +504,9 @@ function navigateTo(pageName, pushHash = true) {
   if (pageName === 'calendar') {
     loadRealAniLibriaSchedule(false);
     startRealtimeCalendarTicker();
+  }
+  if (pageName === 'seasons') {
+    if (typeof loadSeasonGuidePage === 'function') loadSeasonGuidePage();
   }
   if (pageName === 'profile') {
     syncProfileUI();
@@ -1705,6 +1715,10 @@ async function fetchAniLibriaCatalog(page = 1, append = false) {
 
 function switchFeedTab(tab) {
   state.feedTab = tab;
+  if (state.activeStudioFilter) {
+    state.activeStudioFilter = null;
+    document.getElementById('studioFilterBanner')?.classList.add('hidden');
+  }
   document.querySelectorAll('.feed-tab').forEach(btn => {
     btn.classList.remove('text-white', 'font-bold');
     btn.classList.add('text-zinc-400', 'font-semibold');
@@ -1903,6 +1917,8 @@ function buildAnimeCardHtml(anime, idx, sTierIds) {
     <article
       data-anime-id="${safeId}"
       onclick="openAnimeById('${safeId}')"
+      onmouseenter="if(typeof scheduleCardQuickPeek==='function') scheduleCardQuickPeek(event, '${safeId}')"
+      onmouseleave="if(typeof cancelCardQuickPeek==='function') cancelCardQuickPeek()"
       onanimationend="this.classList.remove('card-entering')"
       style="--stagger: ${Math.min((idx % 20) * 18, 220)}ms"
       class="anime-card card-entering group cursor-pointer"
@@ -2056,7 +2072,12 @@ function handleSearchInput(query) {
   if (clearBtn) clearBtn.classList.toggle('hidden', !q);
   if (hotkeyHint) hotkeyHint.classList.toggle('hidden', Boolean(q));
   if (!q) {
-    if (dd) dd.classList.add('hidden');
+    const inp = document.getElementById('searchInput');
+    if (inp && document.activeElement === inp && typeof renderEmptySearchSuggestions === 'function') {
+      renderEmptySearchSuggestions();
+    } else if (dd) {
+      dd.classList.add('hidden');
+    }
     return;
   }
 
@@ -2065,22 +2086,18 @@ function handleSearchInput(query) {
     if (!dd) return;
     dd.classList.remove('hidden');
 
-    const qLower = q.toLowerCase();
-    const localMatches = state.catalog.filter(a =>
-      `${a.title} ${a.altTitle || ''} ${(a.genres || []).join(' ')}`.toLowerCase().includes(qLower)
-    );
+    const layoutInfo = typeof getLayoutCorrectedQuery === 'function' ? getLayoutCorrectedQuery(q) : null;
+    let effectiveQ = (layoutInfo && layoutInfo.looksObviouslyMistyped) ? layoutInfo.converted : q;
+    let usedLayoutFix = Boolean(layoutInfo && layoutInfo.looksObviouslyMistyped);
 
-    dd.innerHTML = `
-      <div class="p-4 flex items-center gap-3 text-xs text-zinc-300 bg-[#111115]">
-        <div class="w-4 h-4 rounded-full border-2 border-zinc-200 border-t-transparent animate-spin shrink-0"></div>
-        <span>Ищем «${escapeHtml(q)}» по всей базе аниме...</span>
-      </div>
-    `;
-
-    try {
+    const runQuerySearch = async (term) => {
+      const tLower = term.toLowerCase();
+      const localMatches = state.catalog.filter(a =>
+        `${a.title} ${a.altTitle || ''} ${(a.genres || []).join(' ')}`.toLowerCase().includes(tLower)
+      );
       const [yaniRaw, alRaw] = await Promise.all([
-        fetchYaniJson(`/anime?q=${encodeURIComponent(q)}&limit=10`, 5000),
-        fetchAniLibriaJson(`/app/search/releases?query=${encodeURIComponent(q)}`, 4500)
+        fetchYaniJson(`/anime?q=${encodeURIComponent(term)}&limit=10`, 5000),
+        fetchAniLibriaJson(`/app/search/releases?query=${encodeURIComponent(term)}`, 4500)
       ]);
       const yaniList = Array.isArray(yaniRaw) ? yaniRaw.map(normalizeYaniAnime).filter(Boolean) : [];
       const alList = (Array.isArray(alRaw) ? alRaw : (alRaw?.data || [])).slice(0, 6).map(normalizeRelease).filter(Boolean);
@@ -2093,6 +2110,25 @@ function handleSearchInput(query) {
           merged.push(item);
         }
       });
+      return merged;
+    };
+
+    dd.innerHTML = `
+      <div class="p-4 flex items-center gap-3 text-xs text-zinc-300 bg-[#111115]">
+        <div class="w-4 h-4 rounded-full border-2 border-zinc-200 border-t-transparent animate-spin shrink-0"></div>
+        <span>Ищем «${escapeHtml(effectiveQ)}» по всей базе аниме...</span>
+      </div>
+    `;
+
+    try {
+      let merged = await runQuerySearch(effectiveQ);
+
+      // Automatic fallback: if Latin input found nothing, retry with Russian keyboard layout!
+      if (!merged.length && layoutInfo && !usedLayoutFix && layoutInfo.converted) {
+        effectiveQ = layoutInfo.converted;
+        usedLayoutFix = true;
+        merged = await runQuerySearch(effectiveQ);
+      }
 
       if (!merged.length) {
         dd.innerHTML = `
@@ -2104,7 +2140,15 @@ function handleSearchInput(query) {
         return;
       }
 
+      const safeEffectiveJs = escapeHtml(effectiveQ).replace(/'/g, "\\'");
+      const layoutBanner = usedLayoutFix
+        ? `<div class="px-4 py-2 bg-amber-500/12 border-b border-amber-400/20 flex items-center justify-between text-xs text-amber-200">
+             <span>Исправлена раскладка: <span class="line-through opacity-70">${escapeHtml(q)}</span> → <strong class="text-white">${escapeHtml(effectiveQ)}</strong></span>
+           </div>`
+        : '';
+
       dd.innerHTML = `
+        ${layoutBanner}
         <div class="px-4 py-2.5 bg-[#16161b] border-b border-white/[0.08] flex items-center justify-between text-xs">
           <span class="font-bold text-zinc-200 tabular-nums">Найдено: ${merged.length}</span>
           <span class="text-zinc-400">Полная база · AniDUB / AniLibria</span>
@@ -2115,13 +2159,13 @@ function handleSearchInput(query) {
             const isFav = isAnimeFavorite(a.id);
             return `
               <div
-                onclick="openAnimeById('${safeId}'); document.getElementById('liveSearchDropdown').classList.add('hidden');"
+                onclick="if(typeof addRecentSearch==='function') addRecentSearch('${safeEffectiveJs}'); openAnimeById('${safeId}'); document.getElementById('liveSearchDropdown').classList.add('hidden');"
                 class="group flex items-center gap-3.5 p-2.5 rounded-xl hover:bg-white/[0.06] transition-colors cursor-pointer"
               >
                 <img src="${escapeHtml(a.poster)}" onerror="this.src='${POSTER_FALLBACK_SVG}'" alt="" decoding="async" class="w-12 h-16 rounded-lg object-cover shrink-0 bg-dark-800" />
                 <div class="min-w-0 flex-1 space-y-0.5">
                   <div class="font-display font-bold text-[13px] text-zinc-100 group-hover:text-white truncate">
-                    ${highlightSearchMatch(getAnimeDisplayTitle(a), q)}
+                    ${highlightSearchMatch(getAnimeDisplayTitle(a), effectiveQ)}
                   </div>
                   <div class="text-xs text-zinc-400 tabular-nums truncate">
                     ${a.rating ? `★ ${escapeHtml(a.rating)} · ` : ''}${a.year || ''} · ${escapeHtml(a.type)}${a.episodes ? ` · ${a.episodes} эп.` : ''}
@@ -2390,6 +2434,8 @@ async function openAnimePlayer(anime, startEp = null, resumeSec = 0) {
   state.currentFranchiseMap = new Map();
   state.currentFranchiseItems = [];
   state.showFranchiseRecaps = false;
+  state.hideFillers = false;
+  state.currentSimilarRecs = [];
   state.activeVoiceSource = 'anilibria';
   state.manualVoiceSelected = false;
   state.kodikCurrentTime = 0;
@@ -2404,6 +2450,12 @@ async function openAnimePlayer(anime, startEp = null, resumeSec = 0) {
   cancelAutoSkipCountdown();
 
   document.body.classList.add('player-open');
+  if (typeof hideCardQuickPeek === 'function') hideCardQuickPeek(true);
+  if (typeof clearModalAnimeTint === 'function') clearModalAnimeTint();
+  if (typeof stopModalOstPlayback === 'function') stopModalOstPlayback();
+  document.getElementById('modalThemesSection')?.classList.add('hidden');
+  document.getElementById('modalCharactersSection')?.classList.add('hidden');
+  document.getElementById('similarHideSeenBtn')?.classList.add('hidden');
   stopHeroBackgroundTrailer();
   clearCinemaDim();
   const modal = document.getElementById('playerModal');
@@ -2445,6 +2497,8 @@ async function openAnimePlayer(anime, startEp = null, resumeSec = 0) {
   syncAutoNextEpButtonUI();
   syncAmbilightUI();
   syncCinemaDimUI();
+  if (typeof syncWatchPartyInviteFriendsSelect === 'function') syncWatchPartyInviteFriendsSelect();
+  if (typeof broadcastSocialStatusUpdate === 'function') broadcastSocialStatusUpdate();
   renderVoiceoverBar(true);
   populateModalRichDetails(anime, null, null);
   loadAndRenderFranchiseSeasons(anime, null);
@@ -2480,9 +2534,10 @@ async function openAnimePlayer(anime, startEp = null, resumeSec = 0) {
 
   showPlayerLoading(`Подключаем озвучки · Серия ${epToPlay}...`);
 
-  // Launch AniList, Full External Voiceovers (Kodik / Aksor / Alloha), and Yani details in parallel!
+  // Launch AniList, Full External Voiceovers (Kodik / Aksor / Alloha), OP/ED OSTs, and Yani details in parallel!
   loadAniListEnrichmentForModal(anime);
   loadExternalVoiceoversForModal(anime);
+  if (anime.malId && typeof loadModalAnimeThemes === 'function') loadModalAnimeThemes(anime);
 
   // Fetch Yani full details + viewing_order chronology (including official announced next seasons!)
   if (anime.yaniId) {
@@ -3094,13 +3149,18 @@ function closePlayerModal() {
   saveCurrentWatchProgress(true);
   stopAmbilightLoop();
   clearCinemaDim();
+  if (typeof clearModalAnimeTint === 'function') clearModalAnimeTint();
+  if (typeof stopModalOstPlayback === 'function') stopModalOstPlayback();
   cancelAutoSkipCountdown();
   document.body.classList.remove('player-open');
 
   const container = document.getElementById('playerVideoContainer');
   const modal = document.getElementById('playerModal');
   if (container) container.classList.remove('pseudo-fullscreen');
-  if (modal) modal.classList.remove('fs-active', 'theater-active', 'cinema-dim-active');
+  if (modal) modal.classList.remove('fs-active', 'theater-active', 'cinema-dim-active', 'wp-split-active');
+  if (typeof watchPartyState === 'undefined' || !watchPartyState.roomCode) {
+    document.getElementById('watchPartyBar')?.classList.add('hidden');
+  }
   state.theaterMode = false;
   if (document.fullscreenElement || document.webkitFullscreenElement) {
     (document.exitFullscreen || document.webkitExitFullscreen)?.call(document).catch?.(() => {});
@@ -3164,24 +3224,28 @@ function selectEpisodeRange(pageIdx) {
   renderEpisodesRibbon(getCurrentTotalEpisodes(), state.currentEpisode, false);
 }
 
-function renderEpisodeRangeTabs(count, activeEp) {
+function renderEpisodeRangeTabs(visibleEpList, activeEp) {
   const bar = document.getElementById('episodeRangeTabs');
   if (!bar) return;
-  if (count <= EPISODE_RANGE_CHUNK) {
+  const totalVisible = visibleEpList.length;
+  if (totalVisible <= EPISODE_RANGE_CHUNK) {
     bar.classList.add('hidden');
     bar.innerHTML = '';
     state.episodeRangePage = 0;
     return;
   }
-  const totalPages = Math.ceil(count / EPISODE_RANGE_CHUNK);
-  const currentEpPage = Math.floor(Math.max(0, (activeEp || 1) - 1) / EPISODE_RANGE_CHUNK);
+  const totalPages = Math.ceil(totalVisible / EPISODE_RANGE_CHUNK);
+  const activeIdx = visibleEpList.indexOf(activeEp);
+  const currentEpPage = activeIdx >= 0 ? Math.floor(activeIdx / EPISODE_RANGE_CHUNK) : 0;
   if (state.episodeRangePage >= totalPages) state.episodeRangePage = currentEpPage;
 
   bar.classList.remove('hidden');
   let html = '';
   for (let p = 0; p < totalPages; p++) {
-    const start = p * EPISODE_RANGE_CHUNK + 1;
-    const end = Math.min(count, (p + 1) * EPISODE_RANGE_CHUNK);
+    const slice = visibleEpList.slice(p * EPISODE_RANGE_CHUNK, (p + 1) * EPISODE_RANGE_CHUNK);
+    if (!slice.length) continue;
+    const start = slice[0];
+    const end = slice[slice.length - 1];
     const isSelected = p === state.episodeRangePage;
     const hasCurrentEp = p === currentEpPage;
     html += `
@@ -3205,18 +3269,50 @@ function renderEpisodeRangeTabs(count, activeEp) {
 function renderEpisodesRibbon(total, activeEp, syncRangeToActive = true) {
   const ribbon = document.getElementById('episodesRibbon');
   const header = document.getElementById('episodesCountHeader');
+  const fillerBtn = document.getElementById('epHideFillersBtn');
   if (!ribbon) return;
   const eps = state.anilibriaEpisodes || [];
   const count = Math.max(total || 1, eps.length || 1);
-  if (header) header.textContent = `Серии (${count})`;
 
-  if (syncRangeToActive && count > EPISODE_RANGE_CHUNK) {
-    state.episodeRangePage = Math.floor(Math.max(0, (activeEp || 1) - 1) / EPISODE_RANGE_CHUNK);
+  const fillerSet = typeof getAnimeFillerSet === 'function' ? getAnimeFillerSet(state.currentAnime) : new Set();
+  const allEpNums = [];
+  let fillersInRange = 0;
+  for (let n = 1; n <= count; n++) {
+    allEpNums.push(n);
+    if (fillerSet.has(n)) fillersInRange++;
   }
-  renderEpisodeRangeTabs(count, activeEp);
 
-  const startEp = count > EPISODE_RANGE_CHUNK ? (state.episodeRangePage * EPISODE_RANGE_CHUNK + 1) : 1;
-  const endEp = count > EPISODE_RANGE_CHUNK ? Math.min(count, startEp + EPISODE_RANGE_CHUNK - 1) : count;
+  if (fillerBtn) {
+    if (fillersInRange > 0) {
+      fillerBtn.classList.remove('hidden');
+      fillerBtn.textContent = state.hideFillers ? `Филлеры скрыты (${fillersInRange})` : `Скрыть филлеры (${fillersInRange})`;
+      fillerBtn.className = state.hideFillers
+        ? 'h-7 px-2.5 rounded-lg bg-amber-500/25 border border-amber-400/55 text-amber-200 text-[11px] font-bold transition-colors cursor-pointer'
+        : 'h-7 px-2.5 rounded-lg bg-amber-500/10 hover:bg-amber-500/20 border border-amber-400/30 text-amber-200 text-[11px] font-semibold transition-colors cursor-pointer';
+    } else {
+      fillerBtn.classList.add('hidden');
+    }
+  }
+
+  const visibleEpList = (state.hideFillers && fillersInRange > 0)
+    ? allEpNums.filter(n => !fillerSet.has(n))
+    : allEpNums;
+
+  if (header) {
+    header.textContent = (state.hideFillers && fillersInRange > 0)
+      ? `Канон (${visibleEpList.length} из ${count})`
+      : `Серии (${count})`;
+  }
+
+  if (syncRangeToActive && visibleEpList.length > EPISODE_RANGE_CHUNK) {
+    const activeIdx = visibleEpList.indexOf(activeEp);
+    if (activeIdx >= 0) state.episodeRangePage = Math.floor(activeIdx / EPISODE_RANGE_CHUNK);
+  }
+  renderEpisodeRangeTabs(visibleEpList, activeEp);
+
+  const pageEps = visibleEpList.length > EPISODE_RANGE_CHUNK
+    ? visibleEpList.slice(state.episodeRangePage * EPISODE_RANGE_CHUNK, (state.episodeRangePage + 1) * EPISODE_RANGE_CHUNK)
+    : visibleEpList;
 
   const savedHist = state.watchHistory[state.currentAnime?.id];
   const histEp = savedHist?.episode || 0;
@@ -3233,9 +3329,11 @@ function renderEpisodesRibbon(total, activeEp, syncRangeToActive = true) {
   if (state.episodeViewMode !== 'ribbon') {
     ribbon.className = 'ep-carousel-track no-scrollbar';
     let cardsHtml = '';
-    for (let i = startEp; i <= endEp; i++) {
-      const epObj = eps.find(e => e.ordinal === i) || eps[i - 1];
+    for (let idx = 0; idx < pageEps.length; idx++) {
+      const i = pageEps[idx];
+      const epObj = eps.find(e => Number(e.ordinal) === i);
       const isCurrent = i === activeEp;
+      const isFiller = fillerSet.has(i);
       const isMarked = typeof isEpisodeMarkedWatched === 'function' && isEpisodeMarkedWatched(state.currentAnime?.id, i);
       const isWatched = isMarked || histEp > i;
       const previewPath = epObj?.preview?.optimized?.preview || epObj?.preview?.preview || epObj?.preview?.optimized?.src || epObj?.preview?.src || epObj?.preview?.optimized?.thumbnail || epObj?.preview?.thumbnail || '';
@@ -3260,15 +3358,18 @@ function renderEpisodesRibbon(total, activeEp, syncRangeToActive = true) {
           <div class="relative aspect-video bg-dark-900 overflow-hidden">
             <img src="${escapeHtml(previewUrl)}" onerror="this.src='${POSTER_FALLBACK_SVG}'" alt="" loading="lazy" decoding="async" class="w-full h-full object-cover ${imgPos} group-hover:scale-105 transition-transform duration-300" />
             <div class="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/85 via-black/15 to-black/20"></div>
-            <span class="absolute top-2 left-2 px-2 py-0.5 rounded-md text-[10px] font-bold tabular-nums ${isCurrent ? 'bg-brand-600 text-white shadow' : 'bg-[#09090b]/84 text-zinc-100 border border-white/10'}">${isCurrent ? `▶ Эп. ${i}` : `Эп. ${i}`}</span>
+            <div class="absolute top-2 left-2 flex items-center gap-1">
+              <span class="px-2 py-0.5 rounded-md text-[10px] font-bold tabular-nums ${isCurrent ? 'bg-brand-600 text-white shadow' : 'bg-[#09090b]/84 text-zinc-100 border border-white/10'}">${isCurrent ? `▶ Эп. ${i}` : `Эп. ${i}`}</span>
+              ${isFiller ? '<span class="px-1.5 py-0.5 rounded-md bg-amber-500/85 text-zinc-950 text-[9px] font-black uppercase tracking-wide">Филлер</span>' : ''}
+            </div>
             ${isWatched ? `<span class="absolute top-2 right-2 w-5 h-5 rounded-full bg-emerald-500/90 text-black flex items-center justify-center shadow" title="Просмотрено"><svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg></span>` : ''}
             ${durStr ? `<span class="absolute bottom-2 right-2 px-1.5 py-0.5 rounded bg-black/80 text-[10px] font-mono text-zinc-200 tabular-nums">${escapeHtml(durStr)}</span>` : ''}
             ${showProg > 0 ? `<div class="absolute bottom-0 inset-x-0 h-[3px] bg-white/15"><div class="h-full bg-brand-500" style="width:${showProg}%"></div></div>` : ''}
           </div>
           <div class="px-2.5 py-2 space-y-0.5">
             <div class="text-[11px] font-bold ${isCurrent ? 'text-white' : 'text-zinc-200 group-hover:text-white'} truncate">${escapeHtml(epName)}</div>
-            <div class="text-[10px] ${isCurrent ? 'text-brand-300 font-semibold' : isWatched ? 'text-emerald-400/90' : 'text-zinc-500'} truncate tabular-nums">
-              ${isCurrent ? 'Смотришь сейчас' : isWatched ? 'Просмотрено' : `Серия ${i}`}
+            <div class="text-[10px] ${isCurrent ? 'text-brand-300 font-semibold' : isFiller ? 'text-amber-300/90' : isWatched ? 'text-emerald-400/90' : 'text-zinc-500'} truncate tabular-nums">
+              ${isCurrent ? 'Смотришь сейчас' : isFiller ? 'Филлер · можно пропустить' : isWatched ? 'Просмотрено' : `Серия ${i}`}
             </div>
           </div>
         </button>
@@ -3276,7 +3377,6 @@ function renderEpisodesRibbon(total, activeEp, syncRangeToActive = true) {
     }
     ribbon.innerHTML = cardsHtml;
 
-    // Gently center active episode horizontally inside carousel without scrolling the modal vertically
     const activeCard = ribbon.querySelector(`[data-ep-card="${activeEp}"]`);
     if (activeCard) {
       const targetLeft = Math.max(0, activeCard.offsetLeft - Math.max(0, (ribbon.clientWidth - activeCard.clientWidth) / 2));
@@ -3288,12 +3388,14 @@ function renderEpisodesRibbon(total, activeEp, syncRangeToActive = true) {
 
   ribbon.className = 'flex items-center gap-2 overflow-x-auto pb-2 no-scrollbar';
   let html = '';
-  for (let i = startEp; i <= endEp; i++) {
-    const epObj = eps.find(e => e.ordinal === i) || eps[i - 1];
+  for (let idx = 0; idx < pageEps.length; idx++) {
+    const i = pageEps[idx];
+    const epObj = eps.find(e => Number(e.ordinal) === i);
     const isCurrent = i === activeEp;
+    const isFiller = fillerSet.has(i);
     const isMarked = typeof isEpisodeMarkedWatched === 'function' && isEpisodeMarkedWatched(state.currentAnime?.id, i);
     const isWatched = isMarked || histEp > i;
-    const tip = epObj?.name ? `title="${escapeHtml(epObj.name)}"` : '';
+    const tip = epObj?.name ? `title="${escapeHtml(epObj.name)}"` : (isFiller ? 'title="Филлерная серия"' : '');
     const clickJs = markMode
       ? `toggleEpisodeWatched('${safeAid}', ${i}); this.blur();`
       : `selectEpisode(${i}, 0); this.blur();`;
@@ -3308,12 +3410,15 @@ function renderEpisodesRibbon(total, activeEp, syncRangeToActive = true) {
             ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-400/50'
             : isCurrent
             ? 'bg-brand-600 text-white shadow-lg shadow-brand-600/25'
+            : isFiller
+            ? 'bg-amber-500/10 hover:bg-amber-500/20 text-amber-200 border border-amber-400/30'
             : isWatched
             ? 'bg-white/[0.06] text-zinc-400 border border-white/10 hover:text-white'
             : 'bg-dark-800 hover:bg-dark-700 text-zinc-200 border border-white/10'
         }"
       >
         <span>Серия ${i}</span>
+        ${isFiller ? '<span class="text-[9px] uppercase font-black text-amber-300">Филлер</span>' : ''}
         ${isWatched ? '<svg class="w-3 h-3 text-emerald-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><polyline points="20 6 9 17 4 12"/></svg>' : ''}
       </button>
     `;
@@ -4274,8 +4379,16 @@ async function loadAniListEnrichmentForModal(anime) {
     ? `query ($idMal: Int) {
         Media(idMal: $idMal, type: ANIME) {
           id idMal averageScore meanScore popularity bannerImage
+          coverImage { color }
           nextAiringEpisode { episode airingAt }
           studios(isMain: true) { nodes { name } }
+          characters(sort: [ROLE, FAVOURITES_DESC], perPage: 10) {
+            edges {
+              role
+              node { id name { full } image { medium } }
+              voiceActors(language: JAPANESE, sort: FAVOURITES_DESC) { id name { full } }
+            }
+          }
           trailer { id site }
           relations {
             edges {
@@ -4305,8 +4418,16 @@ async function loadAniListEnrichmentForModal(anime) {
     : `query ($search: String) {
         Media(search: $search, type: ANIME) {
           id idMal averageScore meanScore popularity bannerImage
+          coverImage { color }
           nextAiringEpisode { episode airingAt }
           studios(isMain: true) { nodes { name } }
+          characters(sort: [ROLE, FAVOURITES_DESC], perPage: 10) {
+            edges {
+              role
+              node { id name { full } image { medium } }
+              voiceActors(language: JAPANESE, sort: FAVOURITES_DESC) { id name { full } }
+            }
+          }
           trailer { id site }
           relations {
             edges {
@@ -4337,7 +4458,7 @@ async function loadAniListEnrichmentForModal(anime) {
   const data = await fetchAniListGraphQL(
     gql,
     malId ? { idMal: malId } : { search: searchQuery },
-    malId ? `al_mal_${malId}` : `al_s_${searchQuery}`
+    malId ? `al_mal_v2_${malId}` : `al_s_v2_${searchQuery}`
   );
 
   if (state.currentAnime?.id !== anime.id || !data?.Media) return;
@@ -4345,10 +4466,13 @@ async function loadAniListEnrichmentForModal(anime) {
   state.currentAnimeAniList = media;
   if (!state.currentAnime.malId && media.idMal) {
     state.currentAnime.malId = media.idMal;
-    // Trigger AniSkip resolution if we just discovered MAL ID
+    // Trigger AniSkip resolution & OP/ED OSTs if we just discovered MAL ID
     const epObj = state.anilibriaEpisodes.find(e => e.ordinal === state.currentEpisode);
     if (!state.activeEpisodeSkipData?.op) resolveEpisodeSkipTimestamps(epObj);
+    if (typeof loadModalAnimeThemes === 'function') loadModalAnimeThemes(state.currentAnime);
   }
+  if (typeof applyModalAnimeTint === 'function') applyModalAnimeTint(media.coverImage?.color);
+  if (typeof renderModalCharacters === 'function') renderModalCharacters(media.characters?.edges || []);
   if (media.bannerImage && !state.currentAnime.backgroundCover) {
     state.currentAnime.backgroundCover = media.bannerImage;
     registerAnime(state.currentAnime);
@@ -4491,7 +4615,14 @@ function populateModalRichDetails(anime, fullApiData = null, aniListData = null)
   if (specEps) specEps.textContent = `${totalEps} эп. · ~${epDuration} мин`;
   if (specStudio) {
     const studioNames = aniListData?.studios?.nodes?.map(s => s.name).filter(Boolean) || [];
-    specStudio.textContent = studioNames.length ? studioNames.join(', ') : '—';
+    if (studioNames.length) {
+      specStudio.innerHTML = studioNames.slice(0, 2).map(name => {
+        const safeJs = escapeHtml(name).replace(/'/g, "\\'");
+        return `<button type="button" onclick="openStudioSpotlight('${safeJs}')" title="Показать все аниме студии ${escapeHtml(name)}" class="hover:text-brand-300 underline decoration-white/25 hover:decoration-brand-400 underline-offset-2 transition-colors cursor-pointer">${escapeHtml(name)}</button>`;
+      }).join('<span class="text-zinc-500">, </span>');
+    } else {
+      specStudio.textContent = '—';
+    }
   }
   if (specVoice) {
     const activeExt = getActiveExternalDub();
@@ -4669,32 +4800,10 @@ async function loadCommunityPulse(forceGemini = false) {
 }
 
 async function renderModalSimilarFromAniList(recNodes) {
-  const grid = document.getElementById('modalSimilarGrid');
-  const lbl = document.getElementById('modalSimilarSourceLbl');
-  if (!grid || !recNodes.length) return;
-
-  const recs = recNodes.map(n => n?.mediaRecommendation).filter(Boolean).slice(0, 4);
-  if (!recs.length) return;
-  if (lbl) lbl.textContent = 'Рекомендации AniList';
-
-  grid.innerHTML = recs.map(m => {
-    const title = m.title?.english || m.title?.romaji || 'Anime';
-    const safeTitleJs = escapeHtml(title).replace(/'/g, "\\'");
-    const score = m.averageScore ? (m.averageScore / 10).toFixed(1) : '';
-    return `
-      <div
-        onclick="openAnimeBySearchQuery('${safeTitleJs}')"
-        class="p-2.5 rounded-2xl bg-dark-800/80 hover:bg-dark-800 border border-white/10 hover:border-brand-500/50 transition-colors cursor-pointer flex items-center gap-3 group"
-      >
-        <img src="${escapeHtml(m.coverImage?.extraLarge || m.coverImage?.large || POSTER_FALLBACK_SVG)}" onerror="this.src='${POSTER_FALLBACK_SVG}'" alt="" decoding="async" class="w-12 h-16 rounded-lg object-cover shrink-0" />
-        <div class="min-w-0 flex-1 space-y-0.5">
-          <div class="text-xs font-bold text-white line-clamp-2 group-hover:text-brand-300 leading-tight">${escapeHtml(title)}</div>
-          <div class="text-[11px] text-amber-300 font-semibold tabular-nums">${score ? '★ ' + score : ''} ${m.startDate?.year || ''}</div>
-          <div class="text-[11px] text-zinc-400 truncate">${escapeHtml((m.genres || []).slice(0, 2).join(', '))}</div>
-        </div>
-      </div>
-    `;
-  }).join('');
+  state.currentSimilarRecs = Array.isArray(recNodes) ? recNodes : [];
+  if (typeof renderFilteredModalSimilar === 'function') {
+    renderFilteredModalSimilar();
+  }
 }
 
 function renderModalSimilarFallback(anime) {
@@ -6767,6 +6876,10 @@ function toggleFriendByNickname(nickname) {
 }
 
 function addFriendByExactInput() {
+  if (typeof addFriendByNicknameUniversal === 'function') {
+    addFriendByNicknameUniversal();
+    return;
+  }
   const inp = document.getElementById('friendNicknameSearchInput');
   const val = (inp?.value || '').trim();
   if (!val) { inp?.focus(); return; }
@@ -6783,6 +6896,10 @@ function addFriendByExactInput() {
 }
 
 function renderFriendsTab() {
+  if (typeof renderFriendsTabEnhanced === 'function') {
+    renderFriendsTabEnhanced();
+    return;
+  }
   syncFriendsCountBadge();
   const inp = document.getElementById('squadRoomUrlInput');
   if (inp && state.squadRoomCode && !inp.value) inp.value = state.squadRoomCode;
@@ -7432,6 +7549,8 @@ function handleAvatarFileUpload(event) {
       }
       saveUserScopedData();
       syncProfileUI();
+      if (typeof syncSocialSelfCardUI === 'function') syncSocialSelfCardUI();
+      if (typeof broadcastSocialStatusUpdate === 'function') broadcastSocialStatusUpdate();
       showToast('Аватар обновлён');
     };
     img.src = e.target.result;
@@ -8277,7 +8396,7 @@ window.addEventListener('DOMContentLoaded', () => {
 
   // Restore hash route if bookmarked
   const initialHash = (location.hash || '').replace('#', '');
-  if (['tierlist', 'calendar', 'ai', 'settings', 'profile'].includes(initialHash)) {
+  if (['tierlist', 'calendar', 'seasons', 'ai', 'settings', 'profile'].includes(initialHash)) {
     navigateTo(initialHash, false);
   }
 });

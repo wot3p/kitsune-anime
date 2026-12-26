@@ -48,7 +48,7 @@
     };
   </script>
 
-  <link rel="stylesheet" href="css/styles.css?v=2026.17" />
+  <link rel="stylesheet" href="css/styles.css?v=2026.19" />
 </head>
 <body class="min-h-screen flex flex-col font-sans selection:bg-brand-500 selection:text-white anim-60fps pb-20 lg:pb-0">
 
@@ -123,6 +123,9 @@
         </button>
         <button type="button" data-top-nav="calendar" onclick="navigateTo('calendar')" class="top-nav-pill px-3 py-2 text-[13px] font-medium text-zinc-300 hover:text-white cursor-pointer">
           Календарь
+        </button>
+        <button type="button" data-top-nav="seasons" onclick="navigateTo('seasons')" class="top-nav-pill px-3 py-2 text-[13px] font-medium text-zinc-300 hover:text-white cursor-pointer">
+          Сезоны
         </button>
         <button type="button" data-top-nav="ai" onclick="navigateTo('ai')" class="top-nav-pill px-3 py-2 text-[13px] font-medium text-zinc-300 hover:text-white cursor-pointer">
           Подбор ИИ
@@ -201,9 +204,9 @@
             data-bwignore="true"
             data-form-type="other"
             onpointerdown="unlockSearchInput(this)"
-            onfocus="unlockSearchInput(this); if(this.value.trim()) handleSearchInput(this.value);"
+            onfocus="unlockSearchInput(this); if(typeof handleSearchFocus==='function') handleSearchFocus(this.value);"
             oninput="this.dataset.userTyped='1'; handleSearchInput(this.value);"
-            onkeydown="if(event.key === 'Enter') { event.preventDefault(); handleSearchInput(this.value); } else if(event.key === 'Escape') { clearSearch(); this.blur(); }"
+            onkeydown="if(event.key === 'Enter') { event.preventDefault(); if(typeof addRecentSearch==='function') addRecentSearch(this.value); handleSearchInput(this.value); } else if(event.key === 'Escape') { clearSearch(); this.blur(); }"
             placeholder="Поиск по всей базе аниме (Наруто, Фрирен, Блич...)"
             class="w-full h-full bg-transparent text-[13px] font-medium text-white placeholder-zinc-400 outline-none"
           />
@@ -592,6 +595,18 @@
 
     <!-- КАТАЛОГ С ЖИВЫМИ ЗАПРОСАМИ К ANILIBRIA -->
     <section class="space-y-5">
+      <!-- Плашка активного фильтра по студии (при клике на студию в карточке аниме) -->
+      <div id="studioFilterBanner" class="hidden px-4 py-3 rounded-2xl bg-[#141419] border border-white/[0.12] flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <span class="px-2 py-0.5 rounded-md bg-brand-600/20 border border-brand-500/40 text-[11px] font-bold text-brand-300 uppercase tracking-wider shrink-0">Студия</span>
+          <span id="studioFilterTitle" class="font-display font-bold text-sm text-white truncate">MADHOUSE</span>
+          <span id="studioFilterCount" class="text-xs text-zinc-400 tabular-nums"></span>
+        </div>
+        <button type="button" onclick="clearStudioSpotlight()" class="px-3 py-1.5 rounded-xl bg-white/[0.08] hover:bg-white/[0.15] border border-white/12 text-xs font-semibold text-zinc-200 hover:text-white transition-colors cursor-pointer">
+          Вернуться в каталог ×
+        </button>
+      </div>
+
       <div id="catalogToolbar" class="p-1.5 rounded-2xl bg-[#111114]/90 border border-white/[0.08] flex flex-col lg:flex-row lg:items-center justify-between gap-2">
         <!-- Сегментированный переключатель вкладок каталога -->
         <div id="feedTabsTrack" class="relative inline-flex items-center gap-1 self-start overflow-x-auto max-w-full no-scrollbar" role="tablist">
@@ -766,6 +781,50 @@
     </div>
 
     <div id="calendarDaysGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+  </section>
+
+  <!-- СТРАНИЦА 3.5: СЕЗОННЫЙ ГИД (ЗИМА / ВЕСНА / ЛЕТО / ОСЕНЬ) -->
+  <section id="page-seasons" class="page-view hidden relative z-10 flex-1 max-w-[92rem] w-full mx-auto px-4 sm:px-6 py-6 space-y-6">
+    <div class="bg-dark-900 border border-white/10 rounded-3xl p-5 sm:p-7 space-y-5">
+      <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+        <div class="space-y-1">
+          <div class="text-[11px] font-mono uppercase tracking-widest text-brand-400 font-bold">Журнальная витрина премьер</div>
+          <h2 id="seasonGuideHeading" class="font-display font-black text-2xl sm:text-3xl text-white tracking-[-0.02em]">Сезонный гид · Зима 2026</h2>
+          <p id="seasonGuideStatus" class="text-xs sm:text-sm text-zinc-400">Главные новинки, продолжения и полнометражные релизы выбранного аниме-сезона.</p>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <div class="inline-flex items-center gap-1 p-1 rounded-2xl bg-dark-800 border border-white/10">
+            <button type="button" data-sg-season="WINTER" onclick="selectSeasonGuideSeason('WINTER')" class="sg-season-btn px-3.5 py-1.5 rounded-xl bg-brand-600 text-white text-xs font-bold cursor-pointer">Зима</button>
+            <button type="button" data-sg-season="SPRING" onclick="selectSeasonGuideSeason('SPRING')" class="sg-season-btn px-3.5 py-1.5 rounded-xl text-zinc-400 hover:text-white text-xs font-semibold cursor-pointer">Весна</button>
+            <button type="button" data-sg-season="SUMMER" onclick="selectSeasonGuideSeason('SUMMER')" class="sg-season-btn px-3.5 py-1.5 rounded-xl text-zinc-400 hover:text-white text-xs font-semibold cursor-pointer">Лето</button>
+            <button type="button" data-sg-season="FALL" onclick="selectSeasonGuideSeason('FALL')" class="sg-season-btn px-3.5 py-1.5 rounded-xl text-zinc-400 hover:text-white text-xs font-semibold cursor-pointer">Осень</button>
+          </div>
+          <select id="seasonGuideYearSelect" onchange="selectSeasonGuideYear(this.value)" aria-label="Год сезона" class="catalog-filter-select">
+            <option value="2026" selected>2026</option>
+            <option value="2025">2025</option>
+            <option value="2024">2024</option>
+            <option value="2023">2023</option>
+            <option value="2022">2022</option>
+            <option value="2021">2021</option>
+            <option value="2020">2020</option>
+            <option value="2019">2019</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-white/[0.08]">
+        <div class="flex flex-wrap items-center gap-1.5">
+          <button type="button" data-sg-filter="all" onclick="selectSeasonGuideFilter('all')" class="sg-filter-btn px-3 py-1.5 rounded-xl bg-white/[0.12] border border-white/20 text-white text-xs font-bold cursor-pointer">Все премьеры</button>
+          <button type="button" data-sg-filter="new" onclick="selectSeasonGuideFilter('new')" class="sg-filter-btn px-3 py-1.5 rounded-xl bg-white/[0.04] border border-white/[0.08] text-zinc-300 hover:text-white text-xs font-semibold cursor-pointer">Новые тайтлы</button>
+          <button type="button" data-sg-filter="sequel" onclick="selectSeasonGuideFilter('sequel')" class="sg-filter-btn px-3 py-1.5 rounded-xl bg-white/[0.04] border border-white/[0.08] text-zinc-300 hover:text-white text-xs font-semibold cursor-pointer">Продолжения</button>
+          <button type="button" data-sg-filter="movie" onclick="selectSeasonGuideFilter('movie')" class="sg-filter-btn px-3 py-1.5 rounded-xl bg-white/[0.04] border border-white/[0.08] text-zinc-300 hover:text-white text-xs font-semibold cursor-pointer">Фильмы</button>
+        </div>
+        <span id="seasonGuideCounter" class="text-xs font-medium text-zinc-400 tabular-nums"></span>
+      </div>
+    </div>
+
+    <div id="seasonGuideGrid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4 sm:gap-5"></div>
   </section>
 
   <!-- СТРАНИЦА 4: РЕАЛЬНЫЙ ИИ-ПОДБОР (ANILIST GRAPHQL + DIRECT GEMINI 2.5 FLASH + ANILIBRIA) -->
@@ -1314,8 +1373,9 @@
           <button type="button" id="profileTab-showcase" onclick="switchProfileTab('showcase')" class="px-4 py-2 rounded-xl bg-white/5 text-zinc-300 text-xs font-semibold cursor-pointer">
             Витрина Топ-3
           </button>
-          <button type="button" id="profileTab-friends" onclick="switchProfileTab('friends')" class="px-4 py-2 rounded-xl bg-white/5 text-zinc-300 text-xs font-semibold cursor-pointer">
-            Друзья и Squad (<span id="friendsCountBadge" class="tabular-nums">0</span>)
+          <button type="button" id="profileTab-friends" onclick="switchProfileTab('friends')" class="px-4 py-2 rounded-xl bg-white/5 text-zinc-300 text-xs font-semibold cursor-pointer inline-flex items-center gap-1.5">
+            <span>Друзья и Чат (<span id="friendsCountBadge" class="tabular-nums">0</span>)</span>
+            <span id="friendsUnreadBadge" class="hidden px-1.5 py-0.5 rounded-full bg-brand-600 text-white text-[10px] font-bold tabular-nums">0</span>
           </button>
           <button type="button" id="profileTab-auth" onclick="switchProfileTab('auth')" class="px-4 py-2 rounded-xl bg-white/5 text-zinc-300 text-xs font-semibold cursor-pointer">
             Аккаунт и бэкап
@@ -1367,19 +1427,144 @@
           </div>
         </div>
 
-        <!-- Друзья и Squad Cloud Sync (Real dpaste + PeerJS WebRTC) -->
+        <!-- Друзья, поиск по нику, аватары и живой P2P-чат -->
         <div id="profileContent-friends" class="hidden space-y-5">
-          <div class="p-5 rounded-2xl bg-dark-800/80 border border-emerald-500/35 space-y-4">
-            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div>
-                <div class="flex items-center gap-2">
-                  <span id="squadSyncDot" class="w-2 h-2 rounded-full bg-emerald-400"></span>
-                  <span id="squadSyncStatusLabel" class="text-xs font-semibold text-emerald-300">Облачный обмен профилями (dpaste + P2P WebRTC)</span>
+          <!-- Твой профиль для друзей (быстрый ник + аватар + P2P статус онлайн) -->
+          <div id="mySocialIdentityCard" class="p-4 sm:p-5 rounded-2xl bg-[#131318] border border-white/[0.11] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div class="flex items-center gap-3.5 min-w-0">
+              <button type="button" onclick="triggerAvatarFilePicker()" title="Изменить аватар" class="relative w-12 h-12 rounded-2xl bg-dark-800 border border-white/15 hover:border-brand-400 overflow-hidden shrink-0 flex items-center justify-center cursor-pointer group">
+                <span id="socialSelfAvatarSlot" class="w-full h-full flex items-center justify-center font-display font-bold text-base text-white"></span>
+                <span class="absolute inset-0 bg-black/60 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center text-[10px] font-bold text-white">Фото</span>
+              </button>
+              <div class="min-w-0 space-y-1">
+                <div class="flex flex-wrap items-center gap-2">
+                  <span id="socialSelfNickLabel" class="font-display font-bold text-sm text-white truncate">Гость</span>
+                  <span id="socialP2pStatusPill" class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-white/[0.06] border border-white/10 text-[10px] font-semibold text-zinc-300">
+                    <span id="socialP2pStatusDot" class="w-1.5 h-1.5 rounded-full bg-zinc-400"></span>
+                    <span id="socialP2pStatusText">Подключение...</span>
+                  </span>
                 </div>
-                <h3 class="font-display font-bold text-base text-white mt-1">Синхронизация с друзьями</h3>
-                <p class="text-xs text-zinc-400 mt-0.5">Создай код комнаты или живую P2P-комнату — друзья смогут в 1 клик импортировать твой профиль, витрину и тир-лист со своих устройств.</p>
+                <p class="text-[11px] text-zinc-400">Друзья могут найти тебя прямо по нику — твоя аватарка и статус подтянутся автоматически.</p>
               </div>
-              <div class="flex flex-wrap items-center gap-2 shrink-0">
+            </div>
+            <div class="flex flex-wrap items-center gap-2 shrink-0">
+              <input
+                type="text"
+                id="quickSocialNickInput"
+                maxlength="24"
+                onkeydown="if(event.key==='Enter'){ event.preventDefault(); saveQuickSocialNickname(); }"
+                placeholder="Твой ник для друзей..."
+                class="w-40 bg-dark-900 border border-white/15 focus:border-brand-500 rounded-xl px-3 py-1.5 text-xs text-white placeholder-zinc-500 outline-none"
+              />
+              <button type="button" onclick="saveQuickSocialNickname()" class="px-3 py-1.5 rounded-xl bg-white/[0.08] hover:bg-white/[0.15] border border-white/12 text-xs font-semibold text-white cursor-pointer">
+                Сохранить ник
+              </button>
+              <button type="button" onclick="copyMySocialNickname()" class="px-3 py-1.5 rounded-xl bg-brand-600 hover:bg-brand-500 text-xs font-bold text-white cursor-pointer">
+                Скопировать ник
+              </button>
+            </div>
+          </div>
+
+          <!-- Поиск и добавление друзей по нику (локально + по сети P2P) -->
+          <div class="p-5 rounded-2xl bg-dark-800/75 border border-white/10 space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h3 class="font-display font-bold text-base text-white">Добавить друга по никнейму</h3>
+                <p class="text-xs text-zinc-400 mt-0.5">Введи ник друга (работает и на одном устройстве, и между разными ПК/телефонами через P2P).</p>
+              </div>
+            </div>
+            <div class="flex flex-col sm:flex-row gap-2">
+              <input
+                type="text"
+                id="friendNicknameSearchInput"
+                oninput="renderFriendSearchResults(this.value)"
+                onkeydown="if(event.key === 'Enter') { event.preventDefault(); addFriendByExactInput(); }"
+                placeholder="Введи никнейм друга (например: Mika или @wot3p)..."
+                class="flex-1 bg-dark-900 border border-white/15 focus:border-brand-500 rounded-xl px-4 py-2.5 text-xs text-white placeholder-zinc-500 outline-none"
+              />
+              <button type="button" id="addFriendSubmitBtn" onclick="addFriendByExactInput()" class="px-5 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-500 text-white text-xs font-bold shrink-0 cursor-pointer">
+                Найти и добавить
+              </button>
+            </div>
+            <div id="registeredNicknamesHintBar" class="flex flex-wrap items-center gap-1.5 text-xs text-zinc-400"></div>
+            <div id="friendSearchResultsBox" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3"></div>
+          </div>
+
+          <!-- Мои друзья + живой личный чат (DM) -->
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+            <div id="myFriendsListCol" class="lg:col-span-12 space-y-3">
+              <div class="flex items-center justify-between gap-2">
+                <h4 class="font-display font-bold text-base text-white flex items-center gap-2">
+                  <span>Мои друзья</span>
+                  <span id="myFriendsListCounter" class="text-xs font-bold text-brand-400 tabular-nums">0</span>
+                </h4>
+                <button type="button" onclick="reconnectAllFriendsP2p()" class="px-3 py-1 rounded-lg bg-white/[0.05] hover:bg-white/[0.12] border border-white/10 text-[11px] font-semibold text-zinc-300 cursor-pointer">
+                  Обновить статусы ↻
+                </button>
+              </div>
+              <div id="myFriendsGrid" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3.5"></div>
+            </div>
+
+            <!-- Панель личной переписки с другом -->
+            <div id="friendDmPanel" class="hidden lg:col-span-7 rounded-2xl bg-[#101015] border border-white/[0.12] overflow-hidden flex flex-col">
+              <div class="px-4 py-3 bg-[#15151c] border-b border-white/[0.08] flex items-center justify-between gap-3">
+                <div class="flex items-center gap-2.5 min-w-0">
+                  <div id="dmHeaderAvatar" class="relative w-9 h-9 rounded-xl bg-dark-800 border border-white/15 overflow-hidden shrink-0 flex items-center justify-center font-display font-bold text-xs text-white"></div>
+                  <div class="min-w-0">
+                    <div id="dmHeaderNick" class="font-display font-bold text-sm text-white truncate">Друг</div>
+                    <div id="dmHeaderStatus" class="text-[11px] text-zinc-400 truncate">Офлайн</div>
+                  </div>
+                </div>
+                <div class="flex items-center gap-1.5 shrink-0">
+                  <button type="button" onclick="inviteActiveDmFriendToWatchParty()" title="Позвать смотреть аниме вместе" class="px-2.5 py-1.5 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-400/35 text-emerald-300 text-[11px] font-bold cursor-pointer">
+                    Watch Party
+                  </button>
+                  <button type="button" onclick="closeFriendDmChat()" aria-label="Закрыть чат" class="w-7 h-7 rounded-lg bg-white/[0.06] hover:bg-white/[0.14] text-zinc-300 hover:text-white flex items-center justify-center text-xs cursor-pointer">✕</button>
+                </div>
+              </div>
+
+              <div id="friendDmMessages" class="p-4 space-y-2.5 h-72 overflow-y-auto no-scrollbar bg-[#0c0c11]"></div>
+
+              <div class="px-3 py-2 border-t border-white/[0.07] bg-[#131319] space-y-2">
+                <div class="flex items-center justify-between gap-2">
+                  <div class="flex items-center gap-1">
+                    <button type="button" onclick="sendFriendDmQuickEmoji('🔥')" class="px-2 py-0.5 rounded-md hover:bg-white/10 text-xs cursor-pointer">🔥</button>
+                    <button type="button" onclick="sendFriendDmQuickEmoji('😂')" class="px-2 py-0.5 rounded-md hover:bg-white/10 text-xs cursor-pointer">😂</button>
+                    <button type="button" onclick="sendFriendDmQuickEmoji('👀')" class="px-2 py-0.5 rounded-md hover:bg-white/10 text-xs cursor-pointer">👀</button>
+                    <button type="button" onclick="sendFriendDmQuickEmoji('❤️')" class="px-2 py-0.5 rounded-md hover:bg-white/10 text-xs cursor-pointer">❤️</button>
+                    <button type="button" onclick="sendFriendDmQuickEmoji('👍')" class="px-2 py-0.5 rounded-md hover:bg-white/10 text-xs cursor-pointer">👍</button>
+                  </div>
+                  <button type="button" onclick="shareCurrentAnimeInDm()" class="px-2 py-0.5 rounded-md bg-white/[0.05] hover:bg-white/[0.12] border border-white/10 text-[10px] font-semibold text-zinc-300 cursor-pointer">
+                    + Поделиться аниме
+                  </button>
+                </div>
+                <form onsubmit="handleFriendDmSubmit(event)" class="flex items-center gap-2">
+                  <input
+                    type="text"
+                    id="friendDmInput"
+                    autocomplete="off"
+                    placeholder="Написать сообщение..."
+                    class="flex-1 bg-dark-900 border border-white/12 focus:border-brand-500 rounded-xl px-3.5 py-2 text-xs text-white placeholder-zinc-500 outline-none"
+                  />
+                  <button type="submit" class="px-4 py-2 rounded-xl bg-brand-600 hover:bg-brand-500 text-white text-xs font-bold cursor-pointer shrink-0">
+                    Отправить
+                  </button>
+                </form>
+              </div>
+            </div>
+          </div>
+
+          <!-- Облачный обмен профилями (свёрнут, чтобы не мешал друзьям и чату) -->
+          <details class="rounded-2xl bg-dark-800/60 border border-white/10 p-4">
+            <summary class="text-xs font-semibold text-zinc-300 cursor-pointer select-none flex items-center justify-between gap-2">
+              <span class="inline-flex items-center gap-2">
+                <span id="squadSyncDot" class="w-2 h-2 rounded-full bg-emerald-400"></span>
+                <span id="squadSyncStatusLabel">Обмен кодом профиля и коллекцией (dpaste + P2P)</span>
+              </span>
+              <span class="text-brand-400">Открыть</span>
+            </summary>
+            <div class="pt-4 mt-3 border-t border-white/10 space-y-3.5">
+              <div class="flex flex-wrap items-center gap-2">
                 <button type="button" onclick="createNewSquadCloudRoom()" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold cursor-pointer">
                   Опубликовать код профиля
                 </button>
@@ -1387,59 +1572,30 @@
                   Запустить P2P-комнату
                 </button>
               </div>
-            </div>
-
-            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-              <input
-                type="text"
-                id="squadRoomUrlInput"
-                placeholder="Вставь код dpaste, P2P ID или KITSUNE-код друга..."
-                class="sm:col-span-2 bg-dark-900 border border-white/15 focus:border-emerald-400 rounded-xl px-3.5 py-2 text-xs font-mono text-white outline-none"
-              />
-              <div class="flex gap-2">
-                <button type="button" onclick="connectToSquadRoom()" class="flex-1 py-2 rounded-xl bg-brand-600 hover:bg-brand-500 text-white text-xs font-bold cursor-pointer">
-                  Подключить
-                </button>
-                <button type="button" onclick="copySquadInviteCode()" class="px-3 py-2 rounded-xl bg-dark-900 border border-white/15 text-xs font-semibold text-zinc-200 hover:bg-white/10 cursor-pointer">
-                  Копировать
-                </button>
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                <input
+                  type="text"
+                  id="squadRoomUrlInput"
+                  placeholder="Вставь код dpaste, P2P ID или KITSUNE-код друга..."
+                  class="sm:col-span-2 bg-dark-900 border border-white/15 focus:border-emerald-400 rounded-xl px-3.5 py-2 text-xs font-mono text-white outline-none"
+                />
+                <div class="flex gap-2">
+                  <button type="button" onclick="connectToSquadRoom()" class="flex-1 py-2 rounded-xl bg-brand-600 hover:bg-brand-500 text-white text-xs font-bold cursor-pointer">
+                    Подключить
+                  </button>
+                  <button type="button" onclick="copySquadInviteCode()" class="px-3 py-2 rounded-xl bg-dark-900 border border-white/15 text-xs font-semibold text-zinc-200 hover:bg-white/10 cursor-pointer">
+                    Копировать
+                  </button>
+                </div>
+              </div>
+              <div class="space-y-1.5 pt-2 border-t border-white/10">
+                <div class="text-xs font-semibold text-zinc-400">Лента событий комнаты</div>
+                <div id="squadActivityFeedBox" class="space-y-1.5 max-h-36 overflow-y-auto pr-1 text-xs text-zinc-300">
+                  <div class="text-xs text-zinc-500">Опубликуй свой код или вставь код друга, чтобы синхронизировать списки.</div>
+                </div>
               </div>
             </div>
-
-            <div class="space-y-1.5 pt-2 border-t border-white/10">
-              <div class="text-xs font-semibold text-zinc-400">Лента событий комнаты</div>
-              <div id="squadActivityFeedBox" class="space-y-1.5 max-h-40 overflow-y-auto pr-1 text-xs text-zinc-300">
-                <div class="text-xs text-zinc-500">Опубликуй свой код или вставь код друга, чтобы синхронизировать списки.</div>
-              </div>
-            </div>
-          </div>
-
-          <div class="p-5 rounded-2xl bg-dark-800/75 border border-white/10 space-y-4">
-            <h3 class="font-display font-bold text-base text-white">Поиск друзей по никнейму</h3>
-            <div class="flex flex-col sm:flex-row gap-2">
-              <input
-                type="text"
-                id="friendNicknameSearchInput"
-                oninput="renderFriendSearchResults(this.value)"
-                onkeydown="if(event.key === 'Enter') { event.preventDefault(); addFriendByExactInput(); }"
-                placeholder="Введи никнейм..."
-                class="flex-1 bg-dark-900 border border-white/15 focus:border-brand-500 rounded-xl px-4 py-2.5 text-xs text-white placeholder-zinc-500 outline-none"
-              />
-              <button type="button" onclick="addFriendByExactInput()" class="px-5 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-500 text-white text-xs font-bold shrink-0 cursor-pointer">
-                Добавить по нику
-              </button>
-            </div>
-            <div id="registeredNicknamesHintBar" class="flex flex-wrap items-center gap-1.5 text-xs text-zinc-400"></div>
-            <div id="friendSearchResultsBox" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3"></div>
-          </div>
-
-          <div class="space-y-3">
-            <h4 class="font-display font-bold text-base text-white flex items-center gap-2">
-              <span>Мои друзья</span>
-              <span id="myFriendsListCounter" class="text-xs font-bold text-brand-400 tabular-nums">0</span>
-            </h4>
-            <div id="myFriendsGrid" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3.5"></div>
-          </div>
+          </details>
         </div>
 
         <!-- Аккаунт и резервное копирование -->
@@ -1569,6 +1725,9 @@
         </div>
       </div>
 
+      <!-- ОСНОВНАЯ СЦЕНА ПЛЕЕРА: СЛЕВА ВИДЕО, СПРАВА ОТДЕЛЬНЫЙ ЧАТ WATCH PARTY (ПРИ СОВМЕСТНОМ ПРОСМОТРЕ) -->
+      <div id="playerMainStage" class="flex flex-col lg:flex-row bg-black border-b border-white/10">
+        <div id="playerVideoCol" class="min-w-0 flex-1 flex flex-col">
       <!-- Видео-контейнер -->
       <div
         id="playerVideoContainer"
@@ -1763,6 +1922,9 @@
         <div id="playerHudFeedback" class="hidden pointer-events-none absolute inset-0 flex items-center justify-center z-30">
           <div id="playerHudText" class="px-5 py-2.5 rounded-2xl bg-[#09090d]/90 border border-white/15 text-white font-display font-bold text-sm sm:text-base shadow-2xl"></div>
         </div>
+
+        <!-- Плавающие реакции Watch Party поверх видео (не мешают просмотру) -->
+        <div id="watchPartyReactionsLayer" class="pointer-events-none absolute inset-0 overflow-hidden z-30"></div>
       </div>
 
       <!-- ФИРМЕННАЯ ПАНЕЛЬ УПРАВЛЕНИЯ KITSUNE ДЛЯ ПЛЕЕРА KODIK (ANIDUB И ДР. ОЗВУЧКИ) -->
@@ -1824,8 +1986,83 @@
           </div>
         </div>
       </div>
+        </div><!-- /playerVideoCol -->
 
-      <!-- Панель выбора озвучки, управления скипом, хоткеями и статусом -->
+        <!-- ОТДЕЛЬНАЯ ПРАВАЯ ПАНЕЛЬ WATCH PARTY (ЧАТ СПРАВА ОТ ПЛЕЕРА) -->
+        <aside id="watchPartyBar" class="hidden wp-side-chat-pane w-full lg:w-[340px] xl:w-[375px] shrink-0 bg-[#0b0d13] border-t lg:border-t-0 lg:border-l border-white/10 flex flex-col">
+          <!-- Шапка комнаты -->
+          <div class="px-3.5 py-2.5 bg-[#10131b] border-b border-white/[0.08] flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2 min-w-0">
+              <span id="watchPartyDot" class="w-2 h-2 rounded-full bg-zinc-400 shrink-0"></span>
+              <span class="font-display font-bold text-xs text-white truncate">Watch Party</span>
+              <span id="watchPartyPeersBadge" class="hidden px-1.5 py-0.5 rounded-md bg-emerald-500/20 text-emerald-300 text-[10px] font-bold tabular-nums shrink-0">1</span>
+            </div>
+            <div class="flex items-center gap-1 shrink-0">
+              <button type="button" id="watchPartyLeaveBtn" onclick="leaveWatchPartyRoom()" class="hidden px-2 py-1 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 text-[10px] font-bold cursor-pointer">Выйти</button>
+              <button type="button" onclick="toggleWatchPartyBar()" title="Скрыть чат" aria-label="Скрыть панель Watch Party" class="w-6 h-6 rounded-lg bg-white/[0.06] hover:bg-white/[0.14] text-zinc-300 hover:text-white flex items-center justify-center text-xs cursor-pointer">✕</button>
+            </div>
+          </div>
+
+          <!-- Управление комнатой и приглашение друзей -->
+          <div class="p-3 border-b border-white/[0.08] bg-[#0e1017] space-y-2">
+            <div class="flex items-center gap-1.5">
+              <button type="button" onclick="createWatchPartyRoom()" class="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-bold cursor-pointer shrink-0">Создать</button>
+              <input
+                type="text"
+                id="watchPartyCodeInput"
+                placeholder="Код WP:..."
+                class="flex-1 min-w-0 bg-dark-900 border border-white/12 focus:border-emerald-400 rounded-lg px-2.5 py-1.5 text-[11px] font-mono text-white outline-none"
+              />
+              <button type="button" onclick="joinWatchPartyRoom()" class="px-2.5 py-1.5 rounded-lg bg-brand-600 hover:bg-brand-500 text-white text-[11px] font-bold cursor-pointer shrink-0">Войти</button>
+              <button type="button" onclick="copyWatchPartyCode()" title="Скопировать код комнаты" class="px-2 py-1.5 rounded-lg bg-white/[0.07] hover:bg-white/[0.14] text-zinc-200 text-[11px] font-semibold cursor-pointer shrink-0">Коп.</button>
+            </div>
+            <select
+              id="watchPartyInviteFriendSelect"
+              onchange="if(this.value){ inviteFriendToActiveWatchParty(this.value); this.value=''; }"
+              aria-label="Позвать друга в комнату"
+              class="hidden w-full bg-dark-900 border border-emerald-400/30 rounded-lg px-2.5 py-1.5 text-[11px] font-semibold text-emerald-200 outline-none cursor-pointer"
+            >
+              <option value="">+ Позвать друга из списка...</option>
+            </select>
+            <!-- Участники комнаты с реальными аватарками -->
+            <div id="watchPartyMembersRow" class="hidden flex flex-wrap items-center gap-1.5"></div>
+            <div id="watchPartyStatusText" class="text-[10px] text-zinc-400 leading-snug">Создай комнату или вставь код друга для синхронного просмотра и чата.</div>
+          </div>
+
+          <!-- Живой чат комнаты -->
+          <div id="watchPartyChatMessages" class="flex-1 p-3 space-y-2.5 overflow-y-auto no-scrollbar text-xs min-h-[220px] max-h-[380px] lg:max-h-none bg-[#090b10]">
+            <div class="text-[11px] text-zinc-500 text-center py-6 px-3 leading-relaxed">Чат комнаты готов. Создай комнату или войди по коду друга — переписка и реакции идут прямо рядом с видео.</div>
+          </div>
+
+          <!-- Реакции + поле ввода сообщения -->
+          <div class="p-2.5 border-t border-white/[0.08] bg-[#10131b] space-y-2 shrink-0">
+            <div class="flex items-center justify-between gap-1">
+              <div class="flex items-center gap-0.5">
+                <button type="button" onclick="sendWatchPartyReaction('🔥')" title="Реакция 🔥" class="w-7 h-7 rounded-lg hover:bg-white/10 flex items-center justify-center text-sm cursor-pointer">🔥</button>
+                <button type="button" onclick="sendWatchPartyReaction('😂')" title="Реакция 😂" class="w-7 h-7 rounded-lg hover:bg-white/10 flex items-center justify-center text-sm cursor-pointer">😂</button>
+                <button type="button" onclick="sendWatchPartyReaction('😱')" title="Реакция 😱" class="w-7 h-7 rounded-lg hover:bg-white/10 flex items-center justify-center text-sm cursor-pointer">😱</button>
+                <button type="button" onclick="sendWatchPartyReaction('😭')" title="Реакция 😭" class="w-7 h-7 rounded-lg hover:bg-white/10 flex items-center justify-center text-sm cursor-pointer">😭</button>
+                <button type="button" onclick="sendWatchPartyReaction('❤️')" title="Реакция ❤️" class="w-7 h-7 rounded-lg hover:bg-white/10 flex items-center justify-center text-sm cursor-pointer">❤️</button>
+              </div>
+              <span class="text-[10px] text-zinc-500 font-mono">WebRTC P2P</span>
+            </div>
+            <form onsubmit="handleWatchPartyChatSubmit(event)" class="flex items-center gap-1.5">
+              <input
+                type="text"
+                id="watchPartyChatInput"
+                autocomplete="off"
+                placeholder="Написать в чат..."
+                class="flex-1 min-w-0 bg-dark-900 border border-white/12 focus:border-emerald-400 rounded-xl px-3 py-2 text-xs text-white placeholder-zinc-500 outline-none"
+              />
+              <button type="submit" class="px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold cursor-pointer shrink-0">
+                →
+              </button>
+            </form>
+          </div>
+        </aside>
+      </div><!-- /playerMainStage -->
+
+      <!-- Панель выбора озвучки, управления скипом, хоткеями и статусом (внизу под плеером и чатом) -->
       <div id="playerDetailsBody" class="p-4 sm:p-6 space-y-5">
         <!-- Переключатель озвучек: AniLibria HLS / AniDUB / Другие студии -->
         <div id="voiceoverBar" class="flex flex-wrap items-center justify-between gap-2.5 pb-3.5 border-b border-white/[0.08]">
@@ -1856,32 +2093,6 @@
             </select>
           </div>
           <span id="voiceSourceHint" class="text-[11px] text-zinc-400">Прямой поток AniLibria HLS</span>
-        </div>
-
-        <!-- ПАНЕЛЬ СОВМЕСТНОГО ПРОСМОТРА (WATCH PARTY P2P WEBRTC) -->
-        <div id="watchPartyBar" class="hidden p-3.5 rounded-2xl bg-emerald-500/[0.08] border border-emerald-500/30 space-y-2.5">
-          <div class="flex flex-wrap items-center justify-between gap-2">
-            <div class="flex items-center gap-2">
-              <span id="watchPartyDot" class="w-2 h-2 rounded-full bg-zinc-400"></span>
-              <span class="text-xs font-bold text-white">Watch Party · Синхронный просмотр P2P</span>
-              <span id="watchPartyPeersBadge" class="hidden px-2 py-0.5 rounded-md bg-emerald-500/20 text-emerald-300 text-[11px] font-bold tabular-nums">Участников: 1</span>
-            </div>
-            <button type="button" id="watchPartyLeaveBtn" onclick="leaveWatchPartyRoom()" class="hidden px-2.5 py-1 rounded-lg bg-rose-500/20 hover:bg-rose-500/30 text-rose-300 text-xs font-semibold cursor-pointer">Отключиться</button>
-          </div>
-
-          <div class="flex flex-wrap items-center gap-2">
-            <button type="button" onclick="createWatchPartyRoom()" class="px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold cursor-pointer">Создать комнату</button>
-            <input
-              type="text"
-              id="watchPartyCodeInput"
-              placeholder="Вставь код комнаты (WP:...) или создай свою"
-              class="flex-1 min-w-[200px] bg-dark-900 border border-white/15 focus:border-emerald-400 rounded-xl px-3 py-1.5 text-xs font-mono text-white outline-none"
-            />
-            <button type="button" onclick="joinWatchPartyRoom()" class="px-3.5 py-1.5 rounded-xl bg-brand-600 hover:bg-brand-500 text-white text-xs font-bold cursor-pointer">Войти</button>
-            <button type="button" onclick="copyWatchPartyCode()" class="px-3 py-1.5 rounded-xl bg-white/[0.08] hover:bg-white/[0.14] text-zinc-200 text-xs font-semibold cursor-pointer">Копировать</button>
-          </div>
-
-          <div id="watchPartyStatusText" class="text-[11px] text-zinc-300">Синхронизирует Play, Pause, перемотку и смену серий напрямую между друзьями (WebRTC).</div>
         </div>
 
         <div class="flex flex-wrap items-center justify-between gap-3">
@@ -1961,6 +2172,9 @@
                 <button type="button" onclick="scrollEpisodesCarousel(-1); this.blur();" aria-label="Предыдущие серии" class="w-7 h-7 rounded-lg bg-white/[0.05] hover:bg-white/[0.12] border border-white/10 text-zinc-300 hover:text-white flex items-center justify-center text-xs cursor-pointer">←</button>
                 <button type="button" onclick="scrollEpisodesCarousel(1); this.blur();" aria-label="Следующие серии" class="w-7 h-7 rounded-lg bg-white/[0.05] hover:bg-white/[0.12] border border-white/10 text-zinc-300 hover:text-white flex items-center justify-center text-xs cursor-pointer">→</button>
               </div>
+              <button type="button" id="epHideFillersBtn" onclick="toggleHideFillers(); this.blur();" class="hidden h-7 px-2.5 rounded-lg bg-amber-500/12 hover:bg-amber-500/22 border border-amber-400/30 text-amber-200 text-[11px] font-semibold transition-colors cursor-pointer">
+                Скрыть филлеры
+              </button>
               <button type="button" id="epMarkModeBtn" onclick="toggleEpisodeMarkMode(); this.blur();" class="h-7 px-2.5 rounded-lg bg-dark-800 hover:bg-white/10 border border-white/10 text-zinc-300 text-[11px] font-semibold transition-colors cursor-pointer">
                 Отметить серии
               </button>
@@ -2059,6 +2273,36 @@
             </div>
           </div>
 
+          <!-- Опенинги и Эндинги (Реальный OST-плеер AnisongDB) -->
+          <div id="modalThemesSection" class="hidden space-y-3 pt-2 border-t border-white/10">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="flex items-baseline gap-2.5">
+                <h4 class="font-display font-bold text-base text-white">Опенинги и Эндинги (OST)</h4>
+                <span id="modalThemesCount" class="text-xs text-zinc-400 tabular-nums"></span>
+              </div>
+              <button type="button" id="modalOstStopBtn" onclick="stopModalOstPlayback()" class="hidden px-2.5 py-1 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 border border-rose-400/30 text-rose-300 text-[11px] font-bold cursor-pointer">
+                Остановить трек ■
+              </button>
+            </div>
+            <div id="modalOstVideoWrap" class="hidden rounded-2xl overflow-hidden bg-black border border-white/12 max-w-xl">
+              <video id="modalOstVideo" controls playsinline class="w-full aspect-video bg-black"></video>
+            </div>
+            <audio id="modalOstAudio" preload="none" class="hidden"></audio>
+            <div id="modalThemesList" class="grid grid-cols-1 sm:grid-cols-2 gap-2"></div>
+          </div>
+
+          <!-- Персонажи и сэйю (AniList) -->
+          <div id="modalCharactersSection" class="hidden space-y-3 pt-2 border-t border-white/10">
+            <div class="flex items-center justify-between gap-2">
+              <h4 class="font-display font-bold text-base text-white">Персонажи и сэйю</h4>
+              <div class="hidden sm:flex items-center gap-1">
+                <button type="button" onclick="scrollCharactersTrack(-1)" aria-label="Назад" class="w-7 h-7 rounded-lg bg-white/[0.05] hover:bg-white/[0.12] border border-white/10 text-zinc-300 text-xs flex items-center justify-center cursor-pointer">←</button>
+                <button type="button" onclick="scrollCharactersTrack(1)" aria-label="Вперёд" class="w-7 h-7 rounded-lg bg-white/[0.05] hover:bg-white/[0.12] border border-white/10 text-zinc-300 text-xs flex items-center justify-center cursor-pointer">→</button>
+              </div>
+            </div>
+            <div id="modalCharactersTrack" class="flex items-stretch gap-2.5 overflow-x-auto pb-1 no-scrollbar"></div>
+          </div>
+
           <!-- Сезоны и хронология -->
           <div class="space-y-3 pt-2 border-t border-white/10">
             <div class="flex flex-wrap items-center justify-between gap-2">
@@ -2071,11 +2315,16 @@
             <div id="modalFranchiseGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3"></div>
           </div>
 
-          <!-- Похожие тайтлы (реальные рекомендации AniList + AniLibria) -->
+          <!-- Похожие тайтлы (реальные рекомендации AniList + умная фильтрация просмотренного) -->
           <div class="space-y-3 pt-2 border-t border-white/10">
-            <div class="flex items-center justify-between">
+            <div class="flex flex-wrap items-center justify-between gap-2">
               <h4 class="font-display font-bold text-base text-white">Похожие по духу</h4>
-              <span id="modalSimilarSourceLbl" class="text-xs text-zinc-400">Рекомендации зрителей</span>
+              <div class="flex items-center gap-2">
+                <button type="button" id="similarHideSeenBtn" onclick="toggleSimilarHideSeen()" class="hidden px-2.5 py-1 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-[11px] font-semibold text-zinc-300 cursor-pointer">
+                  Без просмотренных
+                </button>
+                <span id="modalSimilarSourceLbl" class="text-xs text-zinc-400">Рекомендации зрителей</span>
+              </div>
             </div>
             <div id="modalSimilarGrid" class="grid grid-cols-2 sm:grid-cols-4 gap-3"></div>
           </div>
@@ -2221,6 +2470,14 @@
     </div>
   </div>
 
+  <!-- Плавающая Quick-Peek карточка при удержании курсора на постере каталога -->
+  <div
+    id="cardQuickPeekPopover"
+    onmouseenter="keepCardQuickPeekOpen()"
+    onmouseleave="hideCardQuickPeek()"
+    aria-hidden="true"
+  ></div>
+
   <!-- Кнопка «Наверх» при глубоком скролле каталога -->
   <button
     type="button"
@@ -2256,8 +2513,8 @@
     </div>
   </footer>
 
-  <script src="js/themes.js?v=2026.17"></script>
-  <script src="js/app.js?v=2026.17"></script>
-  <script src="js/cinema-pro.js?v=2026.17"></script>
+  <script src="js/themes.js?v=2026.19"></script>
+  <script src="js/app.js?v=2026.19"></script>
+  <script src="js/cinema-pro.js?v=2026.19"></script>
 </body>
 </html>
