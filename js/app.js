@@ -5855,8 +5855,8 @@ function syncProfileUI() {
   const u = state.user;
   const frame = state.siteSettings.avatarFrame || '';
   const avatarSrc = state.customAvatar || u?.avatar || '';
-  const defaultFoxSvg = `<svg class="w-4 h-4" viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="4.5" stroke-linejoin="round"><path d="M12 12 L24 25 L32 23 L40 25 L52 12 L48 37 L32 54 L16 37 Z"/></svg>`;
-  const bigDefaultFoxSvg = `<svg class="w-8 h-8" viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="4.5" stroke-linejoin="round"><path d="M12 12 L24 25 L32 23 L40 25 L52 12 L48 37 L32 54 L16 37 Z"/></svg>`;
+  const defaultFoxSvg = `<img src="assets/kitsune-kamon.png?v=2026.8" alt="" class="w-5 h-5 object-contain" />`;
+  const bigDefaultFoxSvg = `<img src="assets/kitsune-kamon.png?v=2026.8" alt="" class="w-11 h-11 object-contain" />`;
 
   const headerName = document.getElementById('headerProfileName');
   const headerAvatar = document.getElementById('headerAvatarCircle');
@@ -5875,7 +5875,7 @@ function syncProfileUI() {
     headerAvatar.innerHTML = avatarSrc ? `<img src="${escapeHtml(avatarSrc)}" alt="" class="w-full h-full object-cover" />` : (u ? escapeHtml(u.name.slice(0, 1).toUpperCase()) : defaultFoxSvg);
   }
   if (bigAvatar) {
-    bigAvatar.className = `w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-brand-600 text-white flex items-center justify-center font-display font-black text-2xl overflow-hidden cursor-pointer shadow-xl transition-transform group-hover:scale-105 ${frame}`;
+    bigAvatar.className = `w-16 h-16 sm:w-20 sm:h-20 rounded-2xl ${avatarSrc || u ? 'bg-brand-600' : 'bg-[#18181c] border border-white/12'} text-white flex items-center justify-center font-display font-black text-2xl overflow-hidden cursor-pointer shadow-xl transition-transform group-hover:scale-105 ${frame}`;
     bigAvatar.innerHTML = avatarSrc ? `<img src="${escapeHtml(avatarSrc)}" alt="" class="w-full h-full object-cover" />` : (u ? escapeHtml(u.name.slice(0, 1).toUpperCase()) : bigDefaultFoxSvg);
   }
   if (resetAvatarBtn) resetAvatarBtn.classList.toggle('hidden', !avatarSrc);
@@ -6340,6 +6340,7 @@ function applySeasonTheme(season, notify = true) {
   persistSiteSettings();
 
   const brandTitle = document.getElementById('headerBrandTitle');
+  const headerKamonImg = document.getElementById('headerKamonImg');
   const headerFoxSvg = document.getElementById('headerFoxSvg');
   const headerBadge = document.getElementById('headerThemeBadge');
   const activeDesignBadge = document.getElementById('activeDesignBadge');
@@ -6349,11 +6350,13 @@ function applySeasonTheme(season, notify = true) {
     brandTitle.textContent = season === 'netflix' ? 'NETFLIX' : season === 'crunchyroll' ? 'crunchyroll' : theme.isCat ? 'NEKO' : 'KITSUNE';
   }
   if (watermark) watermark.textContent = theme.watermark || '狐 // KITSUNE';
+  const useCustomThemeSvg = season === 'netflix' || season === 'crunchyroll' || Boolean(theme.isCat);
+  if (headerKamonImg) headerKamonImg.classList.toggle('hidden', useCustomThemeSvg);
   if (headerFoxSvg) {
+    headerFoxSvg.classList.toggle('hidden', !useCustomThemeSvg);
     if (season === 'netflix') headerFoxSvg.innerHTML = `<path d="M16 10 H27 L39 40 V10 H48 V54 H37 L25 24 V54 H16 Z" fill="currentColor"/>`;
     else if (season === 'crunchyroll') headerFoxSvg.innerHTML = `<path d="M32 8 A24 24 0 1 1 10 40 A19 19 0 1 0 36 14 Z" fill="currentColor"/><circle cx="35" cy="35" r="12" fill="currentColor"/><circle cx="28" cy="28" r="4" fill="#f47521"/>`;
     else if (theme.isCat) headerFoxSvg.innerHTML = `<path d="M14 26 L18 12 L27 21 Q32 19 37 21 L46 12 L50 26 Q54 38 46 47 Q32 54 18 47 Q10 38 14 26 Z" stroke="currentColor" stroke-width="4.5" stroke-linejoin="round"/><circle cx="25" cy="34" r="2.6" fill="currentColor"/><circle cx="39" cy="34" r="2.6" fill="currentColor"/>`;
-    else headerFoxSvg.innerHTML = `<path d="M12 12 L24 25 L32 23 L40 25 L52 12 L48 37 L32 54 L16 37 Z" stroke="currentColor" stroke-width="4.5" stroke-linejoin="round" /><path d="M22 35 L28 37 M42 35 L36 37" stroke="currentColor" stroke-width="4" stroke-linecap="round" /><path d="M10 31 L17 33 M54 31 L47 33" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" opacity="0.65" />`;
   }
   if (headerBadge) headerBadge.textContent = theme.short;
   if (activeDesignBadge) activeDesignBadge.textContent = theme.name;

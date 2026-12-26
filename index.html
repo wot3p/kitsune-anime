@@ -4,7 +4,10 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>KITSUNE // ANIME — Премиальный кинотеатр и коллекция аниме</title>
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='18' fill='%2307080c'/%3E%3Cpath d='M14 14 L25 26 L32 24 L39 26 L50 14 L47 36 L32 52 L17 36 Z' fill='none' stroke='%23f43f5e' stroke-width='4' stroke-linejoin='round'/%3E%3Cpath d='M23 34 L28 36 M41 34 L36 37' stroke='%23f43f5e' stroke-width='3.5' stroke-linecap='round'/%3E%3C/svg%3E" />
+  <link rel="icon" type="image/png" sizes="64x64" href="assets/favicon-64.png?v=2026.8" />
+  <link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32.png?v=2026.8" />
+  <link rel="shortcut icon" href="favicon.ico?v=2026.8" />
+  <link rel="apple-touch-icon" sizes="180x180" href="assets/apple-touch-icon.png?v=2026.8" />
 
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -45,7 +48,7 @@
     };
   </script>
 
-  <link rel="stylesheet" href="css/styles.css?v=2026.7" />
+  <link rel="stylesheet" href="css/styles.css?v=2026.8" />
 </head>
 <body class="min-h-screen flex flex-col font-sans selection:bg-brand-500 selection:text-white anim-60fps pb-20 lg:pb-0">
 
@@ -83,11 +86,10 @@
       <!-- Бренд -->
       <div class="flex items-center gap-3 shrink-0">
         <a href="#home" onclick="navigateTo('home'); return false;" class="flex items-center gap-2.5 group">
-          <div id="headerLogoBox" class="w-9 h-9 rounded-xl bg-white/[0.06] border border-white/10 group-hover:border-brand-500/60 flex items-center justify-center transition-colors">
-            <svg id="headerFoxSvg" class="w-5 h-5 text-brand-500 transition-transform duration-300 group-hover:scale-110" viewBox="0 0 64 64" fill="none">
+          <div id="headerLogoBox" class="w-9 h-9 rounded-full bg-[#111114] border border-white/12 group-hover:border-white/30 flex items-center justify-center p-1 transition-colors overflow-hidden">
+            <img id="headerKamonImg" src="assets/kitsune-kamon.png?v=2026.8" alt="KITSUNE" class="w-full h-full object-contain transition-transform duration-300 group-hover:scale-110" />
+            <svg id="headerFoxSvg" class="hidden w-5 h-5 text-brand-500 transition-transform duration-300 group-hover:scale-110" viewBox="0 0 64 64" fill="none">
               <path d="M12 12 L24 25 L32 23 L40 25 L52 12 L48 37 L32 54 L16 37 Z" stroke="currentColor" stroke-width="4.5" stroke-linejoin="round" />
-              <path d="M22 35 L28 37 M42 35 L36 37" stroke="currentColor" stroke-width="4" stroke-linecap="round" />
-              <path d="M10 31 L17 33 M54 31 L47 33" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" opacity="0.65" />
             </svg>
           </div>
           <div class="leading-none flex items-baseline gap-1">
@@ -1108,9 +1110,9 @@
               id="profileBigAvatar"
               onclick="triggerAvatarFilePicker()"
               title="Выбрать аватар с компьютера"
-              class="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-brand-600 text-white flex items-center justify-center font-display font-black text-2xl overflow-hidden cursor-pointer shadow-xl transition-transform group-hover:scale-105"
+              class="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-[#18181c] border border-white/12 text-white flex items-center justify-center font-display font-black text-2xl overflow-hidden cursor-pointer shadow-xl transition-transform group-hover:scale-105"
             >
-              <svg class="w-8 h-8" viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="4.5" stroke-linejoin="round"><path d="M12 12 L24 25 L32 23 L40 25 L52 12 L48 37 L32 54 L16 37 Z"/></svg>
+              <img src="assets/kitsune-kamon.png?v=2026.8" alt="KITSUNE" class="w-11 h-11 object-contain" />
             </div>
             <button
               type="button"
@@ -1567,8 +1569,8 @@
 
         <!-- Фирменная шторка загрузки KITSUNE для плеера Kodik (убирает вспышки и чужой прелоадер) -->
         <div id="kodikLoadingCurtain" class="hidden pointer-events-none absolute inset-0 z-25 bg-[#06070b]/95 flex flex-col items-center justify-center gap-3 p-4 text-center transition-opacity duration-300">
-          <div class="w-11 h-11 rounded-2xl bg-brand-600/20 border border-brand-500/45 text-brand-400 flex items-center justify-center">
-            <svg class="w-6 h-6" viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="4.5" stroke-linejoin="round"><path d="M12 12 L24 25 L32 23 L40 25 L52 12 L48 37 L32 54 L16 37 Z"/></svg>
+          <div class="w-12 h-12 rounded-full bg-[#111114] border border-white/15 p-1.5 flex items-center justify-center">
+            <img src="assets/kitsune-kamon.png?v=2026.8" alt="KITSUNE" class="w-full h-full object-contain" />
           </div>
           <div id="kodikCurtainText" class="text-xs sm:text-sm font-display font-bold text-white">Подключаем озвучку AniDUB...</div>
           <div class="w-36 h-1 rounded-full bg-white/10 overflow-hidden"><div class="h-full w-1/2 bg-brand-500 animate-pulse rounded-full"></div></div>
@@ -2097,8 +2099,8 @@
     </div>
   </footer>
 
-  <script src="js/themes.js?v=2026.7"></script>
-  <script src="js/app.js?v=2026.7"></script>
-  <script src="js/cinema-pro.js?v=2026.7"></script>
+  <script src="js/themes.js?v=2026.8"></script>
+  <script src="js/app.js?v=2026.8"></script>
+  <script src="js/cinema-pro.js?v=2026.8"></script>
 </body>
 </html>
