@@ -1452,12 +1452,31 @@ function handleSearchInput(query) {
   }, 240);
 }
 
+function unlockSearchInput(el) {
+  if (!el) return;
+  if (el.hasAttribute('readonly')) el.removeAttribute('readonly');
+}
+
+function purgeBrowserAutofillFromSearch() {
+  const inp = document.getElementById('searchInput');
+  if (!inp) return;
+  if (document.activeElement !== inp && inp.dataset.userTyped !== '1' && inp.value) {
+    inp.value = '';
+    document.getElementById('clearSearchBtn')?.classList.add('hidden');
+    document.getElementById('searchHotkeyHint')?.classList.remove('hidden');
+    document.getElementById('liveSearchDropdown')?.classList.add('hidden');
+  }
+}
+
 function clearSearch() {
   const inp = document.getElementById('searchInput');
   const dd = document.getElementById('liveSearchDropdown');
   const btn = document.getElementById('clearSearchBtn');
   const hotkeyHint = document.getElementById('searchHotkeyHint');
-  if (inp) inp.value = '';
+  if (inp) {
+    inp.value = '';
+    delete inp.dataset.userTyped;
+  }
   if (dd) dd.classList.add('hidden');
   if (btn) btn.classList.add('hidden');
   if (hotkeyHint) hotkeyHint.classList.remove('hidden');
@@ -2977,7 +2996,7 @@ window.addEventListener('keydown', (e) => {
     if (e.key === '/') {
       e.preventDefault();
       const inp = document.getElementById('searchInput');
-      if (inp) { inp.focus(); inp.select(); }
+      if (inp) { unlockSearchInput(inp); inp.focus(); inp.select(); }
     }
     return;
   }
@@ -6398,6 +6417,12 @@ window.addEventListener('DOMContentLoaded', () => {
   // Live API hydration (genres + catalog)
   loadAniLibriaGenres();
   fetchAniLibriaCatalog(1, false);
+
+  // Guard against aggressive browser password-manager autofill injecting email into #searchInput
+  purgeBrowserAutofillFromSearch();
+  setTimeout(purgeBrowserAutofillFromSearch, 250);
+  setTimeout(purgeBrowserAutofillFromSearch, 900);
+  window.addEventListener('pageshow', purgeBrowserAutofillFromSearch);
 
   // Sync GPU sliding tab pills on initial render, font load, and resize
   const syncActiveSlidingPills = () => {

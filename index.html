@@ -45,7 +45,7 @@
     };
   </script>
 
-  <link rel="stylesheet" href="css/styles.css?v=2026.3" />
+  <link rel="stylesheet" href="css/styles.css?v=2026.4" />
 </head>
 <body class="min-h-screen flex flex-col font-sans selection:bg-brand-500 selection:text-white anim-60fps pb-20 lg:pb-0">
 
@@ -128,9 +128,9 @@
       </nav>
 
       <!-- Поиск -->
-      <div class="relative flex-1 min-w-0 max-w-xl mx-0.5 sm:mx-1">
+      <div role="search" class="relative flex-1 min-w-0 max-w-xl mx-0.5 sm:mx-1">
         <div
-          onclick="document.getElementById('searchInput')?.focus()"
+          onclick="const si = document.getElementById('searchInput'); if(si){ unlockSearchInput(si); si.focus(); }"
           class="relative flex items-center w-full h-10 rounded-xl bg-white/[0.05] hover:bg-white/[0.08] border border-white/10 focus-within:border-brand-500/70 focus-within:bg-dark-900 transition-colors cursor-text px-3.5 gap-2.5"
         >
           <svg class="w-4 h-4 text-zinc-400 shrink-0 pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -139,10 +139,20 @@
 
           <input
             id="searchInput"
-            type="text"
+            name="kitsune_anime_search_q"
+            type="search"
+            readonly
             autocomplete="off"
-            oninput="handleSearchInput(this.value)"
-            onfocus="handleSearchInput(this.value)"
+            autocorrect="off"
+            autocapitalize="off"
+            spellcheck="false"
+            data-lpignore="true"
+            data-1p-ignore="true"
+            data-bwignore="true"
+            data-form-type="other"
+            onpointerdown="unlockSearchInput(this)"
+            onfocus="unlockSearchInput(this); if(this.value.trim()) handleSearchInput(this.value);"
+            oninput="this.dataset.userTyped='1'; handleSearchInput(this.value);"
             onkeydown="if(event.key === 'Enter') { event.preventDefault(); handleSearchInput(this.value); } else if(event.key === 'Escape') { clearSearch(); this.blur(); }"
             placeholder="Поиск по всей базе аниме (Наруто, Фрирен, Блич...)"
             class="w-full h-full bg-transparent text-[13px] font-medium text-white placeholder-zinc-400 outline-none"
@@ -592,10 +602,14 @@
 
     <div class="bg-dark-900 border border-white/10 rounded-3xl p-6 space-y-4">
       <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <h3 class="font-display font-bold text-base text-white">Выбрать аниме из базы AniLibria</h3>
+        <h3 class="font-display font-bold text-base text-white">Выбрать аниме из полной базы</h3>
         <input
-          type="text"
+          type="search"
           id="tierSearchInput"
+          name="kitsune_tier_q"
+          autocomplete="off"
+          data-lpignore="true"
+          data-1p-ignore="true"
           oninput="handleTierSearch(this.value)"
           placeholder="Найти любое аниме для тир-листа..."
           class="w-full sm:w-80 bg-dark-800 border border-white/10 focus:border-brand-500 rounded-xl px-4 py-2 text-xs text-white placeholder-zinc-400 outline-none"
@@ -675,6 +689,12 @@
           <input
             type="password"
             id="directGeminiKeyInput"
+            name="kitsune_gemini_api_key"
+            readonly
+            autocomplete="new-password"
+            data-lpignore="true"
+            data-1p-ignore="true"
+            onfocus="this.removeAttribute('readonly')"
             placeholder="AIzaSy... (ключ из Google AI Studio)"
             class="flex-1 bg-dark-900 border border-white/15 focus:border-brand-500 rounded-xl px-3.5 py-2 text-xs font-mono text-white outline-none"
           />
@@ -1284,10 +1304,10 @@
               <button type="button" id="authModeRegBtn" onclick="switchAuthMode('register')" class="flex-1 py-1.5 rounded-lg bg-brand-600 text-white text-xs font-bold cursor-pointer">Регистрация</button>
               <button type="button" id="authModeLoginBtn" onclick="switchAuthMode('login')" class="flex-1 py-1.5 rounded-lg text-zinc-400 text-xs font-semibold cursor-pointer">Вход</button>
             </div>
-            <form onsubmit="handleEmailAuth(event)" class="space-y-3">
-              <input type="text" id="authNickInput" placeholder="Никнейм" class="w-full bg-dark-900 border border-white/10 focus:border-brand-500 rounded-xl px-3.5 py-2.5 text-xs text-white outline-none" />
-              <input type="email" id="authEmailInput" required placeholder="Email" class="w-full bg-dark-900 border border-white/10 focus:border-brand-500 rounded-xl px-3.5 py-2.5 text-xs text-white outline-none" />
-              <input type="password" id="authPassInput" required minlength="4" placeholder="Пароль (хешируется через SHA-256)" class="w-full bg-dark-900 border border-white/10 focus:border-brand-500 rounded-xl px-3.5 py-2.5 text-xs text-white outline-none" />
+            <form id="kitsuneAuthForm" autocomplete="on" onsubmit="handleEmailAuth(event)" class="space-y-3">
+              <input type="text" id="authNickInput" name="nickname" autocomplete="nickname" placeholder="Никнейм" class="w-full bg-dark-900 border border-white/10 focus:border-brand-500 rounded-xl px-3.5 py-2.5 text-xs text-white outline-none" />
+              <input type="email" id="authEmailInput" name="email" autocomplete="username" required placeholder="Email" class="w-full bg-dark-900 border border-white/10 focus:border-brand-500 rounded-xl px-3.5 py-2.5 text-xs text-white outline-none" />
+              <input type="password" id="authPassInput" name="password" autocomplete="current-password" required minlength="4" placeholder="Пароль (хешируется через SHA-256)" class="w-full bg-dark-900 border border-white/10 focus:border-brand-500 rounded-xl px-3.5 py-2.5 text-xs text-white outline-none" />
               <button type="submit" class="w-full py-2.5 rounded-xl bg-brand-600 hover:bg-brand-500 text-white text-xs font-bold cursor-pointer">
                 Продолжить
               </button>
@@ -2031,8 +2051,8 @@
     </div>
   </footer>
 
-  <script src="js/themes.js?v=2026.3"></script>
-  <script src="js/app.js?v=2026.3"></script>
-  <script src="js/cinema-pro.js?v=2026.3"></script>
+  <script src="js/themes.js?v=2026.4"></script>
+  <script src="js/app.js?v=2026.4"></script>
+  <script src="js/cinema-pro.js?v=2026.4"></script>
 </body>
 </html>
