@@ -6176,6 +6176,7 @@ function toggleWinterObsidianPreset() {
 
 function syncWinterQuickToggleUI() {
   const isSnow = state.siteSettings.snowOverlay !== false;
+  document.body.classList.toggle('snow-active', isSnow);
   const btn = document.getElementById('winterSnowQuickBtn');
   const st = document.getElementById('winterSnowQuickState');
   const hdrBtn = document.getElementById('snowHeaderBtn');

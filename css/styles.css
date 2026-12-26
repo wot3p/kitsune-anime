@@ -2405,6 +2405,76 @@ body[data-ui-morph="winter_obsidian"] #heroThemeWatermark {
 body.player-open #winterSnowCanvas {
   opacity: 0 !important;
 }
+
+/* Antigravity-style frosted snowdrift cap resting on top of the search bar & Ctrl+K modal */
+.search-snow-cap {
+  position: absolute;
+  left: 5px;
+  right: 5px;
+  top: -7px;
+  width: calc(100% - 10px);
+  height: 15px;
+  pointer-events: none;
+  z-index: 25;
+  overflow: visible;
+  opacity: 0;
+  transform: translate3d(0, -3px, 0);
+  transition: opacity 0.35s ease, transform 0.35s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.search-snow-cap-lg {
+  left: 10px;
+  right: 10px;
+  top: -9px;
+  width: calc(100% - 20px);
+  height: 18px;
+}
+body.snow-active .search-snow-cap {
+  opacity: 0.96;
+  transform: translate3d(0, 0, 0);
+}
+body.snow-active #searchBarWrap {
+  border-top-color: rgba(236, 242, 250, 0.32);
+  box-shadow: inset 0 2px 8px -2px rgba(241, 245, 249, 0.10);
+}
+body.snow-active #searchBarWrap:focus-within {
+  border-top-color: rgba(248, 250, 252, 0.48);
+  box-shadow: inset 0 2px 12px -2px rgba(241, 245, 249, 0.16);
+}
+body.snow-active #liveSearchDropdown {
+  border-top-color: rgba(236, 242, 250, 0.24) !important;
+  box-shadow: 0 28px 80px rgba(0, 0, 0, 0.92), inset 0 1px 0 rgba(248, 250, 252, 0.16) !important;
+}
+
+/* Delicate snow motes flaking off the search snow cap (GPU transform+opacity only) */
+@keyframes searchSnowFlakeFall {
+  0%   { opacity: 0; transform: translate3d(0, 0, 0) scale(0.75); }
+  18%  { opacity: 0.72; }
+  85%  { opacity: 0.28; }
+  100% { opacity: 0; transform: translate3d(6px, 28px, 0) scale(0.5); }
+}
+.search-snow-flake-drop {
+  display: none;
+  position: absolute;
+  top: 4px;
+  width: 2.5px;
+  height: 2.5px;
+  border-radius: 9999px;
+  background: rgba(241, 245, 249, 0.92);
+  pointer-events: none;
+  z-index: 26;
+}
+body.snow-active.anim-60fps .search-snow-flake-drop {
+  display: block;
+  animation: searchSnowFlakeFall 3.8s linear infinite;
+}
+.search-snow-drop-1 { left: 16%; animation-delay: 0s !important; animation-duration: 3.6s !important; }
+.search-snow-drop-2 { left: 54%; animation-delay: -1.4s !important; animation-duration: 4.3s !important; }
+.search-snow-drop-3 { left: 82%; animation-delay: -2.6s !important; animation-duration: 3.9s !important; }
+body.player-open .search-snow-flake-drop,
+body.is-scrolling .search-snow-flake-drop,
+body.tab-hidden .search-snow-flake-drop {
+  animation-play-state: paused !important;
+}
 .anime-card .card-poster-img {
   transition: transform 0.38s cubic-bezier(0.16, 1, 0.3, 1);
 }
