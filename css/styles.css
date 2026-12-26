@@ -2140,7 +2140,7 @@ input:focus-visible {
   font-variant-numeric: tabular-nums;
 }
 
-/* Refined scrolled header surface separation */
+/* Refined scrolled header surface separation + compact scroll geometry */
 header#siteHeader {
   background: rgba(9, 9, 11, 0.80);
   backdrop-filter: blur(20px) saturate(135%);
@@ -2148,10 +2148,120 @@ header#siteHeader {
   border-bottom: 1px solid rgba(255, 255, 255, 0.065);
   transition: background-color 0.25s var(--ease-60fps), border-color 0.25s ease, box-shadow 0.25s ease;
 }
+header#siteHeader #siteHeaderInner {
+  height: 4rem;
+  transition: height 0.24s cubic-bezier(0.16, 1, 0.3, 1);
+}
 header#siteHeader.is-scrolled {
   background: rgba(9, 9, 11, 0.94);
   border-bottom-color: rgba(255, 255, 255, 0.10);
   box-shadow: 0 12px 32px -14px rgba(0, 0, 0, 0.85);
+}
+header#siteHeader.is-scrolled #siteHeaderInner {
+  height: 3.375rem;
+}
+header#siteHeader #headerLogoBox {
+  transition: transform 0.24s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.2s ease;
+}
+header#siteHeader.is-scrolled #headerLogoBox {
+  transform: scale(0.92);
+}
+#headerScrollProgress {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -1px;
+  height: 1.5px;
+  background: linear-gradient(90deg, rgba(244, 244, 245, 0.25), var(--brand-500));
+  transform-origin: left center;
+  transform: scaleX(0);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.22s ease;
+}
+header#siteHeader.is-scrolled #headerScrollProgress {
+  opacity: 0.85;
+}
+
+/* Unified catalog filter selects & toolbar */
+.catalog-filter-select {
+  height: 2.25rem;
+  padding: 0 0.75rem;
+  border-radius: 0.75rem;
+  background-color: rgba(255, 255, 255, 0.045);
+  border: 1px solid rgba(255, 255, 255, 0.085);
+  color: #e4e4e7;
+  color-scheme: dark;
+  font-size: 0.75rem;
+  font-weight: 600;
+  outline: none;
+  cursor: pointer;
+  transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease;
+}
+.catalog-filter-select:hover {
+  background-color: rgba(255, 255, 255, 0.08);
+  border-color: rgba(255, 255, 255, 0.18);
+  color: #ffffff;
+}
+.catalog-filter-select:focus-visible {
+  border-color: rgba(244, 244, 245, 0.35);
+}
+.catalog-filter-select.filter-active {
+  background-color: rgba(255, 255, 255, 0.10);
+  border-color: rgba(255, 255, 255, 0.24);
+  color: #ffffff;
+}
+.catalog-filter-select option {
+  background-color: #111115;
+  color: #f4f4f5;
+}
+
+/* Wide 16:9 Continue Watching cinema cards */
+.cw-wide-card {
+  position: relative;
+  border-radius: 1rem;
+  overflow: hidden;
+  background: #111114;
+  border: 1px solid rgba(255, 255, 255, 0.085);
+  transform: translate3d(0, 0, 0);
+  transition: transform 0.24s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.2s ease, box-shadow 0.24s ease;
+}
+.cw-wide-card:hover {
+  transform: translate3d(0, -3px, 0);
+  border-color: rgba(255, 255, 255, 0.22);
+  box-shadow: 0 22px 44px -18px rgba(0, 0, 0, 0.92);
+}
+.cw-wide-card .cw-cover-img {
+  transition: transform 0.45s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.cw-wide-card:hover .cw-cover-img {
+  transform: scale(1.045) translateZ(0);
+}
+.cw-wide-card .cw-play-orb {
+  opacity: 0.84;
+  transform: scale(0.92) translateZ(0);
+  transition: opacity 0.2s ease, transform 0.24s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.cw-wide-card:hover .cw-play-orb {
+  opacity: 1;
+  transform: scale(1) translateZ(0);
+}
+
+/* Floating Scroll-to-Top button */
+#scrollToTopBtn {
+  opacity: 0;
+  transform: translate3d(0, 12px, 0) scale(0.92);
+  pointer-events: none;
+  transition: opacity 0.22s ease, transform 0.24s cubic-bezier(0.16, 1, 0.3, 1), background-color 0.16s ease, border-color 0.16s ease;
+}
+#scrollToTopBtn.is-visible {
+  opacity: 1;
+  transform: translate3d(0, 0, 0) scale(1);
+  pointer-events: auto;
+}
+body.player-open #scrollToTopBtn {
+  opacity: 0 !important;
+  pointer-events: none !important;
 }
 
 /* Editorial navigation links */
@@ -2194,29 +2304,71 @@ header#siteHeader.is-scrolled {
   transform: scale(1.025);
 }
 #heroBannerSection.hero-trailer-active #heroPosterBg {
-  opacity: 0.14;
+  opacity: 0.08;
+}
+#heroBannerSection.hero-trailer-immersed #heroPosterBg {
+  opacity: 0;
 }
 body:not([data-ui-morph]) #heroThemeWatermark {
   display: none;
 }
 
-/* Muted HD Hero Background Trailer (sits strictly behind z-10 obsidian scrims) */
+/* Muted HD Hero Background Trailer & Pure Cinema Immersion (only revealed after YouTube confirms PLAYING) */
 .hero-trailer-wrap {
   opacity: 0;
-  transition: opacity 0.85s cubic-bezier(0.16, 1, 0.3, 1);
+  transition: opacity 0.95s cubic-bezier(0.16, 1, 0.3, 1);
 }
 .hero-trailer-wrap.is-playing {
-  opacity: 0.68;
+  opacity: 0.72;
+}
+#heroBannerSection.hero-trailer-immersed .hero-trailer-wrap.is-playing {
+  opacity: 1;
 }
 .hero-trailer-iframe {
   position: absolute;
   top: 50%;
   left: 50%;
-  width: max(114%, 760px);
-  height: clamp(440px, 62vw, 940px);
+  width: max(118%, 820px);
+  height: clamp(500px, 68vw, 1020px);
   transform: translate3d(-50%, -50%, 0);
   border: 0;
   pointer-events: none;
+}
+.hero-scrim-layer {
+  transition: opacity 0.95s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.hero-foreground-overlay {
+  opacity: 1;
+  transform: translate3d(0, 0, 0);
+  transition: opacity 0.28s cubic-bezier(0.16, 1, 0.3, 1), transform 0.32s cubic-bezier(0.16, 1, 0.3, 1);
+}
+#heroTrailerControlBar,
+#heroThemeWatermark {
+  transition: opacity 0.45s cubic-bezier(0.16, 1, 0.3, 1);
+}
+#heroBannerSection.hero-trailer-immersed #heroScrimLeft {
+  opacity: 0;
+}
+#heroBannerSection.hero-trailer-immersed #heroScrimBottom {
+  opacity: 0.16;
+}
+#heroBannerSection.hero-trailer-immersed #heroForegroundOverlay {
+  opacity: 0;
+  transform: translate3d(0, 14px, 0);
+  pointer-events: none;
+  transition: opacity 1.05s cubic-bezier(0.16, 1, 0.3, 1), transform 1.05s cubic-bezier(0.16, 1, 0.3, 1);
+}
+#heroBannerSection.hero-trailer-immersed #heroThemeWatermark {
+  opacity: 0;
+}
+#heroBannerSection.hero-trailer-immersed #heroTrailerControlBar {
+  opacity: 0.26;
+}
+#heroBannerSection.hero-trailer-immersed #heroTrailerControlBar:hover {
+  opacity: 1;
+}
+body.hero-immersed #winterSnowCanvas {
+  opacity: 0.22 !important;
 }
 @media (prefers-reduced-motion: reduce) {
   .hero-trailer-wrap {
@@ -2522,7 +2674,6 @@ body.snow-active.anim-60fps .search-snow-flake-drop {
 .search-snow-drop-2 { left: 54%; animation-delay: -1.4s !important; animation-duration: 4.3s !important; }
 .search-snow-drop-3 { left: 82%; animation-delay: -2.6s !important; animation-duration: 3.9s !important; }
 body.player-open .search-snow-flake-drop,
-body.is-scrolling .search-snow-flake-drop,
 body.tab-hidden .search-snow-flake-drop {
   animation-play-state: paused !important;
 }
@@ -2673,13 +2824,43 @@ body.is-scrolling #seasonParticlesLayer * {
   box-shadow: inset 0 0 0 2px var(--brand-500);
 }
 
-/* Episode card preview grid */
-.ep-preview-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(175px, 1fr));
-  gap: 0.65rem;
-  max-height: 240px;
-  overflow-y: auto;
+/* Horizontal 16:9 Episode Carousel & Range Tabs in Player */
+.ep-carousel-track {
+  display: flex;
+  align-items: stretch;
+  gap: 0.75rem;
+  overflow-x: auto;
+  padding-bottom: 0.35rem;
+  scroll-snap-type: x proximity;
+  scroll-behavior: smooth;
+}
+.ep-carousel-card {
+  flex: 0 0 212px;
+  scroll-snap-align: start;
+  border-radius: 0.9rem;
+  overflow: hidden;
+  background: #121217;
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.18s ease, background-color 0.18s ease;
+}
+@media (min-width: 640px) {
+  .ep-carousel-card {
+    flex: 0 0 228px;
+  }
+}
+.ep-carousel-card:hover {
+  transform: translate3d(0, -2px, 0);
+  border-color: rgba(255, 255, 255, 0.22);
+}
+.ep-carousel-card.is-current {
+  border-color: var(--brand-500);
+  background: rgba(255, 255, 255, 0.05);
+}
+.ep-carousel-card.is-watched:not(.is-current) {
+  opacity: 0.78;
+}
+.ep-carousel-card.is-watched:not(.is-current):hover {
+  opacity: 1;
 }
 
 /* Custom Cinema HUD Player (AniLibria HLS) */

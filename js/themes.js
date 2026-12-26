@@ -1418,6 +1418,7 @@
       document.removeEventListener('visibilitychange', obsidianSnowState.onVis);
       window.removeEventListener('resize', obsidianSnowState.onResize);
       window.removeEventListener('pointermove', obsidianSnowState.onPointer);
+      if (obsidianSnowState.onScroll) window.removeEventListener('scroll', obsidianSnowState.onScroll);
       if (obsidianSnowState.canvas && obsidianSnowState.canvas.parentNode) {
         obsidianSnowState.canvas.parentNode.removeChild(obsidianSnowState.canvas);
       }
@@ -1440,20 +1441,52 @@
       return c;
     }
 
+    function _createCrystalFlakeSprite(size) {
+      const c = document.createElement('canvas');
+      c.width = size;
+      c.height = size;
+      const g = c.getContext('2d');
+      const half = size / 2;
+      const grad = g.createRadialGradient(half, half, 0, half, half, half);
+      grad.addColorStop(0, 'rgba(255, 255, 255, 0.95)');
+      grad.addColorStop(0.32, 'rgba(232, 240, 252, 0.72)');
+      grad.addColorStop(0.7, 'rgba(206, 220, 240, 0.16)');
+      grad.addColorStop(1, 'rgba(190, 206, 230, 0)');
+      g.fillStyle = grad;
+      g.fillRect(0, 0, size, size);
+
+      // Subtle 6-point winter crystal glint
+      g.save();
+      g.translate(half, half);
+      g.strokeStyle = 'rgba(255, 255, 255, 0.52)';
+      g.lineWidth = Math.max(0.8, size * 0.045);
+      g.lineCap = 'round';
+      for (let i = 0; i < 3; i++) {
+        g.beginPath();
+        g.moveTo(-half * 0.56, 0);
+        g.lineTo(half * 0.56, 0);
+        g.stroke();
+        g.rotate(Math.PI / 3);
+      }
+      g.restore();
+      return c;
+    }
+
     function startObsidianSnow() {
       stopObsidianSnow();
       const cv = document.createElement('canvas');
       cv.id = 'winterSnowCanvas';
       cv.setAttribute('aria-hidden', 'true');
       // z-index: 80 floats snow delicately over ALL themes, header, live search dropdown & Ctrl+K palette (pointer-events:none; hidden when player-open)
-      cv.style.cssText = 'position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;z-index:80;opacity:0;transition:opacity 0.4s ease;';
+      cv.style.cssText = 'position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;z-index:80;opacity:0;transition:opacity 0.55s ease;';
       document.body.appendChild(cv);
 
       const ctx = cv.getContext('2d', { alpha: true });
       if (!ctx) { cv.remove(); return; }
 
-      const sharpSprite = _createSnowFlakeSprite(16, 0.42);
-      const bokehSprite = _createSnowFlakeSprite(32, 0.26);
+      const dustSprite = _createSnowFlakeSprite(14, 0.44);
+      const crystalSprite = _createCrystalFlakeSprite(24);
+      const bokehSprite = _createSnowFlakeSprite(36, 0.22);
 
       let w = window.innerWidth;
       let h = window.innerHeight;
@@ -1469,38 +1502,46 @@
       };
       resize();
 
-      const count = w < 768 ? 48 : 92;
+      const count = w < 768 ? 58 : 112;
       const flakes = [];
       const rand = (min, max) => min + Math.random() * (max - min);
       for (let i = 0; i < count; i++) {
         const p = i / count;
-        const depth = p < 0.46 ? 0 : p < 0.84 ? 1 : 2;
+        const depth = p < 0.45 ? 0 : p < 0.84 ? 1 : 2;
         flakes.push({
           depth,
           x: Math.random() * w,
           y: Math.random() * h,
-          r: depth === 0 ? rand(1.1, 1.8) : depth === 1 ? rand(2.0, 3.1) : rand(3.6, 5.4),
-          vy: depth === 0 ? rand(13, 24) : depth === 1 ? rand(25, 41) : rand(38, 56),
-          vx: depth === 0 ? rand(-4, 6) : depth === 1 ? rand(-7, 9) : rand(-10, 13),
-          alpha: depth === 0 ? rand(0.18, 0.34) : depth === 1 ? rand(0.30, 0.50) : rand(0.34, 0.54),
-          swayAmp: depth === 0 ? rand(5, 11) : depth === 1 ? rand(11, 20) : rand(15, 26),
-          swayFreq: rand(0.42, 0.95),
+          r: depth === 0 ? rand(1.1, 1.9) : depth === 1 ? rand(2.2, 3.6) : rand(4.2, 6.6),
+          vy: depth === 0 ? rand(14, 25) : depth === 1 ? rand(26, 44) : rand(42, 64),
+          vx: depth === 0 ? rand(-4, 6) : depth === 1 ? rand(-7, 9) : rand(-10, 12),
+          alpha: depth === 0 ? rand(0.22, 0.42) : depth === 1 ? rand(0.38, 0.64) : rand(0.28, 0.50),
+          swayAmp: depth === 0 ? rand(6, 13) : depth === 1 ? rand(13, 24) : rand(18, 32),
+          swayFreq: rand(0.38, 0.88),
           phase: rand(0, Math.PI * 2),
-          twinkleFreq: rand(0.7, 1.7),
+          twinkleFreq: rand(0.65, 1.65),
           twinklePhase: rand(0, Math.PI * 2)
         });
       }
 
-      let wind = 4.5;
-      let targetWind = 4.5;
+      let wind = 4.0;
+      let targetWind = 4.0;
       let lastPointerX = null;
+      let lastScrollY = window.scrollY || 0;
+      let pendingScrollDy = 0;
 
       const onPointer = (e) => {
         if (lastPointerX !== null) {
           const dx = e.clientX - lastPointerX;
-          targetWind = Math.max(-26, Math.min(26, targetWind + dx * 0.14));
+          targetWind = Math.max(-28, Math.min(28, targetWind + dx * 0.14));
         }
         lastPointerX = e.clientX;
+      };
+
+      const onScroll = () => {
+        const curY = window.scrollY || 0;
+        pendingScrollDy += Math.max(-60, Math.min(60, curY - lastScrollY));
+        lastScrollY = curY;
       };
 
       const reduced = (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches)
@@ -1508,40 +1549,47 @@
 
       const drawFrame = (dt, tSec) => {
         ctx.clearRect(0, 0, w, h);
-        targetWind += (4.5 - targetWind) * Math.min(1, dt * 1.4);
-        wind += (targetWind - wind) * Math.min(1, dt * 3.2);
+        // Natural layered Tokyo midnight wind gusts
+        const gust = Math.sin(tSec * 0.24) * 9.5 + Math.sin(tSec * 0.67) * 3.8;
+        targetWind += ((4.0 + gust) - targetWind) * Math.min(1, dt * 1.1);
+        wind += (targetWind - wind) * Math.min(1, dt * 2.8);
+
+        const scrollShift = pendingScrollDy;
+        pendingScrollDy *= 0.2;
 
         for (let i = 0; i < flakes.length; i++) {
           const f = flakes[i];
           if (dt > 0) {
-            const windScale = f.depth === 0 ? 0.35 : f.depth === 1 ? 0.72 : 1.15;
-            const swayVx = Math.cos(tSec * f.swayFreq + f.phase) * f.swayAmp * 0.45;
+            const windScale = f.depth === 0 ? 0.35 : f.depth === 1 ? 0.75 : 1.18;
+            const parallaxScale = f.depth === 0 ? 0.05 : f.depth === 1 ? 0.13 : 0.24;
+            const swayVx = Math.cos(tSec * f.swayFreq + f.phase) * f.swayAmp * 0.48;
             f.x += (f.vx + swayVx + wind * windScale) * dt;
-            f.y += f.vy * dt;
+            f.y += f.vy * dt - scrollShift * parallaxScale;
 
             if (f.y > h + f.r * 2) {
               f.y = -f.r * 2;
+              f.x = Math.random() * w;
+            } else if (f.y < -f.r * 2) {
+              f.y = h + f.r * 2;
               f.x = Math.random() * w;
             }
             if (f.x > w + f.r * 2) f.x = -f.r * 2;
             else if (f.x < -f.r * 2) f.x = w + f.r * 2;
           }
 
-          const twinkle = 0.84 + 0.16 * Math.sin(tSec * f.twinkleFreq + f.twinklePhase);
+          const twinkle = 0.80 + 0.20 * Math.sin(tSec * f.twinkleFreq + f.twinklePhase);
           ctx.globalAlpha = f.alpha * twinkle;
-          const sprite = f.depth === 2 ? bokehSprite : sharpSprite;
+          const sprite = f.depth === 0 ? dustSprite : f.depth === 1 ? crystalSprite : bokehSprite;
           const d = f.r * 2;
           ctx.drawImage(sprite, f.x - f.r, f.y - f.r, d, d);
         }
         ctx.globalAlpha = 1;
       };
 
-      const st = { canvas: cv, raf: 0, last: performance.now(), t0: performance.now(), onPointer };
+      const st = { canvas: cv, raf: 0, last: performance.now(), t0: performance.now(), onPointer, onScroll };
       const tick = (now) => {
         if (!obsidianSnowState || obsidianSnowState !== st) return;
-        const paused = document.hidden
-          || document.body.classList.contains('player-open')
-          || document.body.classList.contains('is-scrolling');
+        const paused = document.hidden || document.body.classList.contains('player-open');
         if (!paused) {
           const dt = Math.min(0.05, Math.max(0.001, (now - st.last) / 1000));
           st.last = now;
@@ -1566,7 +1614,10 @@
 
       document.addEventListener('visibilitychange', st.onVis);
       window.addEventListener('resize', st.onResize);
-      if (!reduced) window.addEventListener('pointermove', onPointer, { passive: true });
+      if (!reduced) {
+        window.addEventListener('pointermove', onPointer, { passive: true });
+        window.addEventListener('scroll', onScroll, { passive: true });
+      }
       obsidianSnowState = st;
 
       drawFrame(0, 0);

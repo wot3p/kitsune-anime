@@ -267,8 +267,14 @@ const state = {
   heroAnime: FALLBACK_CATALOG[0],
   heroTrailerTimer: null,
   heroTrailerActiveId: '',
+  heroTrailerRevealed: false,
+  heroTrailerImmersed: false,
+  heroTrailerImmerseTimer: null,
+  heroTrailerRevealTimer: null,
+  heroTrailerFailTimer: null,
   heroTrailerUnmuted: false,
   heroTrailerPendingUnmute: false,
+  heroHovered: false,
   heroInView: true,
   cinemaDimTimer: null,
   cinemaDimActive: false,
@@ -311,7 +317,8 @@ const state = {
   skipCountdownActive: false,
   skipCountdownCancelledForEp: '',
   skipCountdownTimer: null,
-  episodeViewMode: 'ribbon',
+  episodeViewMode: 'grid',
+  episodeRangePage: 0,
   hlsInstance: null,
   theaterMode: false,
   ambilightRaf: 0,
@@ -515,11 +522,37 @@ function navigateTo(pageName, pushHash = true) {
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 
-// Header scroll separation + 60fps scroll boost shield
+// Header scroll separation, compact progress hairline, Scroll-to-Top & 60fps scroll boost shield
 let scrollIdleTimer = null;
-window.addEventListener('scroll', () => {
+let scrollUiRaf = false;
+function syncScrollChromeUI() {
+  scrollUiRaf = false;
+  const y = window.scrollY || 0;
   const header = document.getElementById('siteHeader');
-  if (header) header.classList.toggle('is-scrolled', window.scrollY > 14);
+  if (header) header.classList.toggle('is-scrolled', y > 18);
+
+  const prog = document.getElementById('headerScrollProgress');
+  if (prog) {
+    const docH = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
+    const pct = Math.max(0, Math.min(1, y / docH));
+    prog.style.transform = `scaleX(${pct.toFixed(4)})`;
+  }
+
+  const topBtn = document.getElementById('scrollToTopBtn');
+  if (topBtn) {
+    topBtn.classList.toggle('is-visible', y > 520 && !document.body.classList.contains('player-open'));
+  }
+}
+
+function scrollToPageTop() {
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+window.addEventListener('scroll', () => {
+  if (!scrollUiRaf) {
+    scrollUiRaf = true;
+    requestAnimationFrame(syncScrollChromeUI);
+  }
   if (!document.body.classList.contains('is-scrolling')) {
     document.body.classList.add('is-scrolling');
   }
@@ -673,13 +706,128 @@ function canPlayHeroBackgroundTrailer(anime) {
   );
 }
 
-function sendHeroTrailerCommand(func) {
+function sendHeroTrailerCommand(func, args = []) {
   const iframe = document.getElementById('heroTrailerIframe');
   if (!iframe || !iframe.contentWindow) return;
   try {
-    iframe.contentWindow.postMessage(JSON.stringify({ event: 'command', func, args: [] }), '*');
+    iframe.contentWindow.postMessage(JSON.stringify({ event: 'command', func, args }), '*');
   } catch (e) {}
 }
+
+function sendHeroTrailerListeningHandshake() {
+  const iframe = document.getElementById('heroTrailerIframe');
+  if (!iframe || !iframe.contentWindow || !state.heroTrailerActiveId) return;
+  try {
+    iframe.contentWindow.postMessage(JSON.stringify({ event: 'listening', id: 1, channel: 'widget' }), '*');
+    iframe.contentWindow.postMessage(JSON.stringify({ event: 'command', func: 'addEventListener', args: ['onStateChange'] }), '*');
+    iframe.contentWindow.postMessage(JSON.stringify({ event: 'command', func: 'addEventListener', args: ['onError'] }), '*');
+  } catch (e) {}
+}
+
+function setHeroImmersed(active) {
+  const next = Boolean(active && state.heroTrailerRevealed && state.heroTrailerActiveId);
+  if (state.heroTrailerImmersed === next) return;
+  state.heroTrailerImmersed = next;
+  const section = document.getElementById('heroBannerSection');
+  if (section) section.classList.toggle('hero-trailer-immersed', next);
+  document.body.classList.toggle('hero-immersed', next);
+}
+
+function scheduleHeroImmersion(delayMs = 3000) {
+  clearTimeout(state.heroTrailerImmerseTimer);
+  state.heroTrailerImmerseTimer = null;
+  if (!state.heroTrailerRevealed || !state.heroTrailerActiveId) return;
+  state.heroTrailerImmerseTimer = setTimeout(() => {
+    state.heroTrailerImmerseTimer = null;
+    if (state.heroTrailerRevealed && state.heroTrailerActiveId && canPlayHeroBackgroundTrailer(state.heroAnime)) {
+      setHeroImmersed(true);
+    }
+  }, Math.max(0, Number(delayMs) || 0));
+}
+
+function handleHeroMouseEnter() {
+  state.heroPaused = true;
+  state.heroHovered = true;
+  if (state.heroTrailerImmersed) setHeroImmersed(false);
+  if (state.heroTrailerRevealed) scheduleHeroImmersion(4200);
+}
+
+let lastHeroWakeTs = 0;
+function wakeHeroFromImmersion() {
+  const now = performance.now();
+  if (now - lastHeroWakeTs < 180) return;
+  lastHeroWakeTs = now;
+  if (state.heroTrailerImmersed) setHeroImmersed(false);
+  if (state.heroTrailerRevealed) scheduleHeroImmersion(4200);
+}
+
+function handleHeroMouseLeave() {
+  state.heroPaused = false;
+  state.heroHovered = false;
+  if (state.heroTrailerRevealed) scheduleHeroImmersion(1800);
+}
+
+function revealHeroTrailerFrame(ytId) {
+  if (!ytId || state.heroTrailerActiveId !== ytId || state.heroTrailerRevealed) return;
+  if (!canPlayHeroBackgroundTrailer(state.heroAnime)) return;
+  clearTimeout(state.heroTrailerFailTimer);
+  clearTimeout(state.heroTrailerRevealTimer);
+  state.heroTrailerFailTimer = null;
+  state.heroTrailerRevealTimer = null;
+  state.heroTrailerRevealed = true;
+
+  const wrap = document.getElementById('heroTrailerWrap');
+  const section = document.getElementById('heroBannerSection');
+  if (wrap) wrap.classList.add('is-playing');
+  if (section) section.classList.add('hero-trailer-active');
+  if (state.heroTrailerPendingUnmute) {
+    state.heroTrailerPendingUnmute = false;
+    state.heroTrailerUnmuted = true;
+    sendHeroTrailerCommand('unMute');
+  }
+  syncHeroTrailerControls(state.heroAnime);
+  startHeroSlider();
+  // Stage 2: gradually dissolve Hero text/vignette into pure full-bleed cinema trailer
+  scheduleHeroImmersion(state.heroHovered ? 4000 : 2800);
+}
+
+// Listen to YouTube IFrame API state events so we NEVER show YouTube's initial play/pause spinner or title flash!
+window.addEventListener('message', (event) => {
+  if (!event || !event.data || !state.heroTrailerActiveId) return;
+  const iframe = document.getElementById('heroTrailerIframe');
+  const fromHeroIframe = Boolean(iframe && iframe.contentWindow && event.source === iframe.contentWindow);
+  const orig = String(event.origin || '');
+  if (!fromHeroIframe && !/youtube(-nocookie)?\.com/i.test(orig)) return;
+
+  let data = event.data;
+  if (typeof data === 'string') {
+    if (data[0] !== '{') return;
+    try { data = JSON.parse(data); } catch (e) { return; }
+  }
+  if (!data || typeof data !== 'object') return;
+
+  const ytId = state.heroTrailerActiveId;
+  if (data.event === 'onError' || (data.event === 'infoDelivery' && data.info && Number(data.info.errorCode) > 0)) {
+    stopHeroBackgroundTrailer();
+    return;
+  }
+
+  const pState = data.event === 'onStateChange'
+    ? Number(data.info)
+    : (data.event === 'infoDelivery' && data.info && data.info.playerState !== undefined ? Number(data.info.playerState) : NaN);
+  const curTime = data.event === 'infoDelivery' && data.info && data.info.currentTime !== undefined ? Number(data.info.currentTime) : NaN;
+
+  // Reveal ONLY once playback has genuinely started and YouTube's play/pause & title overlay has cleared!
+  if (!state.heroTrailerRevealed) {
+    if (Number.isFinite(curTime) && curTime >= 0.75) {
+      revealHeroTrailerFrame(ytId);
+    } else if (pState === 1 && !state.heroTrailerRevealTimer) {
+      state.heroTrailerRevealTimer = setTimeout(() => {
+        revealHeroTrailerFrame(ytId);
+      }, 780);
+    }
+  }
+});
 
 function syncHeroTrailerControls(anime = state.heroAnime) {
   const bar = document.getElementById('heroTrailerControlBar');
@@ -690,7 +838,7 @@ function syncHeroTrailerControls(anime = state.heroAnime) {
 
   const hasTrailer = Boolean(anime?.trailerId);
   const autoOn = state.siteSettings.heroAutoTrailer !== false;
-  const isPlaying = Boolean(state.heroTrailerActiveId && hasTrailer && state.heroTrailerActiveId === anime.trailerId);
+  const isPlaying = Boolean(state.heroTrailerRevealed && state.heroTrailerActiveId && hasTrailer && state.heroTrailerActiveId === anime.trailerId);
 
   bar.classList.toggle('hidden', !hasTrailer);
   if (!hasTrailer) return;
@@ -715,8 +863,16 @@ function syncHeroTrailerControls(anime = state.heroAnime) {
 
 function stopHeroBackgroundTrailer() {
   clearTimeout(state.heroTrailerTimer);
+  clearTimeout(state.heroTrailerImmerseTimer);
+  clearTimeout(state.heroTrailerRevealTimer);
+  clearTimeout(state.heroTrailerFailTimer);
   state.heroTrailerTimer = null;
+  state.heroTrailerImmerseTimer = null;
+  state.heroTrailerRevealTimer = null;
+  state.heroTrailerFailTimer = null;
   state.heroTrailerActiveId = '';
+  state.heroTrailerRevealed = false;
+  state.heroTrailerImmersed = false;
   state.heroTrailerUnmuted = false;
   state.heroTrailerPendingUnmute = false;
 
@@ -724,7 +880,8 @@ function stopHeroBackgroundTrailer() {
   const section = document.getElementById('heroBannerSection');
   const iframe = document.getElementById('heroTrailerIframe');
   if (wrap) wrap.classList.remove('is-playing');
-  if (section) section.classList.remove('hero-trailer-active');
+  if (section) section.classList.remove('hero-trailer-active', 'hero-trailer-immersed');
+  document.body.classList.remove('hero-immersed');
   if (iframe && iframe.getAttribute('src') !== 'about:blank') {
     iframe.onload = null;
     iframe.src = 'about:blank';
@@ -732,7 +889,7 @@ function stopHeroBackgroundTrailer() {
   syncHeroTrailerControls(state.heroAnime);
 }
 
-function scheduleHeroBackgroundTrailer(anime = state.heroAnime, delayMs = 1700) {
+function scheduleHeroBackgroundTrailer(anime = state.heroAnime, delayMs = 1500) {
   clearTimeout(state.heroTrailerTimer);
   state.heroTrailerTimer = null;
 
@@ -758,30 +915,32 @@ function scheduleHeroBackgroundTrailer(anime = state.heroAnime, delayMs = 1700) 
     if (!state.heroAnime || state.heroAnime.id !== anime.id || !canPlayHeroBackgroundTrailer(anime)) return;
 
     const wrap = document.getElementById('heroTrailerWrap');
-    const section = document.getElementById('heroBannerSection');
     const iframe = document.getElementById('heroTrailerIframe');
     if (!wrap || !iframe) return;
 
     state.heroTrailerActiveId = ytId;
+    state.heroTrailerRevealed = false;
     state.heroTrailerUnmuted = false;
     const safeYt = encodeURIComponent(ytId);
-    const embedUrl = `https://www.youtube-nocookie.com/embed/${safeYt}?autoplay=1&mute=1&controls=0&rel=0&modestbranding=1&playsinline=1&iv_load_policy=3&disablekb=1&fs=0&loop=1&playlist=${safeYt}&enablejsapi=1`;
+    const originParam = (location.origin && location.origin !== 'null') ? `&origin=${encodeURIComponent(location.origin)}` : '';
+    const embedUrl = `https://www.youtube-nocookie.com/embed/${safeYt}?autoplay=1&mute=1&controls=0&rel=0&modestbranding=1&playsinline=1&iv_load_policy=3&disablekb=1&fs=0&loop=1&playlist=${safeYt}&enablejsapi=1${originParam}`;
 
-    const revealTrailer = () => {
-      if (state.heroTrailerActiveId !== ytId || !canPlayHeroBackgroundTrailer(anime)) return;
-      wrap.classList.add('is-playing');
-      if (section) section.classList.add('hero-trailer-active');
-      if (state.heroTrailerPendingUnmute) {
-        state.heroTrailerPendingUnmute = false;
-        state.heroTrailerUnmuted = true;
-        sendHeroTrailerCommand('unMute');
-      }
-      syncHeroTrailerControls(anime);
+    iframe.onload = () => {
+      if (state.heroTrailerActiveId !== ytId) return;
+      sendHeroTrailerListeningHandshake();
+      setTimeout(() => { if (state.heroTrailerActiveId === ytId && !state.heroTrailerRevealed) sendHeroTrailerListeningHandshake(); }, 350);
+      setTimeout(() => { if (state.heroTrailerActiveId === ytId && !state.heroTrailerRevealed) sendHeroTrailerListeningHandshake(); }, 1000);
     };
-
-    iframe.onload = () => setTimeout(revealTrailer, 320);
     iframe.src = embedUrl;
-    setTimeout(revealTrailer, 1300);
+
+    // If YouTube blocks embedding or never starts playing within 6.5s, quietly stay on crisp HD poster (zero frozen play button!)
+    clearTimeout(state.heroTrailerFailTimer);
+    state.heroTrailerFailTimer = setTimeout(() => {
+      if (state.heroTrailerActiveId === ytId && !state.heroTrailerRevealed) {
+        stopHeroBackgroundTrailer();
+      }
+    }, 6500);
+
     syncHeroTrailerControls(anime);
   }, Math.max(0, Number(delayMs) || 0));
 }
@@ -1036,7 +1195,7 @@ function startAiringCountdownTicker() {
 function startHeroSlider() {
   clearInterval(state.heroTimer);
   if (isReducedMotionPreferred()) return;
-  const slideMs = state.siteSettings.heroAutoTrailer !== false ? 12500 : 7500;
+  const slideMs = state.heroTrailerRevealed ? 26000 : (state.siteSettings.heroAutoTrailer !== false ? 14000 : 8000);
   state.heroTimer = setInterval(() => {
     if (state.heroPaused || state.heroTrailerUnmuted || state.activePage !== 'home' || document.body.classList.contains('player-open')) return;
     const slides = state.heroSlides;
@@ -1564,10 +1723,49 @@ function setMyListSubfilter(sub) {
   renderCatalogGrid();
 }
 
+function syncCatalogFilterBarUI() {
+  const gSel = document.getElementById('genreFilterSelect');
+  const ySel = document.getElementById('yearFilterSelect');
+  const sSel = document.getElementById('statusFilterSelect');
+  const lSel = document.getElementById('lengthFilterSelect');
+  const resetBtn = document.getElementById('resetCatalogFiltersBtn');
+
+  if (gSel) gSel.classList.toggle('filter-active', Boolean(state.selectedGenreId));
+  if (ySel) ySel.classList.toggle('filter-active', Boolean(state.selectedYear));
+  if (sSel) sSel.classList.toggle('filter-active', Boolean(state.selectedStatus));
+  if (lSel) lSel.classList.toggle('filter-active', Boolean(state.selectedLength));
+
+  const anyActive = Boolean(state.selectedGenreId || state.selectedYear || state.selectedStatus || state.selectedLength);
+  if (resetBtn) resetBtn.classList.toggle('hidden', !anyActive);
+}
+
+function resetAllCatalogFilters() {
+  state.selectedGenreId = '';
+  state.selectedGenreName = '';
+  state.selectedYear = '';
+  state.selectedStatus = '';
+  state.selectedLength = '';
+  const setEmpty = (id) => { const el = document.getElementById(id); if (el) el.value = ''; };
+  setEmpty('genreFilterSelect');
+  setEmpty('yearFilterSelect');
+  setEmpty('statusFilterSelect');
+  setEmpty('lengthFilterSelect');
+  syncCatalogFilterBarUI();
+  if (state.feedTab === 'mylist') {
+    renderCatalogGrid();
+  } else {
+    state.loadedPage = 0;
+    state.hasMorePages = true;
+    fetchAniLibriaCatalog(1, false);
+  }
+  showToast('Фильтры сброшены');
+}
+
 function applyGenreFilter(val) {
   state.selectedGenreId = val || '';
   const found = state.genresList.find(g => String(g.id) === String(val));
   state.selectedGenreName = found ? found.name : (val.startsWith('name:') ? val.slice(5) : '');
+  syncCatalogFilterBarUI();
   if (state.feedTab === 'mylist') {
     renderCatalogGrid();
   } else {
@@ -1585,12 +1783,14 @@ function applyGenreByName(genreName) {
     applyGenreFilter(String(found.id));
   } else {
     state.selectedGenreName = genreName;
+    syncCatalogFilterBarUI();
     renderCatalogGrid();
   }
 }
 
 function applyYearFilter(val) {
   state.selectedYear = val || '';
+  syncCatalogFilterBarUI();
   if (state.feedTab === 'mylist') {
     renderCatalogGrid();
   } else {
@@ -1602,6 +1802,7 @@ function applyYearFilter(val) {
 
 function applyStatusFilter(val) {
   state.selectedStatus = val || '';
+  syncCatalogFilterBarUI();
   if (state.feedTab === 'mylist') {
     renderCatalogGrid();
   } else {
@@ -1613,6 +1814,7 @@ function applyStatusFilter(val) {
 
 function applyLengthFilter(val) {
   state.selectedLength = val || '';
+  syncCatalogFilterBarUI();
   renderCatalogGrid();
 }
 
@@ -2184,8 +2386,10 @@ async function openAnimePlayer(anime, startEp = null, resumeSec = 0) {
   const epToPlay = startEp || savedHist?.episode || 1;
   const secToResume = resumeSec || (startEp ? 0 : (savedHist?.time || 0));
   state.currentEpisode = epToPlay;
+  state.episodeRangePage = Math.floor(Math.max(0, epToPlay - 1) / EPISODE_RANGE_CHUNK);
   state.pendingResumeSec = secToResume;
 
+  syncEpisodeViewModeButtons();
   renderEpisodesRibbon(anime.episodes || 1, epToPlay);
   extractPosterAmbilightFallback(anime.poster);
 
@@ -2816,72 +3020,176 @@ function closePlayerModal() {
   });
 }
 
-function setEpisodeViewMode(mode) {
-  state.episodeViewMode = mode === 'grid' ? 'grid' : 'ribbon';
+const EPISODE_RANGE_CHUNK = 24;
+
+function syncEpisodeViewModeButtons() {
+  const isCards = state.episodeViewMode !== 'ribbon';
   const rBtn = document.getElementById('epViewRibbonBtn');
   const gBtn = document.getElementById('epViewGridBtn');
+  const navBtns = document.getElementById('epCarouselNavBtns');
   if (rBtn) {
-    rBtn.className = state.episodeViewMode === 'ribbon'
+    rBtn.className = !isCards
       ? 'px-2.5 py-1 rounded-md bg-brand-600 text-white text-[11px] font-bold cursor-pointer'
       : 'px-2.5 py-1 rounded-md text-zinc-400 hover:text-white text-[11px] font-semibold cursor-pointer';
   }
   if (gBtn) {
-    gBtn.className = state.episodeViewMode === 'grid'
+    gBtn.className = isCards
       ? 'px-2.5 py-1 rounded-md bg-brand-600 text-white text-[11px] font-bold cursor-pointer'
       : 'px-2.5 py-1 rounded-md text-zinc-400 hover:text-white text-[11px] font-semibold cursor-pointer';
   }
-  renderEpisodesRibbon(state.currentAnime?.episodes || 1, state.currentEpisode);
+  if (navBtns) {
+    navBtns.classList.toggle('hidden', !isCards);
+    navBtns.classList.toggle('sm:inline-flex', isCards);
+  }
 }
 
-function renderEpisodesRibbon(total, activeEp) {
+function setEpisodeViewMode(mode) {
+  state.episodeViewMode = mode === 'ribbon' ? 'ribbon' : 'grid';
+  syncEpisodeViewModeButtons();
+  renderEpisodesRibbon(getCurrentTotalEpisodes(), state.currentEpisode);
+}
+
+function scrollEpisodesCarousel(dir) {
+  const el = document.getElementById('episodesRibbon');
+  if (!el) return;
+  el.scrollBy({ left: dir * Math.max(440, el.clientWidth * 0.72), behavior: 'smooth' });
+}
+
+function selectEpisodeRange(pageIdx) {
+  state.episodeRangePage = Math.max(0, Number(pageIdx) || 0);
+  renderEpisodesRibbon(getCurrentTotalEpisodes(), state.currentEpisode, false);
+}
+
+function renderEpisodeRangeTabs(count, activeEp) {
+  const bar = document.getElementById('episodeRangeTabs');
+  if (!bar) return;
+  if (count <= EPISODE_RANGE_CHUNK) {
+    bar.classList.add('hidden');
+    bar.innerHTML = '';
+    state.episodeRangePage = 0;
+    return;
+  }
+  const totalPages = Math.ceil(count / EPISODE_RANGE_CHUNK);
+  const currentEpPage = Math.floor(Math.max(0, (activeEp || 1) - 1) / EPISODE_RANGE_CHUNK);
+  if (state.episodeRangePage >= totalPages) state.episodeRangePage = currentEpPage;
+
+  bar.classList.remove('hidden');
+  let html = '';
+  for (let p = 0; p < totalPages; p++) {
+    const start = p * EPISODE_RANGE_CHUNK + 1;
+    const end = Math.min(count, (p + 1) * EPISODE_RANGE_CHUNK);
+    const isSelected = p === state.episodeRangePage;
+    const hasCurrentEp = p === currentEpPage;
+    html += `
+      <button
+        type="button"
+        onclick="selectEpisodeRange(${p}); this.blur();"
+        class="px-2.5 py-1 rounded-lg text-[11px] font-semibold tabular-nums shrink-0 inline-flex items-center gap-1.5 border transition-colors cursor-pointer ${
+          isSelected
+            ? 'bg-white/[0.13] border-white/25 text-white font-bold'
+            : 'bg-dark-800/80 hover:bg-white/[0.08] border-white/[0.08] text-zinc-400 hover:text-zinc-200'
+        }"
+      >
+        <span>${start}–${end}</span>
+        ${hasCurrentEp ? '<span class="w-1.5 h-1.5 rounded-full bg-brand-500"></span>' : ''}
+      </button>
+    `;
+  }
+  bar.innerHTML = html;
+}
+
+function renderEpisodesRibbon(total, activeEp, syncRangeToActive = true) {
   const ribbon = document.getElementById('episodesRibbon');
   const header = document.getElementById('episodesCountHeader');
   if (!ribbon) return;
-  const eps = state.anilibriaEpisodes;
+  const eps = state.anilibriaEpisodes || [];
   const count = Math.max(total || 1, eps.length || 1);
   if (header) header.textContent = `Серии (${count})`;
 
-  const histEp = state.watchHistory[state.currentAnime?.id]?.episode || 0;
+  if (syncRangeToActive && count > EPISODE_RANGE_CHUNK) {
+    state.episodeRangePage = Math.floor(Math.max(0, (activeEp || 1) - 1) / EPISODE_RANGE_CHUNK);
+  }
+  renderEpisodeRangeTabs(count, activeEp);
 
-  if (state.episodeViewMode === 'grid' && eps.length > 0) {
-    ribbon.className = 'ep-preview-grid pr-1';
-    ribbon.innerHTML = eps.map((epObj, idx) => {
-      const ord = epObj.ordinal || (idx + 1);
-      const isCurrent = ord === activeEp;
-      const previewPath = epObj.preview?.optimized?.preview || epObj.preview?.preview || epObj.preview?.optimized?.src || epObj.preview?.src || epObj.preview?.optimized?.thumbnail || epObj.preview?.thumbnail || '';
-      const previewUrl = previewPath ? resolveAniLibriaAssetUrl(previewPath) : (state.currentAnime?.poster || POSTER_FALLBACK_SVG);
-      const epName = epObj.name || `Серия ${ord}`;
-      const durStr = epObj.duration ? formatClockTime(epObj.duration) : '';
-      return `
+  const startEp = count > EPISODE_RANGE_CHUNK ? (state.episodeRangePage * EPISODE_RANGE_CHUNK + 1) : 1;
+  const endEp = count > EPISODE_RANGE_CHUNK ? Math.min(count, startEp + EPISODE_RANGE_CHUNK - 1) : count;
+
+  const savedHist = state.watchHistory[state.currentAnime?.id];
+  const histEp = savedHist?.episode || 0;
+  const histPct = savedHist && savedHist.duration > 0
+    ? Math.min(100, Math.round(((savedHist.time || 0) / savedHist.duration) * 100))
+    : 0;
+  const markMode = Boolean(state.episodeMarkMode);
+  const safeAid = escapeHtml(state.currentAnime?.id || '');
+  const fallbackWide = state.currentAnime?.backgroundCover || '';
+  const fallbackPoster = state.currentAnime?.posterFull || state.currentAnime?.poster || POSTER_FALLBACK_SVG;
+
+  syncEpisodeViewModeButtons();
+
+  if (state.episodeViewMode !== 'ribbon') {
+    ribbon.className = 'ep-carousel-track no-scrollbar';
+    let cardsHtml = '';
+    for (let i = startEp; i <= endEp; i++) {
+      const epObj = eps.find(e => e.ordinal === i) || eps[i - 1];
+      const isCurrent = i === activeEp;
+      const isMarked = typeof isEpisodeMarkedWatched === 'function' && isEpisodeMarkedWatched(state.currentAnime?.id, i);
+      const isWatched = isMarked || histEp > i;
+      const previewPath = epObj?.preview?.optimized?.preview || epObj?.preview?.preview || epObj?.preview?.optimized?.src || epObj?.preview?.src || epObj?.preview?.optimized?.thumbnail || epObj?.preview?.thumbnail || '';
+      const hasRealFrame = Boolean(previewPath);
+      const previewUrl = hasRealFrame ? resolveAniLibriaAssetUrl(previewPath) : (fallbackWide || fallbackPoster);
+      const imgPos = (hasRealFrame || fallbackWide) ? 'object-center' : 'object-[50%_22%]';
+      const epName = epObj?.name || `Серия ${i}`;
+      const durStr = epObj?.duration ? formatClockTime(epObj.duration) : (state.currentAnime?.avgDuration ? `${state.currentAnime.avgDuration}м` : '');
+      const showProg = (i === histEp && histPct > 2) ? histPct : 0;
+      const clickJs = markMode
+        ? `toggleEpisodeWatched('${safeAid}', ${i}); this.blur();`
+        : `selectEpisode(${i}, 0); this.blur();`;
+
+      cardsHtml += `
         <button
           type="button"
-          onclick="selectEpisode(${ord}, 0); this.blur();"
-          class="group rounded-xl overflow-hidden border text-left transition-colors cursor-pointer ${isCurrent ? 'bg-brand-600/20 border-brand-500' : 'bg-dark-800 border-white/10 hover:border-white/25'}"
+          data-ep-card="${i}"
+          onclick="${clickJs}"
+          oncontextmenu="event.preventDefault(); if(typeof toggleEpisodeWatched==='function') toggleEpisodeWatched('${safeAid}', ${i});"
+          class="ep-carousel-card group text-left cursor-pointer ${isCurrent ? 'is-current' : ''} ${isWatched ? 'is-watched' : ''} ${markMode && isWatched ? 'ring-1 ring-emerald-400/60' : ''}"
         >
           <div class="relative aspect-video bg-dark-900 overflow-hidden">
-            <img src="${escapeHtml(previewUrl)}" onerror="this.src='${POSTER_FALLBACK_SVG}'" alt="" loading="lazy" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" />
-            <span class="absolute top-1.5 left-1.5 px-1.5 py-0.5 rounded bg-black/80 text-[10px] font-bold text-white tabular-nums">Эп. ${ord}</span>
-            ${durStr ? `<span class="absolute bottom-1.5 right-1.5 px-1.5 py-0.5 rounded bg-black/80 text-[10px] font-mono text-zinc-200 tabular-nums">${durStr}</span>` : ''}
+            <img src="${escapeHtml(previewUrl)}" onerror="this.src='${POSTER_FALLBACK_SVG}'" alt="" loading="lazy" decoding="async" class="w-full h-full object-cover ${imgPos} group-hover:scale-105 transition-transform duration-300" />
+            <div class="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/85 via-black/15 to-black/20"></div>
+            <span class="absolute top-2 left-2 px-2 py-0.5 rounded-md text-[10px] font-bold tabular-nums ${isCurrent ? 'bg-brand-600 text-white shadow' : 'bg-black/75 backdrop-blur-sm text-zinc-100 border border-white/10'}">${isCurrent ? `▶ Эп. ${i}` : `Эп. ${i}`}</span>
+            ${isWatched ? `<span class="absolute top-2 right-2 w-5 h-5 rounded-full bg-emerald-500/90 text-black flex items-center justify-center shadow" title="Просмотрено"><svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg></span>` : ''}
+            ${durStr ? `<span class="absolute bottom-2 right-2 px-1.5 py-0.5 rounded bg-black/80 text-[10px] font-mono text-zinc-200 tabular-nums">${escapeHtml(durStr)}</span>` : ''}
+            ${showProg > 0 ? `<div class="absolute bottom-0 inset-x-0 h-[3px] bg-white/15"><div class="h-full bg-brand-500" style="width:${showProg}%"></div></div>` : ''}
           </div>
-          <div class="p-2">
-            <div class="text-[11px] font-bold ${isCurrent ? 'text-brand-300' : 'text-zinc-200'} truncate">${escapeHtml(epName)}</div>
+          <div class="px-2.5 py-2 space-y-0.5">
+            <div class="text-[11px] font-bold ${isCurrent ? 'text-white' : 'text-zinc-200 group-hover:text-white'} truncate">${escapeHtml(epName)}</div>
+            <div class="text-[10px] ${isCurrent ? 'text-brand-300 font-semibold' : isWatched ? 'text-emerald-400/90' : 'text-zinc-500'} truncate tabular-nums">
+              ${isCurrent ? 'Смотришь сейчас' : isWatched ? 'Просмотрено' : `Серия ${i}`}
+            </div>
           </div>
         </button>
       `;
-    }).join('');
+    }
+    ribbon.innerHTML = cardsHtml;
+
+    // Gently center active episode horizontally inside carousel without scrolling the modal vertically
+    const activeCard = ribbon.querySelector(`[data-ep-card="${activeEp}"]`);
+    if (activeCard) {
+      const targetLeft = Math.max(0, activeCard.offsetLeft - Math.max(0, (ribbon.clientWidth - activeCard.clientWidth) / 2));
+      ribbon.scrollTo({ left: targetLeft, behavior: 'auto' });
+    }
+    if (typeof updateEpisodesProgressReadout === 'function') updateEpisodesProgressReadout();
     return;
   }
 
   ribbon.className = 'flex items-center gap-2 overflow-x-auto pb-2 no-scrollbar';
   let html = '';
-  const markMode = Boolean(state.episodeMarkMode);
-  for (let i = 1; i <= count; i++) {
+  for (let i = startEp; i <= endEp; i++) {
     const epObj = eps.find(e => e.ordinal === i) || eps[i - 1];
     const isCurrent = i === activeEp;
     const isMarked = typeof isEpisodeMarkedWatched === 'function' && isEpisodeMarkedWatched(state.currentAnime?.id, i);
     const isWatched = isMarked || histEp > i;
     const tip = epObj?.name ? `title="${escapeHtml(epObj.name)}"` : '';
-    const safeAid = escapeHtml(state.currentAnime?.id || '');
     const clickJs = markMode
       ? `toggleEpisodeWatched('${safeAid}', ${i}); this.blur();`
       : `selectEpisode(${i}, 0); this.blur();`;
@@ -3858,7 +4166,7 @@ async function loadAniListEnrichmentForModal(anime) {
   const gql = malId
     ? `query ($idMal: Int) {
         Media(idMal: $idMal, type: ANIME) {
-          id idMal averageScore meanScore popularity
+          id idMal averageScore meanScore popularity bannerImage
           nextAiringEpisode { episode airingAt }
           studios(isMain: true) { nodes { name } }
           trailer { id site }
@@ -3889,7 +4197,7 @@ async function loadAniListEnrichmentForModal(anime) {
       }`
     : `query ($search: String) {
         Media(search: $search, type: ANIME) {
-          id idMal averageScore meanScore popularity
+          id idMal averageScore meanScore popularity bannerImage
           nextAiringEpisode { episode airingAt }
           studios(isMain: true) { nodes { name } }
           trailer { id site }
@@ -3933,6 +4241,16 @@ async function loadAniListEnrichmentForModal(anime) {
     // Trigger AniSkip resolution if we just discovered MAL ID
     const epObj = state.anilibriaEpisodes.find(e => e.ordinal === state.currentEpisode);
     if (!state.activeEpisodeSkipData?.op) resolveEpisodeSkipTimestamps(epObj);
+  }
+  if (media.bannerImage && !state.currentAnime.backgroundCover) {
+    state.currentAnime.backgroundCover = media.bannerImage;
+    registerAnime(state.currentAnime);
+    if (state.watchHistory[state.currentAnime.id]?.anime) {
+      state.watchHistory[state.currentAnime.id].anime.backgroundCover = media.bannerImage;
+    }
+    if (state.episodeViewMode !== 'ribbon' && !state.anilibriaEpisodes.length) {
+      renderEpisodesRibbon(getCurrentTotalEpisodes(), state.currentEpisode, false);
+    }
   }
   if (media.idMal && media.nextAiringEpisode?.airingAt) {
     airingCountdownCache.set(Number(media.idMal), {
@@ -5412,6 +5730,54 @@ function syncMyListBadge() {
   if (badge) badge.textContent = String(Object.keys(state.myList).length);
 }
 
+async function hydrateContinueWatchingCovers(items) {
+  const missing = (items || []).filter(h => h?.anime && !h.anime.backgroundCover && Number(h.anime.malId) > 0);
+  if (!missing.length) return;
+  const malIds = Array.from(new Set(missing.map(h => Number(h.anime.malId))));
+  const gql = `query ($ids: [Int]) {
+    Page(perPage: 10) {
+      media(idMal_in: $ids, type: ANIME) {
+        idMal
+        bannerImage
+      }
+    }
+  }`;
+  const data = await fetchAniListGraphQL(gql, { ids: malIds }, `cw_banners_${malIds.join('_')}`);
+  const media = data?.Page?.media;
+  if (!Array.isArray(media) || !media.length) return;
+  const byMal = new Map(media.filter(m => m.bannerImage).map(m => [Number(m.idMal), m.bannerImage]));
+  if (!byMal.size) return;
+
+  let changed = false;
+  missing.forEach(h => {
+    const banner = byMal.get(Number(h.anime.malId));
+    if (!banner) return;
+    h.anime.backgroundCover = banner;
+    registerAnime(h.anime);
+    if (state.watchHistory[h.anime.id]?.anime) {
+      state.watchHistory[h.anime.id].anime.backgroundCover = banner;
+      changed = true;
+    }
+    const img = document.querySelector(`[data-cw-cover-mal="${h.anime.malId}"]`);
+    if (img) {
+      img.src = banner;
+      img.classList.remove('object-[50%_22%]');
+      img.classList.add('object-center');
+    }
+  });
+  if (changed) saveUserScopedData();
+}
+
+function removeWatchHistoryItem(e, animeId) {
+  if (e) e.stopPropagation();
+  if (!animeId || !state.watchHistory[animeId]) return;
+  delete state.watchHistory[animeId];
+  saveUserScopedData();
+  renderContinueWatching();
+  renderCatalogGrid();
+  showToast('Убрано из «Продолжить просмотр»');
+}
+
 function renderContinueWatching() {
   const sec = document.getElementById('continueWatchingSection');
   const grid = document.getElementById('continueWatchingGrid');
@@ -5431,23 +5797,74 @@ function renderContinueWatching() {
   grid.innerHTML = items.map(h => {
     registerAnime(h.anime);
     const safeId = escapeHtml(h.anime.id);
-    const pct = Math.min(100, Math.round(((h.time || 0) / (h.duration || 1440)) * 100));
+    const dur = Math.max(60, Number(h.duration) || ((Number(h.anime.avgDuration) || 24) * 60));
+    const cur = Math.max(0, Number(h.time) || 0);
+    const pct = Math.min(100, Math.max(2, Math.round((cur / dur) * 100)));
+    const remMin = Math.max(1, Math.ceil(Math.max(0, dur - cur) / 60));
+    const hasWide = Boolean(h.anime.backgroundCover);
+    const coverSrc = h.anime.backgroundCover || h.anime.posterFull || h.anime.poster || POSTER_FALLBACK_SVG;
     return `
-      <div
-        onclick="openAnimeById('${safeId}', ${Number(h.episode) || 1}, ${Number(h.time) || 0})"
-        class="flex items-center gap-3 p-3 rounded-2xl bg-dark-900 hover:bg-dark-800 border border-white/[0.08] hover:border-brand-500/45 cursor-pointer transition-colors group"
+      <article
+        onclick="openAnimeById('${safeId}', ${Number(h.episode) || 1}, ${cur})"
+        class="cw-wide-card group cursor-pointer flex flex-col"
       >
-        <img src="${escapeHtml(h.anime.poster)}" onerror="this.src='${POSTER_FALLBACK_SVG}'" alt="" class="w-12 h-16 rounded-xl object-cover shrink-0" />
-        <div class="min-w-0 flex-1 space-y-1.5">
-          <div class="text-xs font-bold text-white truncate group-hover:text-brand-300">${escapeHtml(getAnimeDisplayTitle(h.anime))}</div>
-          <div class="text-xs text-brand-400 font-semibold tabular-nums">Серия ${h.episode} · ${formatClockTime(h.time)}</div>
-          <div class="w-full h-1 rounded-full bg-white/10 overflow-hidden">
+        <div class="relative aspect-video bg-dark-800 overflow-hidden">
+          <img
+            src="${escapeHtml(coverSrc)}"
+            ${h.anime.malId ? `data-cw-cover-mal="${h.anime.malId}"` : ''}
+            onerror="this.src='${POSTER_FALLBACK_SVG}'"
+            alt="${escapeHtml(getAnimeDisplayTitle(h.anime))}"
+            loading="lazy"
+            decoding="async"
+            class="cw-cover-img w-full h-full object-cover ${hasWide ? 'object-center' : 'object-[50%_22%]'}"
+          />
+          <div class="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#09090b] via-[#09090b]/30 to-black/25"></div>
+
+          <span class="absolute top-2.5 left-2.5 px-2.5 py-1 rounded-lg bg-black/75 backdrop-blur-md border border-white/15 text-[11px] font-bold text-white tabular-nums">
+            Серия ${Number(h.episode) || 1}
+          </span>
+
+          <button
+            type="button"
+            onclick="removeWatchHistoryItem(event, '${safeId}')"
+            title="Убрать из истории"
+            aria-label="Убрать из истории"
+            class="opacity-0 group-hover:opacity-100 focus:opacity-100 absolute top-2.5 right-2.5 w-7 h-7 rounded-lg bg-black/75 hover:bg-rose-600/90 border border-white/15 text-zinc-200 hover:text-white flex items-center justify-center transition-all cursor-pointer z-10"
+          >
+            <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
+          </button>
+
+          <div class="pointer-events-none absolute inset-0 flex items-center justify-center">
+            <span class="cw-play-orb w-11 h-11 rounded-full bg-white/95 text-[#09090b] flex items-center justify-center shadow-[0_12px_30px_rgba(0,0,0,0.65)]">
+              <svg class="w-4 h-4 fill-current ml-0.5" viewBox="0 0 24 24"><polygon points="6 4 20 12 6 20 6 4"/></svg>
+            </span>
+          </div>
+
+          <span class="absolute bottom-2.5 right-2.5 px-2 py-0.5 rounded-md bg-black/78 text-[10px] font-mono text-zinc-200 tabular-nums">
+            ${formatClockTime(cur)} / ${formatClockTime(dur)}
+          </span>
+
+          <div class="absolute bottom-0 inset-x-0 h-[3px] bg-white/20">
             <div class="h-full bg-brand-500" style="width:${pct}%"></div>
           </div>
         </div>
-      </div>
+
+        <div class="px-3.5 py-2.5 flex items-center justify-between gap-2 bg-[#111114]">
+          <div class="min-w-0">
+            <h3 class="font-display font-bold text-[13px] text-white truncate group-hover:text-brand-300 transition-colors leading-snug">
+              ${escapeHtml(getAnimeDisplayTitle(h.anime))}
+            </h3>
+            <div class="text-[11px] text-zinc-400 tabular-nums mt-0.5">
+              Осталось ~${remMin} мин · ${pct}%
+            </div>
+          </div>
+          <span class="text-xs font-semibold text-zinc-400 group-hover:text-white transition-colors shrink-0">→</span>
+        </div>
+      </article>
     `;
   }).join('');
+
+  hydrateContinueWatchingCovers(items);
 }
 
 function clearWatchHistory() {

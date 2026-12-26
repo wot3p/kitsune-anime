@@ -48,7 +48,7 @@
     };
   </script>
 
-  <link rel="stylesheet" href="css/styles.css?v=2026.13" />
+  <link rel="stylesheet" href="css/styles.css?v=2026.15" />
 </head>
 <body class="min-h-screen flex flex-col font-sans selection:bg-brand-500 selection:text-white anim-60fps pb-20 lg:pb-0">
 
@@ -81,7 +81,7 @@
 
   <!-- ШАПКА ПОРТАЛА -->
   <header id="siteHeader" class="sticky top-0 z-40">
-    <div class="max-w-[92rem] mx-auto px-3 sm:px-6 h-16 flex items-center justify-between gap-3">
+    <div id="siteHeaderInner" class="max-w-[92rem] mx-auto px-3 sm:px-6 flex items-center justify-between gap-2.5 sm:gap-3">
 
       <!-- Бренд -->
       <div class="flex items-center gap-3 shrink-0">
@@ -134,7 +134,7 @@
         <div
           id="searchBarWrap"
           onclick="const si = document.getElementById('searchInput'); if(si){ unlockSearchInput(si); si.focus(); }"
-          class="relative flex items-center w-full h-10 rounded-xl bg-white/[0.05] hover:bg-white/[0.08] border border-white/10 focus-within:border-white/25 focus-within:bg-dark-900 transition-colors cursor-text px-3.5 gap-2.5"
+          class="relative flex items-center w-full h-9 rounded-xl bg-white/[0.045] hover:bg-white/[0.08] border border-white/[0.09] focus-within:border-white/25 focus-within:bg-dark-900 transition-colors cursor-text px-3 gap-2"
         >
           <!-- Зимний снежок прямо на верхней кромке поиска (как в Antigravity) -->
           <svg class="search-snow-cap" viewBox="0 0 420 20" preserveAspectRatio="none" aria-hidden="true">
@@ -246,7 +246,7 @@
             id="kitsuneOmikujiBtn"
             onclick="toggleSmartEveningPopover(event)"
             title="Что посмотреть сегодня? (быстрый подбор на вечер)"
-            class="h-10 px-2.5 rounded-xl bg-white/[0.05] hover:bg-white/[0.1] border border-white/10 inline-flex items-center gap-1.5 text-zinc-200 hover:text-brand-300 transition-colors cursor-pointer"
+            class="h-9 px-2.5 rounded-xl bg-white/[0.045] hover:bg-white/[0.1] border border-white/[0.09] inline-flex items-center gap-1.5 text-zinc-200 hover:text-brand-300 transition-colors cursor-pointer"
           >
             <svg class="w-4 h-4 text-brand-400 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 5.8a2 2 0 0 0 1.3 1.3L21 12l-5.8 1.9a2 2 0 0 0-1.3 1.3L12 21l-1.9-5.8a2 2 0 0 0-1.3-1.3L3 12l5.8-1.9a2 2 0 0 0 1.3-1.3L12 3z"/></svg>
             <span class="hidden xl:inline text-xs font-semibold">На вечер</span>
@@ -304,7 +304,7 @@
           id="snowHeaderBtn"
           onclick="toggleGlobalSnowOverlay()"
           title="Плавный 60 FPS снег поверх всех тем и поиска"
-          class="h-10 w-10 rounded-xl bg-white/[0.08] hover:bg-white/[0.14] border border-white/15 inline-flex items-center justify-center text-slate-100 transition-colors cursor-pointer"
+          class="h-9 w-9 rounded-xl bg-white/[0.08] hover:bg-white/[0.14] border border-white/[0.14] inline-flex items-center justify-center text-slate-100 transition-colors cursor-pointer"
         >
           <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M12 2v20M4.93 7l14.14 10M19.07 7L4.93 17"/><circle cx="12" cy="12" r="2"/></svg>
         </button>
@@ -316,7 +316,7 @@
             id="themeQuickBtn"
             onclick="toggleThemeMiniMenu(event)"
             title="Миры и темы оформления"
-            class="h-10 px-2.5 sm:px-3 rounded-xl bg-white/[0.05] hover:bg-white/[0.1] border border-white/10 inline-flex items-center gap-1.5 text-xs font-semibold text-zinc-200 transition-colors cursor-pointer"
+            class="h-9 px-2.5 sm:px-3 rounded-xl bg-white/[0.045] hover:bg-white/[0.1] border border-white/[0.09] inline-flex items-center gap-1.5 text-xs font-semibold text-zinc-200 transition-colors cursor-pointer"
           >
             <svg class="w-4 h-4 text-zinc-300 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="13.5" cy="6.5" r=".5" fill="currentColor"/><circle cx="17.5" cy="10.5" r=".5" fill="currentColor"/><circle cx="8.5" cy="7.5" r=".5" fill="currentColor"/><circle cx="6.5" cy="12.5" r=".5" fill="currentColor"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z"/></svg>
             <span id="headerThemeBadge" class="hidden md:inline text-zinc-200">Обсидиан</span>
@@ -357,7 +357,7 @@
             id="headerMiniMenuBtn"
             title="Настройки и радио"
             onclick="toggleHeaderMiniMenu(event)"
-            class="gear-btn w-10 h-10 rounded-xl bg-white/[0.05] hover:bg-white/[0.1] border border-white/10 flex items-center justify-center text-zinc-200 transition-colors cursor-pointer"
+            class="gear-btn w-9 h-9 rounded-xl bg-white/[0.045] hover:bg-white/[0.1] border border-white/[0.09] flex items-center justify-center text-zinc-200 transition-colors cursor-pointer"
           >
             <svg class="w-4 h-4 text-zinc-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.9" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
@@ -393,15 +393,16 @@
           type="button"
           id="headerProfileBtn"
           onclick="navigateTo('profile')"
-          class="h-10 inline-flex items-center gap-2 px-3 rounded-xl bg-white/[0.08] hover:bg-white/[0.14] border border-white/12 text-zinc-100 text-xs font-semibold transition-colors cursor-pointer"
+          class="h-9 inline-flex items-center gap-2 px-2.5 rounded-xl bg-white/[0.07] hover:bg-white/[0.13] border border-white/[0.11] text-zinc-100 text-xs font-semibold transition-colors cursor-pointer"
         >
-          <span id="headerAvatarCircle" class="w-6 h-6 rounded-lg bg-black/25 flex items-center justify-center text-[11px] font-bold overflow-hidden">
+          <span id="headerAvatarCircle" class="w-5 h-5 rounded-md bg-black/25 flex items-center justify-center text-[10px] font-bold overflow-hidden">
             <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
           </span>
           <span id="headerProfileName" class="hidden sm:inline max-w-[96px] truncate">Профиль</span>
         </button>
       </div>
     </div>
+    <div id="headerScrollProgress" aria-hidden="true"></div>
   </header>
 
   <!-- МОБИЛЬНЫЙ ДОК -->
@@ -438,8 +439,9 @@
     <!-- КИНЕМАТОГРАФИЧНАЯ HERO-СЦЕНА -->
     <section
       id="heroBannerSection"
-      onmouseenter="if (typeof state !== 'undefined') state.heroPaused = true"
-      onmouseleave="if (typeof state !== 'undefined') state.heroPaused = false"
+      onmouseenter="if (typeof handleHeroMouseEnter === 'function') handleHeroMouseEnter()"
+      onmousemove="if (typeof wakeHeroFromImmersion === 'function') wakeHeroFromImmersion()"
+      onmouseleave="if (typeof handleHeroMouseLeave === 'function') handleHeroMouseLeave()"
       class="relative rounded-3xl overflow-hidden flex flex-col justify-end"
     >
       <img
@@ -461,9 +463,9 @@
           class="hero-trailer-iframe"
         ></iframe>
       </div>
-      <!-- Многослойная кинематографичная виньетка -->
-      <div class="absolute inset-0 bg-gradient-to-r from-[#09090b] via-[#09090b]/82 to-[#09090b]/18 z-10"></div>
-      <div class="absolute inset-0 bg-gradient-to-t from-[#09090b] via-[#09090b]/30 to-transparent z-10"></div>
+      <!-- Многослойная кинематографичная виньетка (плавно растворяется в чистом режиме трейлера) -->
+      <div id="heroScrimLeft" class="hero-scrim-layer pointer-events-none absolute inset-0 bg-gradient-to-r from-[#09090b] via-[#09090b]/82 to-[#09090b]/18 z-10"></div>
+      <div id="heroScrimBottom" class="hero-scrim-layer pointer-events-none absolute inset-0 bg-gradient-to-t from-[#09090b] via-[#09090b]/30 to-transparent z-10"></div>
 
       <!-- Водяной знак активного мира (активируется в тематических мирах) -->
       <div id="heroThemeWatermark" class="pointer-events-none select-none absolute right-8 top-6 z-10 text-6xl sm:text-8xl font-display font-black tracking-tighter">
@@ -495,7 +497,7 @@
         >Трейлер: Вкл</button>
       </div>
 
-      <div class="relative z-20 p-6 sm:p-10 lg:p-12 flex flex-col justify-between gap-8 h-full">
+      <div id="heroForegroundOverlay" class="hero-foreground-overlay relative z-20 p-6 sm:p-10 lg:p-12 flex flex-col justify-between gap-8 h-full">
         <div class="max-w-2xl space-y-4 pt-6 sm:pt-10">
           <!-- Чистая типографская строка метаданных (реальные данные MAL / Shikimori / год / серии) -->
           <div id="heroMetaLine" class="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[13px] font-medium text-zinc-300 tabular-nums">
@@ -543,7 +545,7 @@
       </div>
     </section>
 
-    <!-- ПРОДОЛЖИТЬ ПРОСМОТР -->
+    <!-- ПРОДОЛЖИТЬ ПРОСМОТР (ШИРОКИЕ КАДРЫ 16:9) -->
     <section id="continueWatchingSection" class="hidden space-y-3.5">
       <div class="flex items-center justify-between gap-2">
         <div class="flex items-baseline gap-3">
@@ -554,7 +556,7 @@
           Очистить историю
         </button>
       </div>
-      <div id="continueWatchingGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5"></div>
+      <div id="continueWatchingGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4"></div>
     </section>
 
     <!-- СТРИМИНГОВЫЕ ПОЛКИ НА ГЛАВНОЙ -->
@@ -593,34 +595,34 @@
 
     <!-- КАТАЛОГ С ЖИВЫМИ ЗАПРОСАМИ К ANILIBRIA -->
     <section class="space-y-5">
-      <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+      <div id="catalogToolbar" class="p-1.5 rounded-2xl bg-[#111114]/90 border border-white/[0.08] flex flex-col lg:flex-row lg:items-center justify-between gap-2">
         <!-- Сегментированный переключатель вкладок каталога -->
-        <div id="feedTabsTrack" class="relative inline-flex items-center gap-1 bg-dark-900/90 p-1 rounded-2xl border border-white/10 self-start overflow-x-auto max-w-full no-scrollbar" role="tablist">
+        <div id="feedTabsTrack" class="relative inline-flex items-center gap-1 self-start overflow-x-auto max-w-full no-scrollbar" role="tablist">
           <span id="feedTabSlider" class="sliding-tab-pill opacity-0" aria-hidden="true"></span>
-          <button type="button" id="tab-popular" onclick="switchFeedTab('popular')" class="feed-tab relative z-10 px-4 py-2 rounded-xl text-xs font-bold text-white transition-colors cursor-pointer shrink-0">
+          <button type="button" id="tab-popular" onclick="switchFeedTab('popular')" class="feed-tab relative z-10 h-9 px-3.5 rounded-xl text-xs font-bold text-white transition-colors cursor-pointer shrink-0 inline-flex items-center">
             Популярные
           </button>
-          <button type="button" id="tab-fresh" onclick="switchFeedTab('fresh')" class="feed-tab relative z-10 px-4 py-2 rounded-xl text-xs font-semibold text-zinc-400 hover:text-white transition-colors cursor-pointer shrink-0">
+          <button type="button" id="tab-fresh" onclick="switchFeedTab('fresh')" class="feed-tab relative z-10 h-9 px-3.5 rounded-xl text-xs font-semibold text-zinc-400 hover:text-white transition-colors cursor-pointer shrink-0 inline-flex items-center">
             Свежие
           </button>
-          <button type="button" id="tab-ongoing" onclick="switchFeedTab('ongoing')" class="feed-tab relative z-10 px-4 py-2 rounded-xl text-xs font-semibold text-zinc-400 hover:text-white transition-colors cursor-pointer shrink-0">
+          <button type="button" id="tab-ongoing" onclick="switchFeedTab('ongoing')" class="feed-tab relative z-10 h-9 px-3.5 rounded-xl text-xs font-semibold text-zinc-400 hover:text-white transition-colors cursor-pointer shrink-0 inline-flex items-center">
             Онгоинги
           </button>
-          <button type="button" id="tab-top" onclick="switchFeedTab('top')" class="feed-tab relative z-10 px-4 py-2 rounded-xl text-xs font-semibold text-zinc-400 hover:text-white transition-colors cursor-pointer shrink-0">
+          <button type="button" id="tab-top" onclick="switchFeedTab('top')" class="feed-tab relative z-10 h-9 px-3.5 rounded-xl text-xs font-semibold text-zinc-400 hover:text-white transition-colors cursor-pointer shrink-0 inline-flex items-center">
             Топ рейтинга
           </button>
-          <button type="button" id="tab-mylist" onclick="switchFeedTab('mylist')" class="feed-tab relative z-10 px-4 py-2 rounded-xl text-xs font-semibold text-zinc-400 hover:text-white transition-colors cursor-pointer shrink-0">
+          <button type="button" id="tab-mylist" onclick="switchFeedTab('mylist')" class="feed-tab relative z-10 h-9 px-3.5 rounded-xl text-xs font-semibold text-zinc-400 hover:text-white transition-colors cursor-pointer shrink-0 inline-flex items-center">
             Мой список
           </button>
         </div>
 
-        <!-- Серверные и умные фильтры каталога -->
-        <div class="flex flex-wrap items-center gap-2">
+        <!-- Единая чистая панель фильтров каталога -->
+        <div id="catalogFiltersGroup" class="flex flex-wrap items-center gap-1.5">
           <select
             id="genreFilterSelect"
             onchange="applyGenreFilter(this.value)"
             aria-label="Фильтр по жанру"
-            class="bg-dark-900 border border-white/10 hover:border-white/20 rounded-xl px-3 py-2 text-xs font-semibold text-zinc-200 outline-none cursor-pointer"
+            class="catalog-filter-select"
           >
             <option value="">Все жанры</option>
           </select>
@@ -628,7 +630,7 @@
             id="yearFilterSelect"
             onchange="applyYearFilter(this.value)"
             aria-label="Фильтр по году"
-            class="bg-dark-900 border border-white/10 hover:border-white/20 rounded-xl px-3 py-2 text-xs font-semibold text-zinc-200 outline-none cursor-pointer"
+            class="catalog-filter-select"
           >
             <option value="">Любой год</option>
             <option value="2026">2026</option>
@@ -643,23 +645,33 @@
             id="statusFilterSelect"
             onchange="applyStatusFilter(this.value)"
             aria-label="Фильтр по статусу"
-            class="bg-dark-900 border border-white/10 hover:border-white/20 rounded-xl px-3 py-2 text-xs font-semibold text-zinc-200 outline-none cursor-pointer"
+            class="catalog-filter-select"
           >
             <option value="">Любой статус</option>
-            <option value="completed">Только завершённые</option>
+            <option value="completed">Завершённые</option>
             <option value="ongoing">Онгоинги</option>
           </select>
           <select
             id="lengthFilterSelect"
             onchange="applyLengthFilter(this.value)"
             aria-label="Фильтр по длине"
-            class="bg-dark-900 border border-white/10 hover:border-white/20 rounded-xl px-3 py-2 text-xs font-semibold text-zinc-200 outline-none cursor-pointer"
+            class="catalog-filter-select"
           >
             <option value="">Любая длина</option>
-            <option value="short">Короткие (до 13 эп.)</option>
-            <option value="mid">Средние (14–26 эп.)</option>
-            <option value="long">Длинные (27+ эп.)</option>
+            <option value="short">До 13 эп.</option>
+            <option value="mid">14–26 эп.</option>
+            <option value="long">27+ эп.</option>
           </select>
+          <button
+            type="button"
+            id="resetCatalogFiltersBtn"
+            onclick="resetAllCatalogFilters()"
+            title="Сбросить активные фильтры"
+            class="hidden h-9 px-2.5 rounded-xl bg-white/[0.08] hover:bg-white/[0.15] border border-white/[0.14] text-zinc-200 hover:text-white text-xs font-semibold inline-flex items-center gap-1 transition-colors cursor-pointer shrink-0"
+          >
+            <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
+            <span>Сбросить</span>
+          </button>
         </div>
       </div>
 
@@ -1940,24 +1952,30 @@
           Хоткеи: <span class="text-zinc-200 font-semibold">Space</span> Пауза · <span class="text-zinc-200 font-semibold">← / →</span> Перемотка · <span class="text-zinc-200 font-semibold">S</span> Скип ОП/ЭД · <span class="text-zinc-200 font-semibold">F</span> Экран · <span class="text-zinc-200 font-semibold">N / P</span> Серия · <span class="text-zinc-200 font-semibold">Esc</span> Выход
         </div>
 
-        <!-- Выбор серий (Лента, Сетка с превью и ручная отметка) -->
+        <!-- Выбор серий (Карусель кадров 16:9, диапазоны и компактная лента) -->
         <div class="space-y-2.5">
           <div class="flex flex-wrap items-center justify-between gap-2">
             <div class="flex flex-wrap items-center gap-2.5">
-              <span id="episodesCountHeader" class="text-xs font-bold text-zinc-300 tabular-nums">Серии</span>
+              <span id="episodesCountHeader" class="text-xs font-bold text-zinc-200 tabular-nums">Серии</span>
               <span id="episodesProgressReadout" class="text-[11px] font-medium text-zinc-400 tabular-nums"></span>
             </div>
-            <div class="flex items-center gap-1.5">
-              <button type="button" id="epMarkModeBtn" onclick="toggleEpisodeMarkMode(); this.blur();" class="px-2.5 py-1 rounded-lg bg-dark-800 hover:bg-white/10 border border-white/10 text-zinc-300 text-[11px] font-semibold transition-colors cursor-pointer">
+            <div class="flex flex-wrap items-center gap-1.5">
+              <div id="epCarouselNavBtns" class="hidden sm:inline-flex items-center gap-1 mr-0.5">
+                <button type="button" onclick="scrollEpisodesCarousel(-1); this.blur();" aria-label="Предыдущие серии" class="w-7 h-7 rounded-lg bg-white/[0.05] hover:bg-white/[0.12] border border-white/10 text-zinc-300 hover:text-white flex items-center justify-center text-xs cursor-pointer">←</button>
+                <button type="button" onclick="scrollEpisodesCarousel(1); this.blur();" aria-label="Следующие серии" class="w-7 h-7 rounded-lg bg-white/[0.05] hover:bg-white/[0.12] border border-white/10 text-zinc-300 hover:text-white flex items-center justify-center text-xs cursor-pointer">→</button>
+              </div>
+              <button type="button" id="epMarkModeBtn" onclick="toggleEpisodeMarkMode(); this.blur();" class="h-7 px-2.5 rounded-lg bg-dark-800 hover:bg-white/10 border border-white/10 text-zinc-300 text-[11px] font-semibold transition-colors cursor-pointer">
                 Отметить серии
               </button>
-              <div class="inline-flex items-center gap-1 bg-dark-800 p-0.5 rounded-lg border border-white/10">
-                <button type="button" id="epViewRibbonBtn" onclick="setEpisodeViewMode('ribbon')" class="px-2.5 py-1 rounded-md bg-brand-600 text-white text-[11px] font-bold cursor-pointer">Лента</button>
-                <button type="button" id="epViewGridBtn" onclick="setEpisodeViewMode('grid')" class="px-2.5 py-1 rounded-md text-zinc-400 hover:text-white text-[11px] font-semibold cursor-pointer">С превью</button>
+              <div class="inline-flex items-center gap-0.5 bg-dark-800 p-0.5 rounded-lg border border-white/10">
+                <button type="button" id="epViewGridBtn" onclick="setEpisodeViewMode('grid')" class="px-2.5 py-1 rounded-md bg-brand-600 text-white text-[11px] font-bold cursor-pointer">Кадры 16:9</button>
+                <button type="button" id="epViewRibbonBtn" onclick="setEpisodeViewMode('ribbon')" class="px-2.5 py-1 rounded-md text-zinc-400 hover:text-white text-[11px] font-semibold cursor-pointer">Лента</button>
               </div>
             </div>
           </div>
-          <div id="episodesRibbon" class="flex items-center gap-2 overflow-x-auto pb-2 no-scrollbar"></div>
+          <!-- Автоматические диапазоны для длинных сериалов (1-24, 25-48, ...) -->
+          <div id="episodeRangeTabs" class="hidden flex items-center gap-1.5 overflow-x-auto pb-0.5 no-scrollbar"></div>
+          <div id="episodesRibbon" class="ep-carousel-track no-scrollbar"></div>
         </div>
 
         <!-- Подробная карточка тайтла -->
@@ -2205,8 +2223,20 @@
     </div>
   </div>
 
+  <!-- Кнопка «Наверх» при глубоком скролле каталога -->
+  <button
+    type="button"
+    id="scrollToTopBtn"
+    onclick="scrollToPageTop()"
+    title="Наверх"
+    aria-label="Вернуться наверх"
+    class="fixed bottom-20 lg:bottom-6 right-6 z-40 w-10 h-10 rounded-full bg-[#141418]/92 hover:bg-[#1e1e24] backdrop-blur-md border border-white/15 hover:border-white/30 text-zinc-200 hover:text-white shadow-[0_14px_34px_rgba(0,0,0,0.75)] flex items-center justify-center cursor-pointer"
+  >
+    <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 15l-6-6-6 6"/></svg>
+  </button>
+
   <!-- Уведомление -->
-  <div id="toast" class="fixed bottom-20 lg:bottom-6 right-6 z-50 translate-y-12 opacity-0 pointer-events-none transition-[transform,opacity] duration-200 ease-out bg-[#111115] border border-white/12 text-white px-4 py-3 rounded-2xl shadow-2xl flex items-center gap-2.5 text-xs sm:text-sm font-semibold">
+  <div id="toast" class="fixed bottom-32 lg:bottom-20 right-6 z-50 translate-y-12 opacity-0 pointer-events-none transition-[transform,opacity] duration-200 ease-out bg-[#111115] border border-white/12 text-white px-4 py-3 rounded-2xl shadow-2xl flex items-center gap-2.5 text-xs sm:text-sm font-semibold">
     <span class="w-2 h-2 rounded-full bg-brand-500 shrink-0"></span>
     <span id="toastMessage">Готово</span>
   </div>
@@ -2228,8 +2258,8 @@
     </div>
   </footer>
 
-  <script src="js/themes.js?v=2026.13"></script>
-  <script src="js/app.js?v=2026.13"></script>
-  <script src="js/cinema-pro.js?v=2026.13"></script>
+  <script src="js/themes.js?v=2026.15"></script>
+  <script src="js/app.js?v=2026.15"></script>
+  <script src="js/cinema-pro.js?v=2026.15"></script>
 </body>
 </html>
