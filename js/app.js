@@ -13,6 +13,8 @@ const anilistCache = new Map();
 const aniskipCache = new Map();
 const externalDubsCache = new Map();
 const animeRegistry = new Map();
+const airingCountdownCache = new Map();
+const airingInFlight = new Set();
 
 function isClassicRedubRelease(anime) {
   if (!anime || !anime.year) return false;
@@ -263,6 +265,13 @@ const state = {
   heroPaused: false,
   heroTimer: null,
   heroAnime: FALLBACK_CATALOG[0],
+  heroTrailerTimer: null,
+  heroTrailerActiveId: '',
+  heroTrailerUnmuted: false,
+  heroTrailerPendingUnmute: false,
+  heroInView: true,
+  cinemaDimTimer: null,
+  cinemaDimActive: false,
   accountsDb: safeJsonParse(localStorage.getItem('kitsune_accounts_db'), {}),
   user: safeJsonParse(localStorage.getItem('kitsune_user'), null),
   authMode: 'register',
@@ -333,6 +342,8 @@ const state = {
     autoSkipOp: false,
     autoNextEp: true,
     ambilight: true,
+    cinemaDim: true,
+    heroAutoTrailer: true,
     avatarFrame: '',
     snowOverlay: true,
     bgMode: 'minimal',
@@ -491,6 +502,9 @@ function navigateTo(pageName, pushHash = true) {
   if (pageName === 'home') {
     const activeFeedBtn = document.getElementById(`tab-${state.feedTab}`);
     if (activeFeedBtn) positionSlidingTabPill('feedTabsTrack', 'feedTabSlider', activeFeedBtn);
+    scheduleHeroBackgroundTrailer(state.heroAnime, 950);
+  } else {
+    stopHeroBackgroundTrailer();
   }
   if (pageName === 'settings') {
     syncSettingsUI();
@@ -638,18 +652,398 @@ function normalizeRelease(r) {
 }
 
 // =========================================================================
-// HERO CINEMA STAGE & SLIDER
+// HERO CINEMA STAGE, MUTED HD BACKGROUND TRAILER & SLIDER
 // =========================================================================
+const HERO_SOUND_OFF_SVG = `<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg>`;
+const HERO_SOUND_ON_SVG = `<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>`;
+
+function isReducedMotionPreferred() {
+  return Boolean(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+}
+
+function canPlayHeroBackgroundTrailer(anime) {
+  return Boolean(
+    anime?.trailerId &&
+    state.siteSettings.heroAutoTrailer !== false &&
+    state.activePage === 'home' &&
+    !document.body.classList.contains('player-open') &&
+    !document.hidden &&
+    state.heroInView !== false &&
+    !isReducedMotionPreferred()
+  );
+}
+
+function sendHeroTrailerCommand(func) {
+  const iframe = document.getElementById('heroTrailerIframe');
+  if (!iframe || !iframe.contentWindow) return;
+  try {
+    iframe.contentWindow.postMessage(JSON.stringify({ event: 'command', func, args: [] }), '*');
+  } catch (e) {}
+}
+
+function syncHeroTrailerControls(anime = state.heroAnime) {
+  const bar = document.getElementById('heroTrailerControlBar');
+  const pill = document.getElementById('heroTrailerLivePill');
+  const muteBtn = document.getElementById('heroTrailerMuteBtn');
+  const toggleBtn = document.getElementById('heroTrailerToggleBtn');
+  if (!bar) return;
+
+  const hasTrailer = Boolean(anime?.trailerId);
+  const autoOn = state.siteSettings.heroAutoTrailer !== false;
+  const isPlaying = Boolean(state.heroTrailerActiveId && hasTrailer && state.heroTrailerActiveId === anime.trailerId);
+
+  bar.classList.toggle('hidden', !hasTrailer);
+  if (!hasTrailer) return;
+
+  if (pill) {
+    pill.classList.toggle('hidden', !isPlaying);
+    pill.classList.toggle('sm:inline-flex', isPlaying);
+  }
+  if (muteBtn) {
+    muteBtn.classList.toggle('hidden', !autoOn);
+    muteBtn.innerHTML = state.heroTrailerUnmuted ? HERO_SOUND_ON_SVG : HERO_SOUND_OFF_SVG;
+    muteBtn.classList.toggle('border-brand-400/60', state.heroTrailerUnmuted);
+    muteBtn.classList.toggle('text-brand-300', state.heroTrailerUnmuted);
+    muteBtn.title = state.heroTrailerUnmuted ? 'Выключить звук трейлера' : 'Включить звук трейлера';
+  }
+  if (toggleBtn) {
+    toggleBtn.textContent = autoOn ? 'Трейлер: Вкл' : 'Трейлер: Выкл';
+    toggleBtn.classList.toggle('text-zinc-200', autoOn);
+    toggleBtn.classList.toggle('text-zinc-400', !autoOn);
+  }
+}
+
+function stopHeroBackgroundTrailer() {
+  clearTimeout(state.heroTrailerTimer);
+  state.heroTrailerTimer = null;
+  state.heroTrailerActiveId = '';
+  state.heroTrailerUnmuted = false;
+  state.heroTrailerPendingUnmute = false;
+
+  const wrap = document.getElementById('heroTrailerWrap');
+  const section = document.getElementById('heroBannerSection');
+  const iframe = document.getElementById('heroTrailerIframe');
+  if (wrap) wrap.classList.remove('is-playing');
+  if (section) section.classList.remove('hero-trailer-active');
+  if (iframe && iframe.getAttribute('src') !== 'about:blank') {
+    iframe.onload = null;
+    iframe.src = 'about:blank';
+  }
+  syncHeroTrailerControls(state.heroAnime);
+}
+
+function scheduleHeroBackgroundTrailer(anime = state.heroAnime, delayMs = 1700) {
+  clearTimeout(state.heroTrailerTimer);
+  state.heroTrailerTimer = null;
+
+  if (!anime || !canPlayHeroBackgroundTrailer(anime)) {
+    if (state.heroTrailerActiveId) stopHeroBackgroundTrailer();
+    else syncHeroTrailerControls(anime);
+    return;
+  }
+
+  const ytId = anime.trailerId;
+  if (state.heroTrailerActiveId === ytId) {
+    syncHeroTrailerControls(anime);
+    return;
+  }
+
+  if (state.heroTrailerActiveId) {
+    stopHeroBackgroundTrailer();
+  }
+  syncHeroTrailerControls(anime);
+
+  state.heroTrailerTimer = setTimeout(() => {
+    state.heroTrailerTimer = null;
+    if (!state.heroAnime || state.heroAnime.id !== anime.id || !canPlayHeroBackgroundTrailer(anime)) return;
+
+    const wrap = document.getElementById('heroTrailerWrap');
+    const section = document.getElementById('heroBannerSection');
+    const iframe = document.getElementById('heroTrailerIframe');
+    if (!wrap || !iframe) return;
+
+    state.heroTrailerActiveId = ytId;
+    state.heroTrailerUnmuted = false;
+    const safeYt = encodeURIComponent(ytId);
+    const embedUrl = `https://www.youtube-nocookie.com/embed/${safeYt}?autoplay=1&mute=1&controls=0&rel=0&modestbranding=1&playsinline=1&iv_load_policy=3&disablekb=1&fs=0&loop=1&playlist=${safeYt}&enablejsapi=1`;
+
+    const revealTrailer = () => {
+      if (state.heroTrailerActiveId !== ytId || !canPlayHeroBackgroundTrailer(anime)) return;
+      wrap.classList.add('is-playing');
+      if (section) section.classList.add('hero-trailer-active');
+      if (state.heroTrailerPendingUnmute) {
+        state.heroTrailerPendingUnmute = false;
+        state.heroTrailerUnmuted = true;
+        sendHeroTrailerCommand('unMute');
+      }
+      syncHeroTrailerControls(anime);
+    };
+
+    iframe.onload = () => setTimeout(revealTrailer, 320);
+    iframe.src = embedUrl;
+    setTimeout(revealTrailer, 1300);
+    syncHeroTrailerControls(anime);
+  }, Math.max(0, Number(delayMs) || 0));
+}
+
+function toggleHeroTrailerMute(e) {
+  if (e) e.stopPropagation();
+  const anime = state.heroAnime;
+  if (!anime?.trailerId) return;
+
+  if (!state.heroTrailerActiveId || state.heroTrailerActiveId !== anime.trailerId) {
+    state.siteSettings.heroAutoTrailer = true;
+    persistSiteSettings();
+    state.heroTrailerPendingUnmute = true;
+    state.heroPaused = true;
+    scheduleHeroBackgroundTrailer(anime, 50);
+    syncSettingsUI();
+    return;
+  }
+
+  state.heroTrailerUnmuted = !state.heroTrailerUnmuted;
+  sendHeroTrailerCommand(state.heroTrailerUnmuted ? 'unMute' : 'mute');
+  if (state.heroTrailerUnmuted) {
+    state.heroPaused = true;
+    if (state.radioActive && typeof toggleLofiRadio === 'function') toggleLofiRadio();
+  } else {
+    state.heroPaused = false;
+  }
+  syncHeroTrailerControls(anime);
+}
+
+function toggleHeroAutoTrailer(e) {
+  if (e) e.stopPropagation();
+  const next = !(state.siteSettings.heroAutoTrailer !== false);
+  state.siteSettings.heroAutoTrailer = next;
+  persistSiteSettings();
+  if (next) {
+    scheduleHeroBackgroundTrailer(state.heroAnime, 250);
+    showToast('Фоновый HD-трейлер на баннере включён');
+  } else {
+    stopHeroBackgroundTrailer();
+    showToast('Фоновый трейлер на баннере выключен');
+  }
+  syncHeroTrailerControls(state.heroAnime);
+  syncSettingsUI();
+  startHeroSlider();
+}
+
+function setupHeroTrailerObserver() {
+  const heroEl = document.getElementById('heroBannerSection');
+  if (!heroEl || !('IntersectionObserver' in window)) return;
+  const obs = new IntersectionObserver((entries) => {
+    const entry = entries[0];
+    if (!entry) return;
+    const visible = entry.isIntersecting && entry.intersectionRatio >= 0.16;
+    if (visible === state.heroInView) return;
+    state.heroInView = visible;
+    if (!visible) {
+      stopHeroBackgroundTrailer();
+    } else if (state.activePage === 'home' && !document.body.classList.contains('player-open')) {
+      scheduleHeroBackgroundTrailer(state.heroAnime, 900);
+    }
+  }, { threshold: [0, 0.16] });
+  obs.observe(heroEl);
+}
+
+// =========================================================================
+// LIVE NEXT-EPISODE AIRING COUNTDOWN ENGINE (ANILIST REAL TIMESTAMPS)
+// =========================================================================
+function getCachedAiringEntry(malId) {
+  const id = Number(malId);
+  if (!Number.isFinite(id) || id <= 0) return null;
+  if (!airingCountdownCache.has(id)) return null;
+  const entry = airingCountdownCache.get(id);
+  if (!entry || !entry.airingAt) return null;
+  // Expire entries older than 6 hours past airing
+  if (entry.airingAt < Math.floor(Date.now() / 1000) - 21600) return null;
+  return entry;
+}
+
+function formatAiringCountdown(entry, verbose = false) {
+  if (!entry || !entry.airingAt) return verbose ? 'Онгоинг' : 'Онгоинг';
+  const ep = entry.episode ? `С${entry.episode}` : 'Новая';
+  const diffSec = entry.airingAt - Math.floor(Date.now() / 1000);
+  if (diffSec <= 0) {
+    return verbose ? `Онгоинг · ${ep} вышла` : `${ep} · вышла`;
+  }
+  const days = Math.floor(diffSec / 86400);
+  const hours = Math.floor((diffSec % 86400) / 3600);
+  const mins = Math.max(1, Math.floor((diffSec % 3600) / 60));
+
+  if (days > 0) {
+    return verbose ? `Онгоинг · ${ep} через ${days}д ${hours}ч` : `${ep} · ${days}д ${hours}ч`;
+  }
+  if (hours > 0) {
+    return verbose ? `Онгоинг · ${ep} через ${hours}ч ${mins}м` : `${ep} · ${hours}ч ${mins}м`;
+  }
+  return verbose ? `Онгоинг · ${ep} через ${mins}м` : `${ep} · ${mins}м`;
+}
+
+function formatAiringLocalDateTime(entry) {
+  if (!entry || !entry.airingAt) return '';
+  try {
+    const dt = new Date(entry.airingAt * 1000);
+    const str = dt.toLocaleString('ru-RU', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+    return `Выход серии ${entry.episode || ''}: ${str}`.trim();
+  } catch (e) {
+    return '';
+  }
+}
+
+function isAiringSoon(entry) {
+  if (!entry || !entry.airingAt) return false;
+  const diff = entry.airingAt - Math.floor(Date.now() / 1000);
+  return diff > 0 && diff <= 3 * 3600;
+}
+
+function syncHeroAiringBadge(anime = state.heroAnime) {
+  const badge = document.getElementById('heroAiringBadge');
+  if (!badge) return;
+  if (!anime || !anime.isOngoing || isClassicRedubRelease(anime) || !anime.malId) {
+    badge.classList.add('hidden');
+    return;
+  }
+  const entry = getCachedAiringEntry(anime.malId);
+  if (!entry) {
+    badge.classList.add('hidden');
+    return;
+  }
+  const soon = isAiringSoon(entry);
+  badge.className = soon
+    ? 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-amber-500/15 border border-amber-400/35 text-amber-300 text-[11px] font-bold tabular-nums'
+    : 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-400/30 text-emerald-300 text-[11px] font-bold tabular-nums';
+  badge.title = formatAiringLocalDateTime(entry);
+  badge.innerHTML = `<span class="airing-pulse-dot w-1.5 h-1.5 rounded-full ${soon ? 'bg-amber-400' : 'bg-emerald-400'} shrink-0"></span><span>${escapeHtml(formatAiringCountdown(entry, false))}</span>`;
+}
+
+function refreshAllAiringCountdownBadges() {
+  document.querySelectorAll('[data-airing-mal]').forEach(el => {
+    const malId = Number(el.getAttribute('data-airing-mal'));
+    const entry = getCachedAiringEntry(malId);
+    if (!entry) return;
+    const textEl = el.querySelector('.airing-countdown-text');
+    const dotEl = el.querySelector('.airing-pulse-dot');
+    const soon = isAiringSoon(entry);
+    if (textEl) textEl.textContent = formatAiringCountdown(entry, false);
+    el.title = formatAiringLocalDateTime(entry);
+    el.classList.toggle('text-amber-300', soon);
+    el.classList.toggle('text-emerald-300', !soon);
+    if (dotEl) {
+      dotEl.classList.toggle('bg-amber-400', soon);
+      dotEl.classList.toggle('bg-emerald-400', !soon);
+    }
+  });
+
+  // Also refresh open player modal release status if ongoing
+  if (state.currentAnime && state.currentAnime.isOngoing && !isClassicRedubRelease(state.currentAnime) && state.currentAnime.malId) {
+    const specStatus = document.getElementById('specReleaseStatus');
+    const entry = getCachedAiringEntry(state.currentAnime.malId);
+    if (specStatus && entry) {
+      specStatus.textContent = formatAiringCountdown(entry, true);
+      specStatus.title = formatAiringLocalDateTime(entry);
+      specStatus.className = isAiringSoon(entry)
+        ? 'text-xs font-bold text-amber-300 mt-0.5 tabular-nums'
+        : 'text-xs font-bold text-emerald-400 mt-0.5 tabular-nums';
+    }
+  }
+
+  syncHeroAiringBadge(state.heroAnime);
+}
+
+async function fetchAiringCountdownsForAnimes(animeList) {
+  if (!Array.isArray(animeList) || !animeList.length) return;
+  const now = Date.now();
+  const ttlMs = 20 * 60 * 1000;
+  const needed = [];
+  const seen = new Set();
+
+  animeList.forEach(a => {
+    if (!a || !a.isOngoing || isClassicRedubRelease(a)) return;
+    const malId = Number(a.malId);
+    if (!Number.isFinite(malId) || malId <= 0 || seen.has(malId)) return;
+    if (airingInFlight.has(malId)) return;
+    const cached = airingCountdownCache.get(malId);
+    if (cached !== undefined && cached !== null && (now - (cached.fetchedAt || 0)) < ttlMs) return;
+    if (cached === null) return;
+    seen.add(malId);
+    needed.push(malId);
+  });
+
+  if (!needed.length) {
+    refreshAllAiringCountdownBadges();
+    return;
+  }
+
+  const gql = `query ($ids: [Int]) {
+    Page(perPage: 40) {
+      media(idMal_in: $ids, type: ANIME) {
+        idMal
+        nextAiringEpisode {
+          episode
+          airingAt
+        }
+      }
+    }
+  }`;
+
+  for (let i = 0; i < needed.length; i += 40) {
+    const chunk = needed.slice(i, i + 40);
+    chunk.forEach(id => airingInFlight.add(id));
+    try {
+      const data = await fetchAniListGraphQL(gql, { ids: chunk }, `airing_batch_${chunk.join('_')}`);
+      const list = data?.Page?.media;
+      if (Array.isArray(list)) {
+        const returnedIds = new Set();
+        list.forEach(m => {
+          const mid = Number(m?.idMal);
+          if (!mid) return;
+          returnedIds.add(mid);
+          if (m.nextAiringEpisode?.airingAt) {
+            airingCountdownCache.set(mid, {
+              episode: m.nextAiringEpisode.episode,
+              airingAt: m.nextAiringEpisode.airingAt,
+              fetchedAt: Date.now()
+            });
+          } else {
+            airingCountdownCache.set(mid, null);
+          }
+        });
+        chunk.forEach(id => {
+          if (!returnedIds.has(id) && !airingCountdownCache.has(id)) {
+            airingCountdownCache.set(id, null);
+          }
+        });
+      }
+    } catch (e) {
+    } finally {
+      chunk.forEach(id => airingInFlight.delete(id));
+    }
+  }
+
+  refreshAllAiringCountdownBadges();
+}
+
+let airingTickerInterval = null;
+function startAiringCountdownTicker() {
+  if (airingTickerInterval) clearInterval(airingTickerInterval);
+  airingTickerInterval = setInterval(() => {
+    if (!document.hidden) refreshAllAiringCountdownBadges();
+  }, 60000);
+}
+
 function startHeroSlider() {
   clearInterval(state.heroTimer);
-  if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  if (isReducedMotionPreferred()) return;
+  const slideMs = state.siteSettings.heroAutoTrailer !== false ? 12500 : 7500;
   state.heroTimer = setInterval(() => {
-    if (state.heroPaused || state.activePage !== 'home') return;
+    if (state.heroPaused || state.heroTrailerUnmuted || state.activePage !== 'home' || document.body.classList.contains('player-open')) return;
     const slides = state.heroSlides;
     if (!slides.length) return;
     state.heroIndex = (state.heroIndex + 1) % slides.length;
     updateHeroBanner(slides[state.heroIndex]);
-  }, 7500);
+  }, slideMs);
 }
 
 function selectHeroSlide(idx) {
@@ -711,8 +1105,11 @@ function updateHeroBanner(anime, animateSwap = false) {
   }
 
   syncHeroBookmarkButton();
+  syncHeroAiringBadge(anime);
+  scheduleHeroBackgroundTrailer(anime, 1700);
 
   if (dots) {
+    const durSec = state.siteSettings.heroAutoTrailer !== false ? 12.5 : 7.5;
     dots.innerHTML = state.heroSlides.map((slide, idx) => {
       const active = idx === state.heroIndex;
       return `
@@ -727,7 +1124,7 @@ function updateHeroBanner(anime, animateSwap = false) {
             <div class="text-[11px] font-bold text-white truncate">${escapeHtml(getAnimeDisplayTitle(slide))}</div>
             <div class="text-[10px] text-zinc-400 tabular-nums mt-0.5">${slide.rating ? '★ ' + escapeHtml(slide.rating) : ''} ${slide.year || ''}</div>
           </div>
-          ${active ? '<span class="hero-progress-bar absolute left-0 right-0 bottom-0 h-0.5 bg-brand-500"></span>' : ''}
+          ${active ? `<span class="hero-progress-bar absolute left-0 right-0 bottom-0 h-0.5 bg-brand-500" style="animation-duration:${durSec}s"></span>` : ''}
         </button>
       `;
     }).join('');
@@ -1000,22 +1397,37 @@ async function enrichHeroBannersFromAniList(slides) {
         idMal
         bannerImage
         coverImage { extraLarge }
+        trailer { id site }
+        nextAiringEpisode { episode airingAt }
       }
     }
   }`;
-  const data = await fetchAniListGraphQL(gql, { ids: malIds }, `hero_banners_${malIds.join('_')}`);
+  const data = await fetchAniListGraphQL(gql, { ids: malIds }, `hero_banners_v2_${malIds.join('_')}`);
   const media = data?.Page?.media;
   if (!Array.isArray(media) || !media.length) return;
   const byMal = new Map(media.map(m => [Number(m.idMal), m]));
-  let updatedActive = false;
+  let updatedActiveCover = false;
+  let updatedActiveMeta = false;
   slides.forEach(s => {
     const m = byMal.get(Number(s?.malId));
     if (!m) return;
     if (m.bannerImage) s.backgroundCover = m.bannerImage;
     if (m.coverImage?.extraLarge && !s.posterFull) s.posterFull = m.coverImage.extraLarge;
-    if (state.heroAnime && state.heroAnime.id === s.id && m.bannerImage) updatedActive = true;
+    if (m.trailer?.site === 'youtube' && m.trailer?.id) s.trailerId = m.trailer.id;
+    if (m.nextAiringEpisode?.airingAt) {
+      airingCountdownCache.set(Number(m.idMal), {
+        episode: m.nextAiringEpisode.episode,
+        airingAt: m.nextAiringEpisode.airingAt,
+        fetchedAt: Date.now()
+      });
+    }
+    registerAnime(s);
+    if (state.heroAnime && state.heroAnime.id === s.id) {
+      if (m.bannerImage) updatedActiveCover = true;
+      updatedActiveMeta = true;
+    }
   });
-  if (updatedActive && state.heroAnime) {
+  if (updatedActiveCover && state.heroAnime) {
     const bg = document.getElementById('heroPosterBg');
     if (bg && state.heroAnime.backgroundCover) {
       bg.src = state.heroAnime.backgroundCover;
@@ -1023,6 +1435,11 @@ async function enrichHeroBannersFromAniList(slides) {
       bg.classList.remove('object-top');
     }
   }
+  if (updatedActiveMeta && state.heroAnime) {
+    syncHeroAiringBadge(state.heroAnime);
+    scheduleHeroBackgroundTrailer(state.heroAnime, 1400);
+  }
+  refreshAllAiringCountdownBadges();
 }
 
 async function fetchAniLibriaCatalog(page = 1, append = false) {
@@ -1313,13 +1730,19 @@ function buildAnimeCardHtml(anime, idx, sTierIds) {
           ${isSTier ? `<div class="hanko-stamp absolute bottom-9 right-2.5 px-1 py-0.5 text-amber-300 bg-black/80 text-xs font-black">神</div>` : ''}
           ${isCompleted ? `<div class="hanko-stamp absolute bottom-9 left-2.5 px-1 py-0.5 text-rose-400 bg-black/80 text-xs font-black">完</div>` : ''}
 
-          <div class="absolute bottom-2.5 inset-x-2.5 flex items-center justify-between text-[11px] font-medium text-zinc-200 tabular-nums">
-            <span>${hist ? `Серия ${hist.episode}` : escapeHtml(anime.type || 'TV')}</span>
+          <div class="absolute bottom-2.5 inset-x-2.5 flex items-center justify-between gap-1.5 text-[11px] font-medium text-zinc-200 tabular-nums">
+            <span class="truncate">${hist ? `Серия ${hist.episode}` : escapeHtml(anime.type || 'TV')}</span>
             ${anime.isOngoing
               ? (isClassicRedubRelease(anime)
-                ? `<span class="text-sky-300 font-semibold">Переозвучка</span>`
-                : `<span class="text-emerald-300 font-bold">Онгоинг</span>`)
-              : (anime.episodes ? `<span>${anime.episodes} эп.</span>` : '')}
+                ? `<span class="text-sky-300 font-semibold shrink-0">Переозвучка</span>`
+                : (() => {
+                    const entry = anime.malId ? getCachedAiringEntry(anime.malId) : null;
+                    const soon = isAiringSoon(entry);
+                    const label = entry ? formatAiringCountdown(entry, false) : 'Онгоинг';
+                    const tip = entry ? `title="${escapeHtml(formatAiringLocalDateTime(entry))}"` : '';
+                    return `<span ${anime.malId ? `data-airing-mal="${anime.malId}"` : ''} ${tip} class="airing-countdown-inline inline-flex items-center gap-1 ${soon ? 'text-amber-300' : 'text-emerald-300'} font-bold tabular-nums shrink-0"><span class="airing-pulse-dot w-1.5 h-1.5 rounded-full ${soon ? 'bg-amber-400' : 'bg-emerald-400'} shrink-0"></span><span class="airing-countdown-text">${escapeHtml(label)}</span></span>`;
+                  })())
+              : (anime.episodes ? `<span class="shrink-0">${anime.episodes} эп.</span>` : '')}
           </div>
 
           ${hist ? `<div class="absolute bottom-0 inset-x-0 h-1 bg-white/15"><div class="h-full bg-brand-500" style="width:${progressPct}%"></div></div>` : ''}
@@ -1344,6 +1767,7 @@ function appendCatalogCards(newItems) {
   const sTierIds = new Set((state.tierList.S || []).map(x => x.id));
   const offset = grid.children.length;
   grid.insertAdjacentHTML('beforeend', newItems.map((a, i) => buildAnimeCardHtml(a, offset + i, sTierIds)).join(''));
+  fetchAiringCountdownsForAnimes(newItems);
 }
 
 function renderCatalogGrid() {
@@ -1388,6 +1812,7 @@ function renderCatalogGrid() {
 
   const sTierIds = new Set((state.tierList.S || []).map(x => x.id));
   grid.innerHTML = list.map((anime, idx) => buildAnimeCardHtml(anime, idx, sTierIds)).join('');
+  fetchAiringCountdownsForAnimes(list);
 }
 
 // =========================================================================
@@ -1707,6 +2132,8 @@ async function openAnimePlayer(anime, startEp = null, resumeSec = 0) {
   cancelAutoSkipCountdown();
 
   document.body.classList.add('player-open');
+  stopHeroBackgroundTrailer();
+  clearCinemaDim();
   const modal = document.getElementById('playerModal');
   if (modal) {
     modal.classList.remove('hidden');
@@ -1745,6 +2172,7 @@ async function openAnimePlayer(anime, startEp = null, resumeSec = 0) {
   syncAutoSkipOpButtonUI();
   syncAutoNextEpButtonUI();
   syncAmbilightUI();
+  syncCinemaDimUI();
   renderVoiceoverBar(true);
   populateModalRichDetails(anime, null, null);
   loadAndRenderFranchiseSeasons(anime, null);
@@ -2284,6 +2712,7 @@ window.addEventListener('message', (event) => {
     flushPendingKodikSeek();
     if (typeof syncKodikDockPlayState === 'function') syncKodikDockPlayState();
     if (typeof syncKodikDockSkipButton === 'function') syncKodikDockSkipButton();
+    scheduleCinemaDim(1600);
     handlePlayerTimeUpdate();
   } else if (data.key === 'kodik_player_time_update' || data.key === 'kodik_player_time') {
     const sec = Number(data.value);
@@ -2323,11 +2752,13 @@ window.addEventListener('message', (event) => {
     if (typeof hideKodikLoadingCurtain === 'function') hideKodikLoadingCurtain();
     flushPendingKodikSeek();
     if (typeof syncKodikDockPlayState === 'function') syncKodikDockPlayState();
+    scheduleCinemaDim(1600);
     handlePlayerTimeUpdate();
   } else if (data.key === 'kodik_player_pause') {
     state.kodikPaused = true;
     saveCurrentWatchProgress(true);
     if (typeof syncKodikDockPlayState === 'function') syncKodikDockPlayState();
+    clearCinemaDim();
     handlePlayerTimeUpdate();
   } else if (data.key === 'kodik_player_skip_button') {
     sendKodikCommand('get_time');
@@ -2336,6 +2767,7 @@ window.addEventListener('message', (event) => {
   } else if (data.key === 'kodik_player_exit_pip') {
     state.kodikPipActive = false;
   } else if (data.key === 'kodik_player_video_ended') {
+    clearCinemaDim();
     if (typeof handleCustomVideoEnded === 'function') handleCustomVideoEnded();
     else handleEpisodeEnded();
   }
@@ -2353,13 +2785,14 @@ function retryCurrentEpisodeStream() {
 function closePlayerModal() {
   saveCurrentWatchProgress(true);
   stopAmbilightLoop();
+  clearCinemaDim();
   cancelAutoSkipCountdown();
   document.body.classList.remove('player-open');
 
   const container = document.getElementById('playerVideoContainer');
   const modal = document.getElementById('playerModal');
   if (container) container.classList.remove('pseudo-fullscreen');
-  if (modal) modal.classList.remove('fs-active', 'theater-active');
+  if (modal) modal.classList.remove('fs-active', 'theater-active', 'cinema-dim-active');
   state.theaterMode = false;
   if (document.fullscreenElement || document.webkitFullscreenElement) {
     (document.exitFullscreen || document.webkitExitFullscreen)?.call(document).catch?.(() => {});
@@ -2377,6 +2810,9 @@ function closePlayerModal() {
   }
   animateCloseModal('playerModal', () => {
     document.body.style.overflow = '';
+    if (state.activePage === 'home') {
+      scheduleHeroBackgroundTrailer(state.heroAnime, 1400);
+    }
   });
 }
 
@@ -2540,6 +2976,7 @@ function updateSkipToolbarHint() {
 
 function selectEpisode(ep, resumeSec = 0, skipSavePrev = false) {
   if (!skipSavePrev) saveCurrentWatchProgress(true);
+  clearCinemaDim();
   state.currentEpisode = ep;
   state.kodikCurrentTime = 0;
   state.kodikVideoStarted = false;
@@ -3041,8 +3478,8 @@ function syncAmbilightUI() {
   if (box) box.classList.toggle('ambilight-active', on);
   if (btn) {
     btn.className = on
-      ? 'px-2.5 py-1.5 rounded-lg bg-brand-500/20 border border-brand-500/45 text-xs text-brand-300 font-semibold transition-colors cursor-pointer'
-      : 'px-2.5 py-1.5 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-xs text-zinc-400 font-medium transition-colors cursor-pointer';
+      ? 'px-2 py-1.5 rounded-lg bg-brand-500/20 border border-brand-500/45 text-[11px] text-brand-300 font-semibold transition-colors cursor-pointer whitespace-nowrap'
+      : 'px-2 py-1.5 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-[11px] text-zinc-400 font-medium transition-colors cursor-pointer whitespace-nowrap';
   }
 }
 
@@ -3060,6 +3497,71 @@ function toggleAmbilight() {
   }
 }
 
+function applyCinemaDim(active) {
+  state.cinemaDimActive = Boolean(active);
+  const modal = document.getElementById('playerModal');
+  if (modal) modal.classList.toggle('cinema-dim-active', state.cinemaDimActive);
+  syncCinemaDimUI();
+}
+
+function scheduleCinemaDim(delayMs = 1600) {
+  clearTimeout(state.cinemaDimTimer);
+  state.cinemaDimTimer = null;
+  if (state.siteSettings.cinemaDim === false || !document.body.classList.contains('player-open')) return;
+  state.cinemaDimTimer = setTimeout(() => {
+    state.cinemaDimTimer = null;
+    if (state.siteSettings.cinemaDim === false || !document.body.classList.contains('player-open')) return;
+    const isExt = state.activeVoiceSource !== 'anilibria';
+    const video = document.getElementById('animeVideoElement');
+    const isPlaying = isExt ? !state.kodikPaused : Boolean(video && !video.paused);
+    if (isPlaying) applyCinemaDim(true);
+  }, Math.max(0, Number(delayMs) || 0));
+}
+
+function clearCinemaDim() {
+  clearTimeout(state.cinemaDimTimer);
+  state.cinemaDimTimer = null;
+  applyCinemaDim(false);
+}
+
+function syncCinemaDimUI() {
+  const btn = document.getElementById('cinemaDimToggleBtn');
+  const lbl = document.getElementById('cinemaDimBtnLabel');
+  if (!btn) return;
+  const enabled = state.siteSettings.cinemaDim !== false;
+  if (state.cinemaDimActive) {
+    btn.className = 'inline-flex items-center gap-1 px-2 py-1.5 rounded-lg bg-amber-500/20 border border-amber-400/50 text-[11px] text-amber-200 font-semibold transition-colors cursor-pointer whitespace-nowrap';
+    btn.title = 'Свет в зале приглушён — нажми, чтобы включить (L)';
+    if (lbl) lbl.textContent = 'Свет';
+  } else if (enabled) {
+    btn.className = 'inline-flex items-center gap-1 px-2 py-1.5 rounded-lg bg-white/[0.08] hover:bg-white/[0.14] border border-white/15 text-[11px] text-zinc-100 font-semibold transition-colors cursor-pointer whitespace-nowrap';
+    btn.title = 'Приглушать свет автоматически при просмотре (L)';
+    if (lbl) lbl.textContent = 'Свет';
+  } else {
+    btn.className = 'inline-flex items-center gap-1 px-2 py-1.5 rounded-lg bg-white/[0.04] hover:bg-white/[0.10] border border-white/10 text-[11px] text-zinc-400 font-medium transition-colors cursor-pointer whitespace-nowrap';
+    btn.title = 'Приглушение света выключено — нажми, чтобы приглушить (L)';
+    if (lbl) lbl.textContent = 'Свет';
+  }
+}
+
+function toggleCinemaDim() {
+  if (state.cinemaDimActive) {
+    state.siteSettings.cinemaDim = false;
+    persistSiteSettings();
+    clearCinemaDim();
+    syncSettingsUI();
+    triggerPlayerHud('Свет в зале: Включён');
+  } else {
+    state.siteSettings.cinemaDim = true;
+    persistSiteSettings();
+    clearTimeout(state.cinemaDimTimer);
+    state.cinemaDimTimer = null;
+    applyCinemaDim(true);
+    syncSettingsUI();
+    triggerPlayerHud('Свет в зале: Приглушён');
+  }
+}
+
 function toggleTheaterMode(force) {
   state.theaterMode = typeof force === 'boolean' ? force : !state.theaterMode;
   const modal = document.getElementById('playerModal');
@@ -3067,8 +3569,8 @@ function toggleTheaterMode(force) {
   if (modal) modal.classList.toggle('theater-active', state.theaterMode);
   if (btn) {
     btn.className = state.theaterMode
-      ? 'px-2.5 py-1.5 rounded-lg bg-brand-500/20 border border-brand-500/45 text-xs text-brand-300 font-semibold transition-colors cursor-pointer'
-      : 'px-2.5 py-1.5 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-xs text-zinc-200 font-medium transition-colors cursor-pointer';
+      ? 'px-2 py-1.5 rounded-lg bg-brand-500/20 border border-brand-500/45 text-[11px] text-brand-300 font-semibold transition-colors cursor-pointer whitespace-nowrap'
+      : 'px-2 py-1.5 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-[11px] text-zinc-200 font-medium transition-colors cursor-pointer whitespace-nowrap';
   }
   triggerPlayerHud(state.theaterMode ? 'Режим кинотеатра' : 'Обычный размер');
 }
@@ -3334,6 +3836,9 @@ window.addEventListener('keydown', (e) => {
   } else if (key === 'f' || key === 'а') {
     e.preventDefault();
     togglePlayerFullscreen();
+  } else if (key === 'l' || key === 'д') {
+    e.preventDefault();
+    toggleCinemaDim();
   } else if (key === 'n' || key === 'т') {
     e.preventDefault();
     stepEpisode(1);
@@ -3354,6 +3859,7 @@ async function loadAniListEnrichmentForModal(anime) {
     ? `query ($idMal: Int) {
         Media(idMal: $idMal, type: ANIME) {
           id idMal averageScore meanScore popularity
+          nextAiringEpisode { episode airingAt }
           studios(isMain: true) { nodes { name } }
           trailer { id site }
           relations {
@@ -3384,6 +3890,7 @@ async function loadAniListEnrichmentForModal(anime) {
     : `query ($search: String) {
         Media(search: $search, type: ANIME) {
           id idMal averageScore meanScore popularity
+          nextAiringEpisode { episode airingAt }
           studios(isMain: true) { nodes { name } }
           trailer { id site }
           relations {
@@ -3426,6 +3933,14 @@ async function loadAniListEnrichmentForModal(anime) {
     // Trigger AniSkip resolution if we just discovered MAL ID
     const epObj = state.anilibriaEpisodes.find(e => e.ordinal === state.currentEpisode);
     if (!state.activeEpisodeSkipData?.op) resolveEpisodeSkipTimestamps(epObj);
+  }
+  if (media.idMal && media.nextAiringEpisode?.airingAt) {
+    airingCountdownCache.set(Number(media.idMal), {
+      episode: media.nextAiringEpisode.episode,
+      airingAt: media.nextAiringEpisode.airingAt,
+      fetchedAt: Date.now()
+    });
+    refreshAllAiringCountdownBadges();
   }
 
   populateModalRichDetails(state.currentAnime, state.currentAnimeFullApi, media);
@@ -3525,10 +4040,27 @@ function populateModalRichDetails(anime, fullApiData = null, aniListData = null)
   if (specStatus) {
     if (isOngoing && isClassicRedubRelease(anime)) {
       specStatus.textContent = `Переозвучка (${anime.year})`;
+      specStatus.title = '';
       specStatus.className = 'text-xs font-bold text-sky-300 mt-0.5';
+    } else if (isOngoing) {
+      const liveEntry = aniListData?.nextAiringEpisode?.airingAt
+        ? { episode: aniListData.nextAiringEpisode.episode, airingAt: aniListData.nextAiringEpisode.airingAt }
+        : (anime.malId ? getCachedAiringEntry(anime.malId) : null);
+      if (liveEntry) {
+        specStatus.textContent = formatAiringCountdown(liveEntry, true);
+        specStatus.title = formatAiringLocalDateTime(liveEntry);
+        specStatus.className = isAiringSoon(liveEntry)
+          ? 'text-xs font-bold text-amber-300 mt-0.5 tabular-nums'
+          : 'text-xs font-bold text-emerald-400 mt-0.5 tabular-nums';
+      } else {
+        specStatus.textContent = 'Онгоинг';
+        specStatus.title = '';
+        specStatus.className = 'text-xs font-bold text-emerald-400 mt-0.5';
+      }
     } else {
-      specStatus.textContent = isOngoing ? 'Онгоинг' : 'Завершён';
-      specStatus.className = isOngoing ? 'text-xs font-bold text-emerald-400 mt-0.5' : 'text-xs font-bold text-sky-300 mt-0.5';
+      specStatus.textContent = 'Завершён';
+      specStatus.title = '';
+      specStatus.className = 'text-xs font-bold text-sky-300 mt-0.5';
     }
   }
   if (specEps) specEps.textContent = `${totalEps} эп. · ~${epDuration} мин`;
@@ -6697,6 +7229,14 @@ function updatePlayerPreference(key, value) {
   syncAutoSkipOpButtonUI();
   syncAutoNextEpButtonUI();
   syncAmbilightUI();
+  syncCinemaDimUI();
+  if (key === 'cinemaDim' && !value) clearCinemaDim();
+  if (key === 'heroAutoTrailer') {
+    if (value) scheduleHeroBackgroundTrailer(state.heroAnime, 400);
+    else stopHeroBackgroundTrailer();
+    syncHeroTrailerControls(state.heroAnime);
+    startHeroSlider();
+  }
   showToast('Настройка плеера сохранена');
 }
 
@@ -7107,6 +7647,8 @@ function syncSettingsUI() {
   setChk('settingAutoSkipOp', Boolean(s.autoSkipOp));
   setChk('settingAutoNextEp', s.autoNextEp !== false);
   setChk('settingAmbilight', s.ambilight !== false);
+  setChk('settingCinemaDim', s.cinemaDim !== false);
+  setChk('settingHeroAutoTrailer', s.heroAutoTrailer !== false);
   setVal('radioVolumeSlider', state.radioVolume ?? 45);
   const langBadge = document.getElementById('headerLangBadge');
   if (langBadge) langBadge.textContent = (state.lang || 'ru').toUpperCase();
@@ -7131,6 +7673,11 @@ function setupInfiniteScroll() {
 
 document.addEventListener('visibilitychange', () => {
   document.body.classList.toggle('tab-hidden', document.hidden);
+  if (document.hidden) {
+    stopHeroBackgroundTrailer();
+  } else if (state.activePage === 'home' && !document.body.classList.contains('player-open')) {
+    scheduleHeroBackgroundTrailer(state.heroAnime, 1200);
+  }
 });
 
 window.addEventListener('DOMContentLoaded', () => {
@@ -7169,15 +7716,19 @@ window.addEventListener('DOMContentLoaded', () => {
   syncProfileUI();
   syncAutoSkipOpButtonUI();
   syncAutoNextEpButtonUI();
+  syncCinemaDimUI();
   syncAiEngineStatusUI();
   renderContinueWatching();
   populateGenreSelect();
   updateHeroBanner(state.heroSlides[0]);
   renderCatalogGrid();
   startHeroSlider();
+  setupHeroTrailerObserver();
+  startAiringCountdownTicker();
   setupInfiniteScroll();
 
-  // Live API hydration (genres + catalog)
+  // Live API hydration (genres + catalog + fallback hero trailers)
+  enrichHeroBannersFromAniList(state.heroSlides);
   loadAniLibriaGenres();
   fetchAniLibriaCatalog(1, false);
 

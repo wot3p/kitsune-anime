@@ -31,7 +31,8 @@ function applyVideoColorFilter(filterKey, notify = false) {
   });
   const btn = document.getElementById('videoFilterHeaderBtn');
   if (btn) {
-    btn.textContent = `Цвет: ${found.label}`;
+    btn.textContent = found.key === 'normal' ? 'Цвет' : found.label;
+    btn.title = `Цветофильтр видео: ${found.label}`;
     btn.classList.toggle('border-amber-400/50', found.key === 'warm_night');
     btn.classList.toggle('text-amber-300', found.key === 'warm_night');
   }
@@ -319,10 +320,12 @@ function syncCustomHudPlayState() {
       hud.classList.remove('hud-idle');
       hud.classList.add('hud-pinned');
     }
+    if (typeof clearCinemaDim === 'function') clearCinemaDim();
   } else {
     btn.innerHTML = `<svg class="w-4 h-4 fill-current" viewBox="0 0 24 24"><rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/></svg>`;
     if (hud) hud.classList.remove('hud-pinned');
     revealCustomHudControls();
+    if (typeof scheduleCinemaDim === 'function') scheduleCinemaDim(1600);
   }
   syncWatchPartyFromLocalAction(video.paused ? 'pause' : 'play');
 }
@@ -1057,6 +1060,17 @@ function renderShelfTrack(trackId, items, badgeFn = null) {
     const safeId = escapeHtml(anime.id);
     const title = escapeHtml(getAnimeDisplayTitle(anime));
     const badge = badgeFn ? badgeFn(anime) : '';
+    const isFreshOngoing = Boolean(anime.isOngoing && !isClassicRedubRelease(anime) && anime.malId);
+    const airingEntry = isFreshOngoing && typeof getCachedAiringEntry === 'function' ? getCachedAiringEntry(anime.malId) : null;
+    const airingCompact = airingEntry && typeof formatAiringCountdown === 'function' ? formatAiringCountdown(airingEntry, false) : '';
+    const shelfBadgeHtml = isFreshOngoing
+      ? `<div class="absolute bottom-2 left-2 right-2 flex items-center justify-between gap-1 text-[11px] font-semibold truncate">
+           <span data-airing-mal="${anime.malId}" class="airing-countdown-inline inline-flex items-center gap-1 text-emerald-300 font-bold tabular-nums truncate">
+             <span class="airing-pulse-dot w-1.5 h-1.5 rounded-full bg-emerald-400 shrink-0"></span>
+             <span class="airing-countdown-text truncate">${escapeHtml(airingCompact || badge || 'Онгоинг')}</span>
+           </span>
+         </div>`
+      : (badge ? `<div class="absolute bottom-2 left-2 right-2 text-[11px] font-semibold text-emerald-300 truncate">${escapeHtml(badge)}</div>` : '');
     return `
       <article onclick="openAnimeById('${safeId}')" class="shelf-card anime-card group cursor-pointer">
         <div class="card-surface">
@@ -1064,7 +1078,7 @@ function renderShelfTrack(trackId, items, badgeFn = null) {
             <img src="${escapeHtml(anime.poster || POSTER_FALLBACK_SVG)}" onerror="this.src='${POSTER_FALLBACK_SVG}'" alt="${title}" loading="lazy" decoding="async" class="card-poster-img w-full h-full object-cover" />
             <div class="pointer-events-none absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-black/85 via-black/25 to-transparent"></div>
             ${anime.rating ? `<div class="absolute top-2 right-2 px-1.5 py-0.5 rounded-md bg-black/85 text-amber-300 text-[11px] font-bold tabular-nums shadow">★ ${escapeHtml(anime.rating)}</div>` : ''}
-            ${badge ? `<div class="absolute bottom-2 left-2 right-2 text-[11px] font-semibold text-emerald-300 truncate">${escapeHtml(badge)}</div>` : ''}
+            ${shelfBadgeHtml}
           </div>
           <div class="p-2.5 space-y-0.5">
             <h3 class="font-display font-bold text-xs text-white line-clamp-1 group-hover:text-brand-300 transition-colors">${title}</h3>
@@ -1108,6 +1122,9 @@ async function loadHomeStreamingShelves() {
             : (m.ep ? `Серия ${m.ep}` : 'На этой неделе');
         });
         document.getElementById('shelfTodaySection')?.classList.remove('hidden');
+        if (typeof fetchAiringCountdownsForAnimes === 'function') {
+          fetchAiringCountdownsForAnimes(combined.map(x => x.anime));
+        }
       }
     }
   } catch (e) {}
@@ -1426,6 +1443,8 @@ function getStaticCommandActions() {
     { group: 'Навигация', title: 'Персональный Тир-лист', sub: 'Ранги S / A / B / C с экспортом в PNG', run: () => navigateTo('tierlist') },
     { group: 'Навигация', title: 'Студия дизайна и плеера', sub: '52 темы, авто-скип ОП, радио, озвучка по умолчанию', run: () => navigateTo('settings') },
     { group: 'Действия', title: 'Снег поверх всех тем и поиска (вкл/выкл)', sub: 'Плавный 60 FPS снег на любой теме', dot: '#e2e8f0', run: () => toggleGlobalSnowOverlay() },
+    { group: 'Действия', title: 'Фоновый HD-трейлер на главном баннере (вкл/выкл)', sub: 'Беззвучный трейлер на фоне Hero-премьеры', run: () => { if (typeof toggleHeroAutoTrailer === 'function') toggleHeroAutoTrailer(); } },
+    { group: 'Действия', title: 'Приглушать свет в зале при просмотре (вкл/выкл)', sub: 'Режим Cinema Dim в плеере (клавиша L)', run: () => { if (typeof updatePlayerPreference === 'function') { updatePlayerPreference('cinemaDim', !(state.siteSettings.cinemaDim !== false)); syncSettingsUI(); } } },
     { group: 'Действия', title: 'Импорт списка с Shikimori / MAL', sub: 'Перенести просмотренное за 1 клик', run: () => { navigateTo('profile'); switchProfileTab('auth'); } },
     { group: 'Действия', title: 'Включить / выключить живое радио', sub: 'Nightwave Plaza / LISTEN.moe', run: () => toggleLofiRadio() },
     { group: 'Действия', title: 'Озвучка по умолчанию: AniDUB', sub: 'Автовыбор AniDUB в плеере', run: () => { updatePlayerPreference('preferredVoice', 'anidub'); syncSettingsUI(); } },

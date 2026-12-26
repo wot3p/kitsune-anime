@@ -2188,13 +2188,54 @@ header#siteHeader.is-scrolled {
   }
 }
 #heroPosterBg {
-  transition: opacity 0.45s var(--ease-60fps), transform 0.7s var(--ease-60fps);
+  transition: opacity 0.55s var(--ease-60fps), transform 0.7s var(--ease-60fps);
 }
 #heroBannerSection:hover #heroPosterBg {
   transform: scale(1.025);
 }
+#heroBannerSection.hero-trailer-active #heroPosterBg {
+  opacity: 0.14;
+}
 body:not([data-ui-morph]) #heroThemeWatermark {
   display: none;
+}
+
+/* Muted HD Hero Background Trailer (sits strictly behind z-10 obsidian scrims) */
+.hero-trailer-wrap {
+  opacity: 0;
+  transition: opacity 0.85s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.hero-trailer-wrap.is-playing {
+  opacity: 0.68;
+}
+.hero-trailer-iframe {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: max(114%, 760px);
+  height: clamp(440px, 62vw, 940px);
+  transform: translate3d(-50%, -50%, 0);
+  border: 0;
+  pointer-events: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .hero-trailer-wrap {
+    display: none !important;
+  }
+}
+
+/* Ongoing live next-episode countdown pulse dot */
+@keyframes airingDotPulse {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.45; transform: scale(0.78); }
+}
+.anim-60fps .airing-pulse-dot {
+  animation: airingDotPulse 2.4s ease-in-out infinite;
+}
+body.is-scrolling .airing-pulse-dot,
+body.player-open .airing-pulse-dot,
+body.tab-hidden .airing-pulse-dot {
+  animation-play-state: paused !important;
 }
 
 /* Deterministic Studio tab states + GPU sliding pill */
@@ -2531,6 +2572,37 @@ body.is-scrolling #seasonParticlesLayer * {
 }
 #playerModal.theater-active #playerCinemaBox {
   max-width: min(96vw, 1760px) !important;
+}
+
+/* Cinema Dim («Приглушить свет в зале»): GPU-only smooth opacity dim outside the video frame */
+#playerModal {
+  transition: background-color 0.55s cubic-bezier(0.16, 1, 0.3, 1);
+}
+#playerModalTopBar,
+#kodikCinemaDock,
+#playerDetailsBody {
+  transition: opacity 0.55s cubic-bezier(0.16, 1, 0.3, 1);
+}
+#playerModal.cinema-dim-active {
+  background: rgba(2, 2, 4, 0.985) !important;
+}
+#playerModal.cinema-dim-active #playerCinemaBox {
+  background-color: #050507 !important;
+  border-color: rgba(255, 255, 255, 0.04) !important;
+}
+#playerModal.cinema-dim-active #playerModalTopBar,
+#playerModal.cinema-dim-active #kodikCinemaDock,
+#playerModal.cinema-dim-active #playerDetailsBody {
+  opacity: 0.14;
+}
+#playerModal.cinema-dim-active #playerModalTopBar:hover,
+#playerModal.cinema-dim-active #playerModalTopBar:focus-within,
+#playerModal.cinema-dim-active #kodikCinemaDock:hover,
+#playerModal.cinema-dim-active #kodikCinemaDock:focus-within,
+#playerModal.cinema-dim-active #playerDetailsBody:hover,
+#playerModal.cinema-dim-active #playerDetailsBody:focus-within {
+  opacity: 1;
+  transition-duration: 0.22s;
 }
 
 /* Floating Skip Opening / Skip Ending Cinema Pill (Normal + Fullscreen) */

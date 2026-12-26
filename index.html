@@ -48,7 +48,7 @@
     };
   </script>
 
-  <link rel="stylesheet" href="css/styles.css?v=2026.12" />
+  <link rel="stylesheet" href="css/styles.css?v=2026.13" />
 </head>
 <body class="min-h-screen flex flex-col font-sans selection:bg-brand-500 selection:text-white anim-60fps pb-20 lg:pb-0">
 
@@ -448,6 +448,19 @@
         alt="Featured Anime"
         class="absolute inset-0 w-full h-full object-cover object-center opacity-55"
       />
+      <!-- Беззвучный HD-трейлер на фоне Hero (под кинематографичной виньеткой) -->
+      <div id="heroTrailerWrap" class="hero-trailer-wrap pointer-events-none absolute inset-0 z-[2] overflow-hidden">
+        <iframe
+          id="heroTrailerIframe"
+          src="about:blank"
+          title="Фоновый HD-трейлер"
+          allow="autoplay; encrypted-media; picture-in-picture"
+          referrerpolicy="strict-origin-when-cross-origin"
+          tabindex="-1"
+          aria-hidden="true"
+          class="hero-trailer-iframe"
+        ></iframe>
+      </div>
       <!-- Многослойная кинематографичная виньетка -->
       <div class="absolute inset-0 bg-gradient-to-r from-[#09090b] via-[#09090b]/82 to-[#09090b]/18 z-10"></div>
       <div class="absolute inset-0 bg-gradient-to-t from-[#09090b] via-[#09090b]/30 to-transparent z-10"></div>
@@ -457,16 +470,42 @@
         狐 // KITSUNE
       </div>
 
+      <!-- Компактное управление фоновым HD-трейлером -->
+      <div id="heroTrailerControlBar" class="hidden absolute top-4 right-4 sm:top-6 sm:right-6 z-30 flex items-center gap-1.5">
+        <span id="heroTrailerLivePill" class="hidden sm:inline-flex items-center gap-1.5 px-2.5 h-8 rounded-xl bg-black/65 backdrop-blur-md border border-white/10 text-[11px] font-semibold text-zinc-200 select-none">
+          <span class="w-1.5 h-1.5 rounded-full bg-brand-400"></span>
+          <span>HD-трейлер</span>
+        </span>
+        <button
+          type="button"
+          id="heroTrailerMuteBtn"
+          onclick="toggleHeroTrailerMute(event); this.blur();"
+          title="Включить или выключить звук фонового трейлера"
+          aria-label="Звук фонового трейлера"
+          class="w-8 h-8 rounded-xl bg-black/65 hover:bg-white/15 backdrop-blur-md border border-white/15 text-zinc-100 flex items-center justify-center transition-colors cursor-pointer"
+        >
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg>
+        </button>
+        <button
+          type="button"
+          id="heroTrailerToggleBtn"
+          onclick="toggleHeroAutoTrailer(event); this.blur();"
+          title="Включить или отключить беззвучный трейлер на баннере"
+          class="px-2.5 h-8 rounded-xl bg-black/65 hover:bg-white/15 backdrop-blur-md border border-white/15 text-[11px] font-semibold text-zinc-200 transition-colors cursor-pointer"
+        >Трейлер: Вкл</button>
+      </div>
+
       <div class="relative z-20 p-6 sm:p-10 lg:p-12 flex flex-col justify-between gap-8 h-full">
         <div class="max-w-2xl space-y-4 pt-6 sm:pt-10">
           <!-- Чистая типографская строка метаданных (реальные данные MAL / Shikimori / год / серии) -->
-          <div id="heroMetaLine" class="flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] font-medium text-zinc-300 tabular-nums">
+          <div id="heroMetaLine" class="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[13px] font-medium text-zinc-300 tabular-nums">
             <span id="heroRatingBadge" class="inline-flex items-center gap-1 text-amber-300 font-bold">
               <svg class="w-3.5 h-3.5 fill-current" viewBox="0 0 24 24"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
               <span>8.11 MAL</span>
             </span>
             <span class="text-zinc-500">·</span>
             <span id="heroThemePillText" class="text-zinc-300">2024 · TV · 12 эп.</span>
+            <span id="heroAiringBadge" class="hidden inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-400/30 text-emerald-300 text-[11px] font-bold tabular-nums"></span>
           </div>
 
           <h1 id="heroTitle" class="font-display font-black text-2xl sm:text-4xl lg:text-5xl text-white leading-[1.08] tracking-[-0.03em] line-clamp-2">
@@ -1012,6 +1051,22 @@
               </div>
               <input type="checkbox" id="settingAmbilight" checked onchange="updatePlayerPreference('ambilight', this.checked)" class="w-4 h-4 accent-rose-500 cursor-pointer" />
             </label>
+
+            <label class="p-3.5 rounded-xl bg-dark-900 border border-white/10 flex items-center justify-between gap-3 cursor-pointer">
+              <div>
+                <div class="text-xs font-bold text-white">Приглушать свет в зале</div>
+                <div class="text-xs text-zinc-400">Мягко затемнять интерфейс во время просмотра (L)</div>
+              </div>
+              <input type="checkbox" id="settingCinemaDim" checked onchange="updatePlayerPreference('cinemaDim', this.checked)" class="w-4 h-4 accent-rose-500 cursor-pointer" />
+            </label>
+
+            <label class="p-3.5 rounded-xl bg-dark-900 border border-white/10 flex items-center justify-between gap-3 cursor-pointer">
+              <div>
+                <div class="text-xs font-bold text-white">Трейлер на главном баннере</div>
+                <div class="text-xs text-zinc-400">Беззвучный HD-трейлер на фоне премьеры</div>
+              </div>
+              <input type="checkbox" id="settingHeroAutoTrailer" checked onchange="updatePlayerPreference('heroAutoTrailer', this.checked)" class="w-4 h-4 accent-rose-500 cursor-pointer" />
+            </label>
           </div>
         </div>
 
@@ -1455,23 +1510,27 @@
     <div id="playerCinemaBox" class="modal-panel max-w-6xl mx-auto bg-dark-900 border border-white/10 rounded-3xl overflow-hidden shadow-2xl my-auto transition-shadow duration-500">
 
       <!-- Верхняя панель кинозала -->
-      <div class="px-4 sm:px-6 py-3.5 border-b border-white/10 flex flex-wrap items-center justify-between gap-3 bg-[#0a0c13]">
-        <div class="flex items-center gap-3 min-w-0">
-          <h3 id="modalAnimeTitle" class="font-display font-bold text-base sm:text-lg text-white truncate">Название аниме</h3>
-          <span id="playerStreamBadge" class="hidden sm:inline-block text-xs font-medium text-zinc-400 tabular-nums shrink-0">Серия 1 · HLS</span>
+      <div id="playerModalTopBar" class="px-4 sm:px-5 py-3 border-b border-white/10 flex flex-wrap lg:flex-nowrap items-center justify-between gap-2.5 bg-[#0a0c13]">
+        <div class="flex items-center gap-2.5 min-w-0 flex-1">
+          <h3 id="modalAnimeTitle" class="font-display font-bold text-sm sm:text-base text-white truncate">Название аниме</h3>
+          <span id="playerStreamBadge" class="hidden sm:inline-block text-[11px] font-medium text-zinc-400 tabular-nums shrink-0">Серия 1 · HLS</span>
           <span id="sleepTimerHeaderBadge" class="hidden px-2 py-0.5 rounded-lg bg-amber-500/15 border border-amber-400/35 text-[11px] font-semibold text-amber-300 tabular-nums shrink-0"></span>
         </div>
 
-        <div class="flex flex-wrap items-center gap-1.5 sm:gap-2">
-          <button type="button" id="watchPartyHeaderBtn" onclick="toggleWatchPartyBar(); this.blur();" class="px-2.5 py-1.5 rounded-lg bg-white/[0.06] hover:bg-emerald-500/20 border border-white/10 text-xs text-zinc-200 font-medium transition-colors cursor-pointer">Watch Party</button>
-          <button type="button" id="videoFilterHeaderBtn" onclick="cycleVideoColorFilter(); this.blur();" title="Цветофильтр видео (ночной режим)" class="px-2.5 py-1.5 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-xs text-zinc-200 font-medium transition-colors cursor-pointer">Цвет: Стандарт</button>
-          <button type="button" id="ambilightToggleBtn" onclick="toggleAmbilight(); this.blur();" class="px-2.5 py-1.5 rounded-lg bg-brand-500/20 border border-brand-500/45 text-xs text-brand-300 font-semibold transition-colors cursor-pointer">Амбилайт</button>
-          <button type="button" id="theaterModeBtn" onclick="toggleTheaterMode(); this.blur();" class="px-2.5 py-1.5 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-xs text-zinc-200 font-medium transition-colors cursor-pointer">Кинотеатр</button>
+        <div class="flex flex-wrap sm:flex-nowrap items-center gap-1.5 shrink-0">
+          <button type="button" id="watchPartyHeaderBtn" onclick="toggleWatchPartyBar(); this.blur();" class="px-2 py-1.5 rounded-lg bg-white/[0.06] hover:bg-emerald-500/20 border border-white/10 text-[11px] text-zinc-200 font-medium transition-colors cursor-pointer whitespace-nowrap">Watch Party</button>
+          <button type="button" id="videoFilterHeaderBtn" onclick="cycleVideoColorFilter(); this.blur();" title="Цветофильтр видео (ночной режим)" class="px-2 py-1.5 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-[11px] text-zinc-200 font-medium transition-colors cursor-pointer whitespace-nowrap">Цвет</button>
+          <button type="button" id="ambilightToggleBtn" onclick="toggleAmbilight(); this.blur();" class="px-2 py-1.5 rounded-lg bg-brand-500/20 border border-brand-500/45 text-[11px] text-brand-300 font-semibold transition-colors cursor-pointer whitespace-nowrap">Амбилайт</button>
+          <button type="button" id="cinemaDimToggleBtn" onclick="toggleCinemaDim(); this.blur();" title="Приглушить свет в зале (L)" class="inline-flex items-center gap-1 px-2 py-1.5 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-[11px] text-zinc-200 font-medium transition-colors cursor-pointer whitespace-nowrap">
+            <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+            <span id="cinemaDimBtnLabel">Свет</span>
+          </button>
+          <button type="button" id="theaterModeBtn" onclick="toggleTheaterMode(); this.blur();" class="px-2 py-1.5 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-[11px] text-zinc-200 font-medium transition-colors cursor-pointer whitespace-nowrap">Кинотеатр</button>
           <select
             id="hlsQualitySelect"
             onchange="changeHlsQuality(this.value); this.blur();"
             aria-label="Качество видео"
-            class="bg-dark-800 border border-white/10 rounded-lg px-2.5 py-1.5 text-xs text-zinc-200 font-semibold outline-none cursor-pointer"
+            class="bg-dark-800 border border-white/10 rounded-lg px-2 py-1.5 text-[11px] text-zinc-200 font-semibold outline-none cursor-pointer"
           >
             <option value="1080">1080p</option>
             <option value="720" selected>720p</option>
@@ -1481,7 +1540,7 @@
             id="playbackSpeedSelect"
             onchange="changePlaybackSpeed(this.value); this.blur();"
             aria-label="Скорость воспроизведения"
-            class="bg-dark-800 border border-white/10 rounded-lg px-2.5 py-1.5 text-xs text-zinc-200 font-semibold outline-none cursor-pointer"
+            class="bg-dark-800 border border-white/10 rounded-lg px-2 py-1.5 text-[11px] text-zinc-200 font-semibold outline-none cursor-pointer"
           >
             <option value="0.75">0.75x</option>
             <option value="1" selected>1.0x</option>
@@ -1493,9 +1552,9 @@
             type="button"
             onclick="togglePlayerFullscreen(); this.blur();"
             title="Полный экран (F)"
-            class="px-3 py-1.5 rounded-lg bg-brand-600 hover:bg-brand-500 text-xs text-white font-bold cursor-pointer"
+            class="px-2.5 py-1.5 rounded-lg bg-brand-600 hover:bg-brand-500 text-[11px] text-white font-bold cursor-pointer whitespace-nowrap"
           >Экран</button>
-          <button type="button" onclick="closePlayerModal()" aria-label="Закрыть плеер" class="w-8 h-8 rounded-lg bg-white/[0.06] hover:bg-rose-500/20 text-zinc-300 hover:text-rose-300 flex items-center justify-center cursor-pointer">
+          <button type="button" onclick="closePlayerModal()" aria-label="Закрыть плеер" class="w-7 h-7 rounded-lg bg-white/[0.06] hover:bg-rose-500/20 text-zinc-300 hover:text-rose-300 flex items-center justify-center shrink-0 cursor-pointer">
             <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
           </button>
         </div>
@@ -1758,7 +1817,7 @@
       </div>
 
       <!-- Панель выбора озвучки, управления скипом, хоткеями и статусом -->
-      <div class="p-4 sm:p-6 space-y-5">
+      <div id="playerDetailsBody" class="p-4 sm:p-6 space-y-5">
         <!-- Переключатель озвучек: AniLibria HLS / AniDUB / Другие студии -->
         <div id="voiceoverBar" class="flex flex-wrap items-center justify-between gap-2.5 pb-3.5 border-b border-white/[0.08]">
           <div class="flex flex-wrap items-center gap-2">
@@ -2169,8 +2228,8 @@
     </div>
   </footer>
 
-  <script src="js/themes.js?v=2026.12"></script>
-  <script src="js/app.js?v=2026.12"></script>
-  <script src="js/cinema-pro.js?v=2026.12"></script>
+  <script src="js/themes.js?v=2026.13"></script>
+  <script src="js/app.js?v=2026.13"></script>
+  <script src="js/cinema-pro.js?v=2026.13"></script>
 </body>
 </html>
