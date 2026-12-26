@@ -3794,40 +3794,122 @@ async function openAnimeBySearchQuery(query) {
   }
 }
 
+function isPromoOnlyTitle(title) {
+  return /(?:^|[\s:|\-—–(])(pv|teaser|trailer|тизер|трейлер|промо|превью)(?:$|[\s:|\-—–)0-9])/i.test(String(title || ''));
+}
+
+function cleanFranchiseTitleForMatch(str) {
+  return normalizeTitleForMatch(str)
+    .replace(/(?:^|\s)(фильм|полнометражный|п\s*ф|movie|the\s+movie|tv|тв|сезон|season|ова|ova|ona|спешл|special|часть|part)(?=$|\s)/gi, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
 function formatAnnouncementScheduleLabel(item) {
   const seasonMap = { WINTER: 'Зима', SPRING: 'Весна', SUMMER: 'Лето', FALL: 'Осень' };
   const s = item.announceSeason ? (seasonMap[String(item.announceSeason).toUpperCase()] || '') : '';
   const y = Number(item.year) > 2020 ? Number(item.year) : 0;
+  if (item.isPromoOnly) return y ? `Анонс · PV ${y}` : 'Анонс · PV';
   if (s && y) return `Анонс · ${s} ${y}`;
   if (y) return `Анонс · ${y}`;
   return 'Анонс · Скоро';
 }
 
-function getFranchiseDedupeKey(item) {
-  if (!item) return '';
-  if (Number(item.malId) > 0) return `mal_${Number(item.malId)}`;
-  if (item.releaseId) return `rel_${item.releaseId}`;
-  if (item.yaniId) return `yani_${item.yaniId}`;
-  return `t_${normalizeTitleForMatch(item.title || item.altTitle)}`;
+function findMatchingFranchiseKey(item) {
+  if (!item || !state.currentFranchiseMap) return null;
+  const itemMal = Number(item.malId) || 0;
+  const itemRel = Number(item.releaseId) || 0;
+  const itemYani = Number(item.yaniId) || 0;
+  const itemYear = Number(item.year) || 0;
+  const itemCleanRu = cleanFranchiseTitleForMatch(item.title);
+  const itemCleanEn = cleanFranchiseTitleForMatch(item.altTitle);
+  const itemIsRecap = /рекап|recap|компиляц/i.test(`${item.title || ''} ${item.altTitle || ''}`);
+  const itemIsPv = Boolean(item.isPromoOnly) || isPromoOnlyTitle(item.title);
+  const itemIsAnn = Boolean(item.isAnnouncement) || itemIsPv;
+  const itemHasCyr = /[а-яё]/i.test(item.title || '');
+
+  for (const [key, prev] of state.currentFranchiseMap.entries()) {
+    const prevMal = Number(prev.malId) || 0;
+    const prevRel = Number(prev.releaseId) || 0;
+    const prevYani = Number(prev.yaniId) || 0;
+    if (itemMal && prevMal && itemMal === prevMal) return key;
+    if (itemRel && prevRel && itemRel === prevRel) return key;
+    if (itemYani && prevYani && itemYani === prevYani) return key;
+
+    const prevIsRecap = /рекап|recap|компиляц/i.test(`${prev.title || ''} ${prev.altTitle || ''}`);
+    const prevIsPv = Boolean(prev.isPromoOnly) || isPromoOnlyTitle(prev.title);
+    if (itemIsRecap !== prevIsRecap || itemIsPv !== prevIsPv) continue;
+
+    const prevYear = Number(prev.year) || 0;
+    const yearCompat = !itemYear || !prevYear || Math.abs(itemYear - prevYear) <= 1;
+    const prevCleanRu = cleanFranchiseTitleForMatch(prev.title);
+    const prevCleanEn = cleanFranchiseTitleForMatch(prev.altTitle);
+
+    if (yearCompat) {
+      if (itemCleanRu && prevCleanRu && itemCleanRu === prevCleanRu) return key;
+      if (itemCleanEn && prevCleanEn && itemCleanEn === prevCleanEn) return key;
+      if (itemCleanRu && prevCleanEn && itemCleanRu === prevCleanEn) return key;
+      if (itemCleanEn && prevCleanRu && itemCleanEn === prevCleanRu) return key;
+    }
+
+    // Merge cross-language duplicate official announcements (e.g. Russian Yani 2027 sequel + Romaji AniList Fall 2027 sequel)
+    const prevIsAnn = Boolean(prev.isAnnouncement) || prevIsPv;
+    const prevHasCyr = /[а-яё]/i.test(prev.title || '');
+    if (itemIsAnn && prevIsAnn && !itemIsPv && !prevIsPv && itemHasCyr !== prevHasCyr) {
+      if (itemYear && prevYear && itemYear === prevYear) return key;
+    }
+  }
+  return null;
 }
 
 function upsertFranchiseMapItem(item, sortOrder = null) {
   if (!item) return;
   if (!state.currentFranchiseMap) state.currentFranchiseMap = new Map();
-  if (!item.isAnnouncement) registerAnime(item);
-  const key = getFranchiseDedupeKey(item);
-  if (!key) return;
-  const prev = state.currentFranchiseMap.get(key);
-  // Keep richer Russian title / released status / trailer if either source provided it
-  const merged = Object.assign({}, prev || {}, item, {
-    title: (prev?.title && /[а-яё]/i.test(prev.title)) ? prev.title : (item.title || prev?.title || ''),
-    altTitle: item.altTitle || prev?.altTitle || '',
-    poster: (item.poster && item.poster !== POSTER_FALLBACK_SVG) ? item.poster : (prev?.poster || POSTER_FALLBACK_SVG),
-    trailerId: item.trailerId || prev?.trailerId || '',
-    announceSeason: item.announceSeason || prev?.announceSeason || '',
-    isAnnouncement: prev ? (prev.isAnnouncement && item.isAnnouncement) : Boolean(item.isAnnouncement),
-    sortOrder: sortOrder ?? prev?.sortOrder ?? null
+  const isPv = Boolean(item.isPromoOnly) || isPromoOnlyTitle(item.title);
+  const isAnn = Boolean(item.isAnnouncement) || isPv;
+  const normalizedItem = Object.assign({}, item, { isPromoOnly: isPv, isAnnouncement: isAnn });
+
+  if (!isAnn) registerAnime(normalizedItem);
+
+  const matchedKey = findMatchingFranchiseKey(normalizedItem);
+  const key = matchedKey || (
+    normalizedItem.releaseId ? `rel_${normalizedItem.releaseId}` :
+    normalizedItem.yaniId ? `yani_${normalizedItem.yaniId}` :
+    normalizedItem.malId ? `mal_${normalizedItem.malId}` :
+    `t_${cleanFranchiseTitleForMatch(normalizedItem.title || normalizedItem.altTitle)}_${normalizedItem.year || 0}`
+  );
+  const prev = matchedKey ? state.currentFranchiseMap.get(matchedKey) : null;
+
+  const preferCyrTitle = (a, b) => {
+    const aCyr = /[а-яё]/i.test(a || '');
+    const bCyr = /[а-яё]/i.test(b || '');
+    if (aCyr && !bCyr) return a;
+    if (bCyr && !aCyr) return b;
+    // Prefer cleaner Russian title without redundant "Фильм" suffix when both are Cyrillic
+    if (aCyr && bCyr) return (a.length <= b.length ? a : b);
+    return a || b || '';
+  };
+
+  const merged = Object.assign({}, prev || {}, normalizedItem, {
+    id: prev?.releaseId ? prev.id : (normalizedItem.releaseId ? normalizedItem.id : (prev?.id || normalizedItem.id)),
+    releaseId: prev?.releaseId || normalizedItem.releaseId || null,
+    yaniId: prev?.yaniId || normalizedItem.yaniId || null,
+    malId: prev?.malId || normalizedItem.malId || null,
+    alias: prev?.alias || normalizedItem.alias || '',
+    title: preferCyrTitle(prev?.title, normalizedItem.title),
+    altTitle: prev?.altTitle || normalizedItem.altTitle || '',
+    year: prev?.year || normalizedItem.year || null,
+    episodes: Math.max(Number(prev?.episodes) || 0, Number(normalizedItem.episodes) || 0) || null,
+    type: (prev?.releaseId ? prev.type : normalizedItem.type) || prev?.type || normalizedItem.type || 'ТВ',
+    poster: (normalizedItem.poster && normalizedItem.poster !== POSTER_FALLBACK_SVG) ? normalizedItem.poster : (prev?.poster || POSTER_FALLBACK_SVG),
+    trailerId: normalizedItem.trailerId || prev?.trailerId || '',
+    announceSeason: normalizedItem.announceSeason || prev?.announceSeason || '',
+    isPromoOnly: Boolean(prev?.isPromoOnly || normalizedItem.isPromoOnly),
+    isAnnouncement: Boolean((prev?.isPromoOnly || normalizedItem.isPromoOnly) || (prev ? (prev.isAnnouncement && normalizedItem.isAnnouncement) : normalizedItem.isAnnouncement)),
+    sortOrder: (prev?.sortOrder !== null && prev?.sortOrder !== undefined) ? prev.sortOrder : (sortOrder ?? null)
   });
+
+  if (!merged.isAnnouncement) registerAnime(merged);
   state.currentFranchiseMap.set(key, merged);
 }
 
@@ -3838,22 +3920,30 @@ function renderUnifiedFranchiseChronology(currentAnime) {
 
   const list = Array.from(state.currentFranchiseMap.values()).sort((a, b) => {
     if (Boolean(a.isAnnouncement) !== Boolean(b.isAnnouncement)) return a.isAnnouncement ? 1 : -1;
+    if (a.isAnnouncement && b.isAnnouncement && Boolean(a.isPromoOnly) !== Boolean(b.isPromoOnly)) {
+      return a.isPromoOnly ? 1 : -1;
+    }
+    const ya = Number(a.year) || 2099;
+    const yb = Number(b.year) || 2099;
+    if (ya !== yb) return ya - yb;
     if (a.sortOrder !== null && b.sortOrder !== null && a.sortOrder !== b.sortOrder) return a.sortOrder - b.sortOrder;
-    return (a.year || 2099) - (b.year || 2099);
+    return 0;
   });
 
   state.currentFranchiseItems = list;
   const annCount = list.filter(x => x.isAnnouncement).length;
   if (countBadge) {
     countBadge.textContent = list.length > 1
-      ? `Частей: ${list.length}${annCount ? ` · анонс` : ''}`
+      ? `Частей: ${list.length}${annCount ? ` · анонсы: ${annCount}` : ''}`
       : '1 сезон';
   }
 
+  let releasedCounter = 0;
   grid.innerHTML = list.map((item, idx) => {
     const isCurrent = !item.isAnnouncement && (
       item.id === currentAnime.id ||
       (item.releaseId && currentAnime.releaseId && Number(item.releaseId) === Number(currentAnime.releaseId)) ||
+      (item.yaniId && currentAnime.yaniId && Number(item.yaniId) === Number(currentAnime.yaniId)) ||
       (item.malId && currentAnime.malId && Number(item.malId) === Number(currentAnime.malId))
     );
 
@@ -3880,6 +3970,7 @@ function renderUnifiedFranchiseChronology(currentAnime) {
       `;
     }
 
+    releasedCounter++;
     const safeId = escapeHtml(item.id);
     return `
       <div
@@ -3888,7 +3979,7 @@ function renderUnifiedFranchiseChronology(currentAnime) {
       >
         <img src="${escapeHtml(item.poster)}" onerror="this.src='${POSTER_FALLBACK_SVG}'" alt="" decoding="async" class="w-12 h-16 rounded-lg object-cover shrink-0 bg-dark-900" />
         <div class="min-w-0 flex-1 space-y-0.5">
-          <div class="text-[11px] font-bold ${isCurrent ? 'text-brand-300' : 'text-zinc-400'}">${isCurrent ? 'Смотришь сейчас' : `Часть ${idx + 1}`}</div>
+          <div class="text-[11px] font-bold ${isCurrent ? 'text-brand-300' : 'text-zinc-400'}">${isCurrent ? 'Смотришь сейчас' : `Часть ${releasedCounter}`}</div>
           <div class="font-display font-bold text-xs text-white line-clamp-2 ${isCurrent ? '' : 'group-hover:text-zinc-100'}">${escapeHtml(getAnimeDisplayTitle(item))}</div>
           <div class="text-[11px] text-zinc-400 tabular-nums">${item.year || ''} · ${escapeHtml(item.type || 'ТВ')}${item.episodes ? ` · ${item.episodes} эп.` : ''}</div>
         </div>
@@ -3916,25 +4007,23 @@ function mergeAniListRelationsIntoFranchise(edges, currentAnime) {
     if (!n || !['SEQUEL', 'PREQUEL', 'SIDE_STORY', 'PARENT'].includes(relType)) return;
     if (!['TV', 'MOVIE', 'OVA', 'ONA', 'SPECIAL'].includes(n.format)) return;
     const isAnn = n.status === 'NOT_YET_RELEASED';
-    // Merge all officially announced next seasons, plus fill trailers for existing chronology entries
-    const key = n.idMal ? `mal_${Number(n.idMal)}` : '';
-    const existing = key && state.currentFranchiseMap?.get(key);
-    if (!isAnn && !existing) return;
-
     const ytId = n.trailer?.site === 'youtube' && n.trailer?.id ? n.trailer.id : '';
-    upsertFranchiseMapItem({
-      id: existing?.id || `al_ann_${n.idMal || n.id}`,
+    const candidate = {
+      id: `al_ann_${n.idMal || n.id}`,
       malId: Number(n.idMal) || null,
-      title: existing?.title || n.title?.english || n.title?.romaji || 'Анонс',
+      title: n.title?.english || n.title?.romaji || 'Анонс',
       altTitle: n.title?.romaji || n.title?.english || '',
-      year: n.seasonYear || n.startDate?.year || existing?.year || null,
+      year: n.seasonYear || n.startDate?.year || null,
       announceSeason: n.season || '',
       type: n.format || 'TV',
       episodes: n.episodes || null,
-      poster: n.coverImage?.extraLarge || n.coverImage?.large || existing?.poster || POSTER_FALLBACK_SVG,
+      poster: n.coverImage?.extraLarge || n.coverImage?.large || POSTER_FALLBACK_SVG,
       trailerId: ytId,
       isAnnouncement: isAnn
-    }, isAnn ? 900 + idx : existing?.sortOrder ?? null);
+    };
+    const matchedKey = findMatchingFranchiseKey(candidate);
+    if (!isAnn && !matchedKey) return;
+    upsertFranchiseMapItem(candidate, isAnn ? 900 + idx : null);
     added = true;
   });
   if (added) renderUnifiedFranchiseChronology(currentAnime);
@@ -3945,9 +4034,30 @@ async function openUpcomingSeasonTrailer(idx) {
   if (!item) return;
   const displayTitle = getAnimeDisplayTitle(item);
   let ytId = item.trailerId || '';
+  let directEmbedUrl = '';
+
+  if (!ytId && item.yaniId) {
+    // 1. Check Yani official trailers endpoint first (fast & has Russian/original official YouTube trailers!)
+    const yTrailers = await fetchYaniJson(`/anime/${encodeURIComponent(item.yaniId)}/trailers`, 3800);
+    if (Array.isArray(yTrailers) && yTrailers.length) {
+      const ytEntry = yTrailers.find(t => /youtube\.com\/embed\/([a-zA-Z0-9_-]{6,})|youtu\.be\/([a-zA-Z0-9_-]{6,})/i.test(String(t.iframe_url || '')));
+      if (ytEntry) {
+        const m = String(ytEntry.iframe_url).match(/(?:embed\/|youtu\.be\/)([a-zA-Z0-9_-]{6,})/);
+        if (m && m[1]) {
+          ytId = m[1];
+          item.trailerId = ytId;
+        }
+      }
+    }
+    // 2. If still missing and item has Yani ID without MAL ID, grab MAL ID from Yani details
+    if (!ytId && !item.malId) {
+      const yFull = await fetchYaniJson(`/anime/${encodeURIComponent(item.yaniId)}`, 3500);
+      const foundMal = Number(yFull?.remote_ids?.myanimelist_id || yFull?.remote_ids?.shikimori_id) || 0;
+      if (foundMal) item.malId = foundMal;
+    }
+  }
 
   if (!ytId) {
-    showToast(`Ищем официальный трейлер: ${displayTitle}...`);
     const malId = Number(item.malId) || 0;
     const gql = malId
       ? `query ($idMal: Int) { Media(idMal: $idMal, type: ANIME) { trailer { id site } } }`
@@ -3963,7 +4073,20 @@ async function openUpcomingSeasonTrailer(idx) {
     }
   }
 
-  if (!ytId) {
+  // 3. For PV-only entries (like "Модуль PV") where the promo clip itself is hosted on Kodik/Aksor on Yani
+  if (!ytId && item.isPromoOnly && item.yaniId) {
+    const pvVids = await fetchYaniJson(`/anime/${encodeURIComponent(item.yaniId)}/videos`, 3800);
+    if (Array.isArray(pvVids)) {
+      const pvEntry = pvVids.find(v => v?.iframe_url && /kodik|aniqit|aksor|alloha/i.test(String(v.iframe_url)));
+      if (pvEntry) {
+        let u = String(pvEntry.iframe_url).trim();
+        if (u.startsWith('//')) u = 'https:' + u;
+        directEmbedUrl = u;
+      }
+    }
+  }
+
+  if (!ytId && !directEmbedUrl) {
     showToast(`«${displayTitle}» официально анонсирован заранее, но официальный трейлер ещё не вышел`);
     return;
   }
@@ -3975,7 +4098,7 @@ async function openUpcomingSeasonTrailer(idx) {
   const title = document.getElementById('trailerModalTitle');
   const iframe = document.getElementById('trailerIframe');
   if (title) title.textContent = `Анонс · Трейлер: ${displayTitle}`;
-  if (iframe) iframe.src = `https://www.youtube.com/embed/${encodeURIComponent(ytId)}?autoplay=1&rel=0`;
+  if (iframe) iframe.src = ytId ? `https://www.youtube.com/embed/${encodeURIComponent(ytId)}?autoplay=1&rel=0` : directEmbedUrl;
   if (modal) modal.classList.remove('hidden');
 }
 
