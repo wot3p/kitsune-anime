@@ -48,7 +48,7 @@
     };
   </script>
 
-  <link rel="stylesheet" href="css/styles.css?v=2026.11" />
+  <link rel="stylesheet" href="css/styles.css?v=2026.12" />
 </head>
 <body class="min-h-screen flex flex-col font-sans selection:bg-brand-500 selection:text-white anim-60fps pb-20 lg:pb-0">
 
@@ -1987,9 +1987,12 @@
 
           <!-- Сезоны и хронология -->
           <div class="space-y-3 pt-2 border-t border-white/10">
-            <div class="flex items-center justify-between gap-2">
+            <div class="flex flex-wrap items-center justify-between gap-2">
               <h4 class="font-display font-bold text-base text-white">Хронология и все сезоны</h4>
-              <span id="modalFranchiseCountBadge" class="text-xs font-semibold text-zinc-400 tabular-nums">Загрузка...</span>
+              <div class="flex items-center gap-2">
+                <button type="button" id="modalFranchiseExtrasBtn" onclick="toggleFranchiseRecaps()" class="hidden px-2.5 py-1 rounded-lg bg-white/[0.05] hover:bg-white/[0.1] border border-white/10 text-[11px] font-medium text-zinc-400 hover:text-zinc-200 transition-colors cursor-pointer"></button>
+                <span id="modalFranchiseCountBadge" class="text-xs font-semibold text-zinc-400 tabular-nums">Загрузка...</span>
+              </div>
             </div>
             <div id="modalFranchiseGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3"></div>
           </div>
@@ -2166,8 +2169,8 @@
     </div>
   </footer>
 
-  <script src="js/themes.js?v=2026.11"></script>
-  <script src="js/app.js?v=2026.11"></script>
-  <script src="js/cinema-pro.js?v=2026.11"></script>
+  <script src="js/themes.js?v=2026.12"></script>
+  <script src="js/app.js?v=2026.12"></script>
+  <script src="js/cinema-pro.js?v=2026.12"></script>
 </body>
 </html>

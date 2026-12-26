@@ -1692,6 +1692,7 @@ async function openAnimePlayer(anime, startEp = null, resumeSec = 0) {
   state.externalDubs = [];
   state.currentFranchiseMap = new Map();
   state.currentFranchiseItems = [];
+  state.showFranchiseRecaps = false;
   state.activeVoiceSource = 'anilibria';
   state.manualVoiceSelected = false;
   state.kodikCurrentTime = 0;
@@ -3798,6 +3799,25 @@ function isPromoOnlyTitle(title) {
   return /(?:^|[\s:|\-—–(])(pv|teaser|trailer|тизер|трейлер|промо|превью)(?:$|[\s:|\-—–)0-9])/i.test(String(title || ''));
 }
 
+function isRecapOrCompilationItem(item, relationNote = '') {
+  if (!item) return false;
+  if (Boolean(item.isPromoOnly) || isPromoOnlyTitle(item.title)) return false;
+  if (item.isAnnouncement) return false;
+  const note = String(relationNote || item.relationNote || '');
+  const fullText = `${item.title || ''} ${item.altTitle || ''} ${note}`;
+  if (/компиляц|рекап|recap|обобщен|пересказ|обзор|кратк|summary|digest|tokubetsu\s*henshuu|senkou\s*jouei|special\s*edit|special\s*edition|подборка|повторное\s*пробуждение|бонус|пародия/i.test(fullText)) {
+    return true;
+  }
+  const tp = String(item.type || '').toLowerCase().trim();
+  if (/^(спешл|special|ova|ова|music|cm|pv)$/.test(tp)) return true;
+  return false;
+}
+
+function toggleFranchiseRecaps() {
+  state.showFranchiseRecaps = !state.showFranchiseRecaps;
+  if (state.currentAnime) renderUnifiedFranchiseChronology(state.currentAnime);
+}
+
 function cleanFranchiseTitleForMatch(str) {
   return normalizeTitleForMatch(str)
     .replace(/(?:^|\s)(фильм|полнометражный|п\s*ф|movie|the\s+movie|tv|тв|сезон|season|ова|ova|ona|спешл|special|часть|part)(?=$|\s)/gi, ' ')
@@ -3867,7 +3887,8 @@ function upsertFranchiseMapItem(item, sortOrder = null) {
   if (!state.currentFranchiseMap) state.currentFranchiseMap = new Map();
   const isPv = Boolean(item.isPromoOnly) || isPromoOnlyTitle(item.title);
   const isAnn = Boolean(item.isAnnouncement) || isPv;
-  const normalizedItem = Object.assign({}, item, { isPromoOnly: isPv, isAnnouncement: isAnn });
+  const isExtra = Boolean(item.isExtraOrRecap) || isRecapOrCompilationItem(item, item.relationNote);
+  const normalizedItem = Object.assign({}, item, { isPromoOnly: isPv, isAnnouncement: isAnn, isExtraOrRecap: isExtra });
 
   if (!isAnn) registerAnime(normalizedItem);
 
@@ -3898,6 +3919,7 @@ function upsertFranchiseMapItem(item, sortOrder = null) {
     alias: prev?.alias || normalizedItem.alias || '',
     title: preferCyrTitle(prev?.title, normalizedItem.title),
     altTitle: prev?.altTitle || normalizedItem.altTitle || '',
+    allTitles: Array.from(new Set([...(prev?.allTitles || []), prev?.title, normalizedItem.title, prev?.altTitle, normalizedItem.altTitle].filter(Boolean))),
     year: prev?.year || normalizedItem.year || null,
     episodes: Math.max(Number(prev?.episodes) || 0, Number(normalizedItem.episodes) || 0) || null,
     type: (prev?.releaseId ? prev.type : normalizedItem.type) || prev?.type || normalizedItem.type || 'ТВ',
@@ -3906,6 +3928,8 @@ function upsertFranchiseMapItem(item, sortOrder = null) {
     announceSeason: normalizedItem.announceSeason || prev?.announceSeason || '',
     isPromoOnly: Boolean(prev?.isPromoOnly || normalizedItem.isPromoOnly),
     isAnnouncement: Boolean((prev?.isPromoOnly || normalizedItem.isPromoOnly) || (prev ? (prev.isAnnouncement && normalizedItem.isAnnouncement) : normalizedItem.isAnnouncement)),
+    isExtraOrRecap: Boolean(prev?.isExtraOrRecap || normalizedItem.isExtraOrRecap) && !Boolean(prev?.releaseId || normalizedItem.releaseId),
+    relationNote: normalizedItem.relationNote || prev?.relationNote || '',
     sortOrder: (prev?.sortOrder !== null && prev?.sortOrder !== undefined) ? prev.sortOrder : (sortOrder ?? null)
   });
 
@@ -3916,9 +3940,49 @@ function upsertFranchiseMapItem(item, sortOrder = null) {
 function renderUnifiedFranchiseChronology(currentAnime) {
   const grid = document.getElementById('modalFranchiseGrid');
   const countBadge = document.getElementById('modalFranchiseCountBadge');
+  const extrasBtn = document.getElementById('modalFranchiseExtrasBtn');
   if (!grid || !currentAnime || !state.currentFranchiseMap) return;
 
-  const list = Array.from(state.currentFranchiseMap.values()).sort((a, b) => {
+  const rawList = Array.from(state.currentFranchiseMap.values());
+
+  // Detect theatrical preview/compilation movies (e.g. "Инцидент в Сибуе — Смертельная миграция" stitching S2+S3)
+  const tvSubtitles = [];
+  rawList
+    .filter(x => !x.isAnnouncement && !x.isExtraOrRecap && /^(тв|tv)$/i.test(String(x.type || '').trim()))
+    .forEach(x => {
+      const titles = Array.isArray(x.allTitles) && x.allTitles.length ? x.allTitles : [x.title];
+      titles.forEach(t => {
+        const parts = String(t || '').split(/[:|]/).map(s => normalizeTitleForMatch(s)).filter(s => s.length >= 6);
+        if (parts.length > 1) tvSubtitles.push({ year: Number(x.year) || 0, sub: parts[parts.length - 1] });
+      });
+    });
+
+  rawList.forEach(item => {
+    if (item.isAnnouncement || item.isExtraOrRecap || item.releaseId) return;
+    const isMovie = /^(п\/ф|фильм|movie)$/i.test(String(item.type || '').trim());
+    if (!isMovie) return;
+    const tRaw = String(item.title || '');
+    const tNorm = normalizeTitleForMatch(tRaw);
+    const hasCompoundJoin = /[—–\/]/.test(tRaw);
+    const matchesTvArc = tvSubtitles.some(tv => tNorm.includes(tv.sub) && (!item.year || !tv.year || Math.abs(item.year - tv.year) <= 1));
+    if (hasCompoundJoin && matchesTvArc) {
+      item.isExtraOrRecap = true;
+    }
+  });
+
+  const isCurrentItem = (item) => !item.isAnnouncement && (
+    item.id === currentAnime.id ||
+    (item.releaseId && currentAnime.releaseId && Number(item.releaseId) === Number(currentAnime.releaseId)) ||
+    (item.yaniId && currentAnime.yaniId && Number(item.yaniId) === Number(currentAnime.yaniId)) ||
+    (item.malId && currentAnime.malId && Number(item.malId) === Number(currentAnime.malId))
+  );
+
+  const extrasCount = rawList.filter(x => x.isExtraOrRecap && !isCurrentItem(x)).length;
+  const visibleRaw = state.showFranchiseRecaps
+    ? rawList
+    : rawList.filter(x => !x.isExtraOrRecap || isCurrentItem(x));
+
+  const list = visibleRaw.sort((a, b) => {
     if (Boolean(a.isAnnouncement) !== Boolean(b.isAnnouncement)) return a.isAnnouncement ? 1 : -1;
     if (a.isAnnouncement && b.isAnnouncement && Boolean(a.isPromoOnly) !== Boolean(b.isPromoOnly)) {
       return a.isPromoOnly ? 1 : -1;
@@ -3937,15 +4001,20 @@ function renderUnifiedFranchiseChronology(currentAnime) {
       ? `Частей: ${list.length}${annCount ? ` · анонсы: ${annCount}` : ''}`
       : '1 сезон';
   }
+  if (extrasBtn) {
+    if (extrasCount > 0) {
+      extrasBtn.classList.remove('hidden');
+      extrasBtn.textContent = state.showFranchiseRecaps
+        ? `Рекапы и спешлы (${extrasCount}): Показаны`
+        : `Рекапы и спешлы (${extrasCount}): Скрыты`;
+    } else {
+      extrasBtn.classList.add('hidden');
+    }
+  }
 
   let releasedCounter = 0;
   grid.innerHTML = list.map((item, idx) => {
-    const isCurrent = !item.isAnnouncement && (
-      item.id === currentAnime.id ||
-      (item.releaseId && currentAnime.releaseId && Number(item.releaseId) === Number(currentAnime.releaseId)) ||
-      (item.yaniId && currentAnime.yaniId && Number(item.yaniId) === Number(currentAnime.yaniId)) ||
-      (item.malId && currentAnime.malId && Number(item.malId) === Number(currentAnime.malId))
-    );
+    const isCurrent = isCurrentItem(item);
 
     if (item.isAnnouncement) {
       const schedLabel = formatAnnouncementScheduleLabel(item);
@@ -3993,6 +4062,9 @@ function mergeYaniViewingOrderIntoFranchise(orderList, currentAnime) {
   orderList.forEach((entry, idx) => {
     const a = normalizeYaniAnime(entry);
     if (!a) return;
+    const note = String(entry?.data?.text || '');
+    a.relationNote = note;
+    a.isExtraOrRecap = isRecapOrCompilationItem(a, note);
     upsertFranchiseMapItem(a, entry?.data?.index ?? (idx + 1));
   });
   renderUnifiedFranchiseChronology(currentAnime);
@@ -4004,8 +4076,9 @@ function mergeAniListRelationsIntoFranchise(edges, currentAnime) {
   edges.forEach((edge, idx) => {
     const relType = String(edge?.relationType || '');
     const n = edge?.node;
-    if (!n || !['SEQUEL', 'PREQUEL', 'SIDE_STORY', 'PARENT'].includes(relType)) return;
-    if (!['TV', 'MOVIE', 'OVA', 'ONA', 'SPECIAL'].includes(n.format)) return;
+    if (!n || !['TV', 'MOVIE', 'OVA', 'ONA', 'SPECIAL'].includes(n.format)) return;
+    const isSummaryRel = ['SUMMARY', 'ALTERNATIVE', 'COMPILATION'].includes(relType) || /tokubetsu\s*henshuu|senkou\s*jouei|recap/i.test(String(n.title?.romaji || ''));
+    if (!['SEQUEL', 'PREQUEL', 'SIDE_STORY', 'PARENT', 'SUMMARY', 'ALTERNATIVE'].includes(relType)) return;
     const isAnn = n.status === 'NOT_YET_RELEASED';
     const ytId = n.trailer?.site === 'youtube' && n.trailer?.id ? n.trailer.id : '';
     const candidate = {
@@ -4019,9 +4092,20 @@ function mergeAniListRelationsIntoFranchise(edges, currentAnime) {
       episodes: n.episodes || null,
       poster: n.coverImage?.extraLarge || n.coverImage?.large || POSTER_FALLBACK_SVG,
       trailerId: ytId,
-      isAnnouncement: isAnn
+      isAnnouncement: isAnn,
+      isExtraOrRecap: isSummaryRel
     };
     const matchedKey = findMatchingFranchiseKey(candidate);
+    if (isSummaryRel) {
+      if (matchedKey) {
+        const prev = state.currentFranchiseMap.get(matchedKey);
+        if (prev && !prev.releaseId) {
+          prev.isExtraOrRecap = true;
+          added = true;
+        }
+      }
+      return;
+    }
     if (!isAnn && !matchedKey) return;
     upsertFranchiseMapItem(candidate, isAnn ? 900 + idx : null);
     added = true;
