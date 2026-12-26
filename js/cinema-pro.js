@@ -4621,3 +4621,116 @@ function renderProfileTasteAnalytics() {
     }
   }
 }
+
+// =========================================================================
+// 20. LUXURY CINEMA VISUAL SUITE v2026.25:
+//     Adaptive Hero Ambient Halo, Top-10 Outlined Shelf, Profile Cinema Banner
+// =========================================================================
+function applyHeroAmbientHalo(anime) {
+  const halo = document.getElementById('heroAmbientHalo');
+  if (!halo || !anime) return;
+  const hex = anime.themeColor || '';
+  if (hex && /^#[0-9a-f]{3,6}$/i.test(hex) && typeof hexToRgbObj === 'function') {
+    const { r, g, b } = hexToRgbObj(hex);
+    const avg = (r + g + b) / 3;
+    const nr = Math.max(48, Math.min(215, Math.round(avg + (r - avg) * 0.62)));
+    const ng = Math.max(48, Math.min(215, Math.round(avg + (g - avg) * 0.62)));
+    const nb = Math.max(48, Math.min(215, Math.round(avg + (b - avg) * 0.62)));
+    halo.style.setProperty('--hero-tint-r', String(nr));
+    halo.style.setProperty('--hero-tint-g', String(ng));
+    halo.style.setProperty('--hero-tint-b', String(nb));
+  } else {
+    // Subtle restrained cinema palette fallback based on genre
+    const g = (anime.genres || []).join(' ').toLowerCase();
+    let rgb = [185, 78, 72];
+    if (/фэнтези|магия|фантастика/i.test(g)) rgb = [92, 134, 198];
+    else if (/романтика|повседневность|драма/i.test(g)) rgb = [194, 136, 98];
+    else if (/приключения|комедия/i.test(g)) rgb = [196, 152, 86];
+    halo.style.setProperty('--hero-tint-r', String(rgb[0]));
+    halo.style.setProperty('--hero-tint-g', String(rgb[1]));
+    halo.style.setProperty('--hero-tint-b', String(rgb[2]));
+  }
+  document.body.classList.add('hero-halo-ready');
+}
+
+function renderTop10HomeShelf() {
+  const sec = document.getElementById('shelfTop10Section');
+  const track = document.getElementById('shelfTop10Track');
+  if (!sec || !track) return;
+
+  const uniqueMap = new Map();
+  [...(state.catalog || []), ...(typeof FALLBACK_CATALOG !== 'undefined' ? FALLBACK_CATALOG : [])].forEach(a => {
+    if (!a || !a.id || a.isAnnouncement) return;
+    if (!a.poster || a.poster === POSTER_FALLBACK_SVG) return;
+    const key = a.alias ? `al:${a.alias}` : a.id;
+    if (!uniqueMap.has(key)) uniqueMap.set(key, a);
+  });
+
+  const ranked = Array.from(uniqueMap.values())
+    .sort((a, b) => {
+      const ra = parseFloat(a.rating) || 0;
+      const rb = parseFloat(b.rating) || 0;
+      if (rb !== ra) return rb - ra;
+      return (b.year || 0) - (a.year || 0);
+    })
+    .slice(0, 10);
+
+  if (ranked.length < 5) {
+    sec.classList.add('hidden');
+    return;
+  }
+  sec.classList.remove('hidden');
+  track.innerHTML = ranked.map((anime, idx) => {
+    registerAnime(anime);
+    const rank = idx + 1;
+    const safeId = escapeHtml(anime.id);
+    const title = escapeHtml(getAnimeDisplayTitle(anime));
+    return `
+      <article
+        data-rank="${rank}"
+        onclick="openAnimeById('${safeId}')"
+        onmouseenter="if(typeof scheduleCardQuickPeek==='function') scheduleCardQuickPeek(event, '${safeId}')"
+        onmouseleave="if(typeof cancelCardQuickPeek==='function') cancelCardQuickPeek()"
+        class="top10-card group"
+      >
+        <span class="top10-rank-num" aria-hidden="true">${rank}</span>
+        <div class="top10-poster-box">
+          <div class="relative aspect-[2/3] bg-dark-800 overflow-hidden">
+            <img
+              src="${escapeHtml(anime.poster)}"
+              onerror="this.src='${POSTER_FALLBACK_SVG}'"
+              alt="${title}"
+              loading="${idx < 6 ? 'eager' : 'lazy'}"
+              decoding="async"
+              class="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
+            />
+            <div class="pointer-events-none absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-black/90 via-black/35 to-transparent"></div>
+            ${anime.rating ? `<span class="absolute top-2 right-2 px-1.5 py-0.5 rounded-md bg-black/85 text-amber-300 text-[10px] font-bold tabular-nums">★ ${escapeHtml(anime.rating)}</span>` : ''}
+            <div class="absolute bottom-2 inset-x-2">
+              <div class="font-display font-bold text-xs text-white line-clamp-1 group-hover:text-brand-300">${title}</div>
+              <div class="text-[10px] text-zinc-300 tabular-nums">${anime.year || ''}${anime.episodes ? ' · ' + anime.episodes + ' эп.' : ''}</div>
+            </div>
+          </div>
+        </div>
+      </article>
+    `;
+  }).join('');
+}
+
+function syncProfileBackdropArt() {
+  const img = document.getElementById('profileBackdropArt');
+  if (!img) return;
+  const topShowcase = (state.collectionShowcase || []).find(a => a && (a.backgroundCover || a.posterFull || a.poster));
+  const latestHist = Object.values(state.watchHistory || {})
+    .filter(h => h?.anime && (h.anime.backgroundCover || h.anime.posterFull || h.anime.poster))
+    .sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0))[0]?.anime;
+  const topFav = Object.values(state.favorites || {}).find(a => a && (a.backgroundCover || a.posterFull || a.poster));
+  const pick = topShowcase || latestHist || topFav || state.heroAnime || null;
+  const art = pick ? (pick.backgroundCover || pick.posterFull || pick.poster || '') : '';
+  if (art && art !== POSTER_FALLBACK_SVG) {
+    img.src = art;
+    img.classList.remove('hidden');
+  } else {
+    img.classList.add('hidden');
+  }
+}

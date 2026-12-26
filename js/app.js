@@ -487,9 +487,17 @@ function toggleTitleLanguage() {
 function navigateTo(pageName, pushHash = true) {
   state.activePage = pageName;
   if (typeof hideCardQuickPeek === 'function') hideCardQuickPeek(true);
-  document.querySelectorAll('.page-view').forEach(el => el.classList.add('hidden'));
+  document.querySelectorAll('.page-view').forEach(el => {
+    el.classList.add('hidden');
+    el.classList.remove('page-entering');
+  });
   const target = document.getElementById(`page-${pageName}`);
-  if (target) target.classList.remove('hidden');
+  if (target) {
+    target.classList.remove('hidden');
+    void target.offsetWidth;
+    target.classList.add('page-entering');
+    setTimeout(() => target.classList.remove('page-entering'), 220);
+  }
 
   const isMyList = pageName === 'home' && state.feedTab === 'mylist';
   const activeKey = isMyList ? 'mylist' : pageName;
@@ -1224,7 +1232,9 @@ let airingTickerInterval = null;
 function startAiringCountdownTicker() {
   if (airingTickerInterval) clearInterval(airingTickerInterval);
   airingTickerInterval = setInterval(() => {
-    if (!document.hidden) refreshAllAiringCountdownBadges();
+    if (!document.hidden && !document.body.classList.contains('player-open') && (state.activePage === 'home' || state.activePage === 'calendar')) {
+      refreshAllAiringCountdownBadges();
+    }
   }, 60000);
 }
 
@@ -1301,6 +1311,7 @@ function updateHeroBanner(anime, animateSwap = false) {
 
   syncHeroBookmarkButton();
   syncHeroAiringBadge(anime);
+  if (typeof applyHeroAmbientHalo === 'function') applyHeroAmbientHalo(anime);
   scheduleHeroBackgroundTrailer(anime, 1700);
 
   if (dots) {
@@ -1591,7 +1602,7 @@ async function enrichHeroBannersFromAniList(slides) {
       media(idMal_in: $ids, type: ANIME) {
         idMal
         bannerImage
-        coverImage { extraLarge }
+        coverImage { extraLarge color }
         trailer { id site }
         nextAiringEpisode { episode airingAt }
       }
@@ -1608,6 +1619,7 @@ async function enrichHeroBannersFromAniList(slides) {
     if (!m) return;
     if (m.bannerImage) s.backgroundCover = m.bannerImage;
     if (m.coverImage?.extraLarge && !s.posterFull) s.posterFull = m.coverImage.extraLarge;
+    if (m.coverImage?.color) s.themeColor = m.coverImage.color;
     if (m.trailer?.site === 'youtube' && m.trailer?.id) s.trailerId = m.trailer.id;
     if (m.nextAiringEpisode?.airingAt) {
       airingCountdownCache.set(Number(m.idMal), {
@@ -1632,6 +1644,7 @@ async function enrichHeroBannersFromAniList(slides) {
   }
   if (updatedActiveMeta && state.heroAnime) {
     syncHeroAiringBadge(state.heroAnime);
+    if (typeof applyHeroAmbientHalo === 'function') applyHeroAmbientHalo(state.heroAnime);
     scheduleHeroBackgroundTrailer(state.heroAnime, 1400);
   }
   refreshAllAiringCountdownBadges();
@@ -1644,8 +1657,28 @@ async function fetchAniLibriaCatalog(page = 1, append = false) {
     return;
   }
 
+  const isDefaultPopularP1 = !append && page === 1 && state.feedTab === 'popular' && !state.selectedGenreId && !state.selectedYear && !state.selectedStatus;
+  let paintedFromSessionCache = false;
+  if (isDefaultPopularP1 && !state.catalog.length) {
+    try {
+      const cached = safeJsonParse(sessionStorage.getItem('kitsune_home_cat_v25'), null);
+      if (cached && Array.isArray(cached.items) && cached.items.length >= 6 && (Date.now() - (cached.ts || 0)) < 240000) {
+        state.catalog = cached.items.map(x => registerAnime(x));
+        const hc = state.catalog.filter(a => a.poster && a.poster !== POSTER_FALLBACK_SVG).slice(0, 5);
+        if (hc.length) {
+          state.heroSlides = hc;
+          state.heroIndex = 0;
+          updateHeroBanner(hc[0]);
+        }
+        renderCatalogGrid();
+        if (typeof renderTop10HomeShelf === 'function') renderTop10HomeShelf();
+        paintedFromSessionCache = true;
+      }
+    } catch (e) {}
+  }
+
   state.isFetchingMore = true;
-  if (!append && page === 1 && typeof renderCatalogSkeletons === 'function') {
+  if (!append && page === 1 && !paintedFromSessionCache && typeof renderCatalogSkeletons === 'function') {
     renderCatalogSkeletons(10);
   }
   const spinner = document.getElementById('catalogSpinner');
@@ -1733,6 +1766,9 @@ async function fetchAniLibriaCatalog(page = 1, append = false) {
       } else {
         state.catalog = normalized;
         if (state.feedTab === 'popular' && !state.selectedGenreId && !state.selectedYear && !state.selectedStatus) {
+          try {
+            sessionStorage.setItem('kitsune_home_cat_v25', JSON.stringify({ ts: Date.now(), items: normalized.slice(0, 24) }));
+          } catch (e) {}
           const heroCandidates = normalized.filter(a => a.poster && a.poster !== POSTER_FALLBACK_SVG).slice(0, 5);
           if (heroCandidates.length) {
             state.heroSlides = heroCandidates;
@@ -1740,6 +1776,7 @@ async function fetchAniLibriaCatalog(page = 1, append = false) {
             updateHeroBanner(heroCandidates[0]);
             enrichHeroBannersFromAniList(heroCandidates);
           }
+          if (typeof renderTop10HomeShelf === 'function') renderTop10HomeShelf();
         }
       }
       state.loadedPage = page;
@@ -1921,6 +1958,16 @@ const BOOKMARK_STATUS_SVGS = {
   '': `<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>`
 };
 
+function renderCardStatusPillHtml(status) {
+  if (!status) return '';
+  const sm = status === 'watching'
+    ? { dot: 'bg-emerald-400', txt: 'text-emerald-300', lbl: 'Смотрю' }
+    : status === 'planned'
+      ? { dot: 'bg-amber-400', txt: 'text-amber-300', lbl: 'В планах' }
+      : { dot: 'bg-rose-400', txt: 'text-rose-300', lbl: 'Просмотрено' };
+  return `<span class="inline-flex items-center gap-1 text-[10px] font-bold ${sm.txt} shrink-0"><span class="w-1.5 h-1.5 rounded-full ${sm.dot}"></span>${sm.lbl}</span>`;
+}
+
 function cycleCardBookmarkById(e, animeId) {
   if (e) e.stopPropagation();
   const anime = getAnimeById(animeId);
@@ -1946,6 +1993,8 @@ function cycleCardBookmarkById(e, animeId) {
     e.currentTarget.innerHTML = BOOKMARK_STATUS_SVGS[next] || BOOKMARK_STATUS_SVGS[''];
     triggerElementPulse(e.currentTarget, 'anim-bookmark-pop');
     e.currentTarget.closest('.card-hover-actions')?.classList.toggle('has-active-state', Boolean(next || isAnimeFavorite(anime.id)));
+    const slot = e.currentTarget.closest('.anime-card')?.querySelector('[data-card-status-slot]');
+    if (slot) slot.innerHTML = renderCardStatusPillHtml(next);
   }
   showToast(labels[next]);
 }
@@ -2047,12 +2096,15 @@ function buildAnimeCardHtml(anime, idx, sTierIds) {
           ${hist ? `<div class="absolute bottom-0 inset-x-0 h-1 bg-white/15"><div class="h-full bg-brand-500" style="width:${progressPct}%"></div></div>` : ''}
         </div>
 
-        <div class="card-meta-wrap p-3.5 flex-1 flex flex-col justify-between gap-1">
+        <div class="card-meta-wrap p-3.5 flex-1 flex flex-col justify-between gap-1.5">
           <h3 class="font-display font-bold text-[13px] sm:text-sm text-white line-clamp-2 group-hover:text-brand-300 transition-colors leading-snug">
             ${titleText}
           </h3>
-          <div class="text-xs text-zinc-400 truncate tabular-nums">
-            ${escapeHtml(metaParts.join(' · '))}
+          <div class="flex items-center justify-between gap-1.5">
+            <div class="text-xs text-zinc-400 truncate tabular-nums">
+              ${escapeHtml(metaParts.join(' · '))}
+            </div>
+            <span data-card-status-slot class="inline-flex items-center shrink-0">${renderCardStatusPillHtml(savedStatus)}</span>
           </div>
         </div>
       </div>
@@ -6365,6 +6417,7 @@ function updateProfileStatsUI() {
   set('statTierCount', tierTotal);
   set('statHistoryCount', Object.keys(state.watchHistory || {}).length);
   if (typeof renderProfileTasteAnalytics === 'function') renderProfileTasteAnalytics();
+  if (typeof syncProfileBackdropArt === 'function') syncProfileBackdropArt();
 }
 
 function renderUserCollection() {
@@ -8479,6 +8532,8 @@ function updatePosterBackdropIntensity(val) {
   state.siteSettings.posterBgOpacity = num;
   persistSiteSettings();
   document.documentElement.style.setProperty('--poster-bg-opacity', (num / 100).toFixed(2));
+  const posterEl = document.getElementById('ambientPosterBlur');
+  if (posterEl) posterEl.style.display = num > 0 ? 'block' : 'none';
   const lbl = document.getElementById('posterBlurIntensityVal');
   if (lbl) lbl.textContent = `${num}%`;
 }

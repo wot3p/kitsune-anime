@@ -2489,6 +2489,8 @@ button:active:not(:disabled) {
   background: transparent;
   border: 0 !important;
   box-shadow: none !important;
+  content-visibility: auto;
+  contain-intrinsic-size: auto 340px;
 }
 .anime-card::before {
   content: "";
@@ -2516,7 +2518,8 @@ button:active:not(:disabled) {
   border-radius: var(--card-radius, 1rem);
   overflow: hidden;
   background: rgba(13, 16, 24, 0.9);
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.085);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.11);
   transform: translate3d(0, 0, 0);
   transition: transform 0.22s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.2s ease;
 }
@@ -3204,6 +3207,145 @@ body.is-scrolling #cardQuickPeekPopover {
 .moment-chip:hover {
   background: rgba(255, 255, 255, 0.09);
   border-color: rgba(255, 255, 255, 0.22);
+}
+
+/* Reduced motion & GPU Shield hardening */
+/* ===== v2026.25 LUXURY CINEMA POLISH & 60 FPS OPTIMIZATION ===== */
+#ambientBackdropStage {
+  contain: strict;
+}
+/* 1. Adaptive Hero Ambient Halo (Apple TV+ / Apple Music cinema wash) */
+#heroAmbientHalo {
+  position: fixed;
+  top: -120px;
+  left: 50%;
+  width: min(1480px, 115vw);
+  height: 560px;
+  transform: translate3d(-50%, 0, 0);
+  pointer-events: none;
+  z-index: 0;
+  opacity: 0;
+  background: radial-gradient(
+    ellipse 62% 58% at 50% 24%,
+    rgba(var(--hero-tint-r, 200), var(--hero-tint-g, 62), var(--hero-tint-b, 54), 0.17) 0%,
+    rgba(var(--hero-tint-r, 200), var(--hero-tint-g, 62), var(--hero-tint-b, 54), 0.06) 46%,
+    transparent 76%
+  );
+  transition: opacity 0.85s cubic-bezier(0.16, 1, 0.3, 1);
+}
+body.hero-halo-ready:not(.player-open) #heroAmbientHalo {
+  opacity: 1;
+}
+
+/* 2. Editorial Section Headers & Smooth Horizontal Shelf Edge Fades */
+.editorial-section-head {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+.editorial-section-num {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  color: rgba(255, 255, 255, 0.34);
+  padding: 0.12rem 0.42rem;
+  border-radius: 0.4rem;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.03);
+  flex-shrink: 0;
+}
+.editorial-section-rule {
+  flex: 1;
+  height: 1px;
+  background: linear-gradient(90deg, rgba(255, 255, 255, 0.11) 0%, rgba(255, 255, 255, 0.02) 100%);
+  min-width: 16px;
+}
+.shelf-fade-edge {
+  -webkit-mask-image: linear-gradient(90deg, #000 0%, #000 92%, transparent 100%);
+  mask-image: linear-gradient(90deg, #000 0%, #000 92%, transparent 100%);
+}
+
+/* 3. Top-10 Now Outlined Display Numerals (Netflix / Kinopoisk style) */
+.top10-card {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  flex: 0 0 auto;
+  width: 214px;
+  padding-left: 44px;
+  cursor: pointer;
+  scroll-snap-align: start;
+  content-visibility: auto;
+  contain-intrinsic-size: auto 260px;
+}
+@media (min-width: 640px) {
+  .top10-card {
+    width: 236px;
+    padding-left: 52px;
+  }
+}
+.top10-rank-num {
+  position: absolute;
+  left: -4px;
+  bottom: 22px;
+  z-index: 1;
+  font-family: 'Outfit', 'Inter', sans-serif;
+  font-weight: 900;
+  font-size: 98px;
+  line-height: 0.78;
+  letter-spacing: -0.07em;
+  color: rgba(255, 255, 255, 0.025);
+  -webkit-text-stroke: 1.75px rgba(255, 255, 255, 0.24);
+  user-select: none;
+  pointer-events: none;
+  transition: -webkit-text-stroke-color 0.22s ease, transform 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.top10-card[data-rank="10"] .top10-rank-num {
+  font-size: 78px;
+  left: -10px;
+}
+.top10-card:hover .top10-rank-num {
+  -webkit-text-stroke-color: rgba(255, 255, 255, 0.52);
+  transform: translate3d(-2px, -3px, 0);
+}
+.top10-poster-box {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  border-radius: 0.95rem;
+  overflow: hidden;
+  background: #111116;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 16px 36px -14px rgba(0, 0, 0, 0.85);
+  transition: transform 0.22s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.2s ease;
+}
+.top10-card:hover .top10-poster-box {
+  transform: translate3d(0, -4px, 0);
+  border-color: rgba(255, 255, 255, 0.26);
+}
+
+/* 4. Specular 1px macOS/Linear top edge highlight on cards & modals */
+.specular-top-edge,
+#playerCinemaBox,
+#catalogToolbar,
+.cw-wide-card {
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1);
+}
+
+/* 5. Fast GPU 60 FPS page transitions (180ms) */
+@keyframes pageViewEnter60fps {
+  from { opacity: 0; transform: translate3d(0, 8px, 0); }
+  to { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+.anim-60fps .page-view.page-entering {
+  animation: pageViewEnter60fps 0.18s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+/* 6. Offscreen rendering skip for shelf cards */
+.shelf-card {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 290px;
 }
 
 /* Reduced motion & GPU Shield hardening */
