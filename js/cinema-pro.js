@@ -55,7 +55,7 @@ function cycleVideoColorFilter() {
 function syncCustomHudVisibility() {
   const hud = document.getElementById('customVideoControls');
   const kodikDock = document.getElementById('kodikCinemaDock');
-  const isExt = state.activeVoiceSource !== 'anilibria';
+  const isExt = !isNativeVideoVoiceSource();
   const activeExt = isExt && typeof getActiveExternalDub === 'function' ? getActiveExternalDub() : null;
   const isKodik = Boolean(isExt && (!activeExt || activeExt.playerType !== 'embed'));
   if (hud) hud.classList.toggle('hidden', isExt);
@@ -305,7 +305,7 @@ function hideKodikTimelineHover() {
 
 function revealCustomHudControls() {
   const hud = document.getElementById('customVideoControls');
-  if (!hud || state.activeVoiceSource !== 'anilibria') return;
+  if (!hud || !isNativeVideoVoiceSource()) return;
   hud.classList.remove('hud-idle');
   clearTimeout(customHudIdleTimer);
   const video = document.getElementById('animeVideoElement');
@@ -341,7 +341,7 @@ function syncCustomHudPlayState() {
 
 function toggleCustomVideoPlay() {
   const video = document.getElementById('animeVideoElement');
-  if (!video || state.activeVoiceSource !== 'anilibria') return;
+  if (!video || !isNativeVideoVoiceSource()) return;
   if (video.paused) {
     video.play().catch(() => {});
     triggerPlayerHud('Воспроизведение');
@@ -353,7 +353,7 @@ function toggleCustomVideoPlay() {
 
 function seekCustomVideoBy(deltaSec) {
   const video = document.getElementById('animeVideoElement');
-  if (!video || state.activeVoiceSource !== 'anilibria') return;
+  if (!video || !isNativeVideoVoiceSource()) return;
   const dur = video.duration || 9999;
   const target = Math.max(0, Math.min(dur, (video.currentTime || 0) + deltaSec));
   video.currentTime = target;
@@ -364,7 +364,7 @@ function seekCustomVideoBy(deltaSec) {
 
 function handleCustomVideoSurfaceClick(e) {
   const video = document.getElementById('animeVideoElement');
-  if (!video || state.activeVoiceSource !== 'anilibria') return;
+  if (!video || !isNativeVideoVoiceSource()) return;
   const hud = document.getElementById('customVideoControls');
   if (hud && hud.contains(e.target)) return;
   revealFullscreenOverlay();
@@ -374,7 +374,7 @@ function handleCustomVideoSurfaceClick(e) {
 
 function handleCustomVideoDoubleClick(e) {
   const video = document.getElementById('animeVideoElement');
-  if (!video || state.activeVoiceSource !== 'anilibria') return;
+  if (!video || !isNativeVideoVoiceSource()) return;
   const rect = video.getBoundingClientRect();
   const relX = (e.clientX - rect.left) / (rect.width || 1);
   if (relX < 0.34) {
@@ -388,7 +388,7 @@ function handleCustomVideoDoubleClick(e) {
 
 function syncCustomHudProgress() {
   const video = document.getElementById('animeVideoElement');
-  if (!video || state.activeVoiceSource !== 'anilibria') return;
+  if (!video || !isNativeVideoVoiceSource()) return;
   const cur = video.currentTime || 0;
   const dur = Number.isFinite(video.duration) && video.duration > 0 ? video.duration : 0;
   const ratio = dur ? Math.max(0, Math.min(1, cur / dur)) : 0;
@@ -442,7 +442,8 @@ function syncTimelineSkipSegments() {
   const legend = document.getElementById('hudTimelineSegmentLegend');
   if (!opBar || !edBar) return;
 
-  const epObj = state.anilibriaEpisodes.find(e => e.ordinal === state.currentEpisode) || state.anilibriaEpisodes[state.currentEpisode - 1];
+  const nativeEps = state.activeVoiceSource === 'animevost' ? state.animevostEpisodes : state.anilibriaEpisodes;
+  const epObj = nativeEps.find(e => e.ordinal === state.currentEpisode) || nativeEps[state.currentEpisode - 1];
   const dur = (video && Number.isFinite(video.duration) && video.duration > 30)
     ? video.duration
     : (Number(epObj?.duration) || 0);
@@ -584,12 +585,12 @@ function syncPiPButtonUI() {
 
 async function toggleVideoPiP() {
   const video = document.getElementById('animeVideoElement');
-  if (!video || state.activeVoiceSource !== 'anilibria') {
-    if (typeof toggleKodikPiP === 'function' && state.activeVoiceSource !== 'anilibria') {
+  if (!video || !isNativeVideoVoiceSource()) {
+    if (typeof toggleKodikPiP === 'function' && !isNativeVideoVoiceSource()) {
       toggleKodikPiP();
       return;
     }
-    showToast('Картинка в картинке доступна для потока AniLibria HLS');
+    showToast('Картинка в картинке доступна для прямых потоков AniLibria / AnimeVost');
     return;
   }
   if (!document.pictureInPictureEnabled) {
@@ -647,7 +648,7 @@ function updateSleepTimerBadge() {
 function triggerSleepFadeAndPause() {
   const video = document.getElementById('animeVideoElement');
   setSleepTimer('off', false);
-  if (state.activeVoiceSource !== 'anilibria') {
+  if (!isNativeVideoVoiceSource()) {
     sendKodikCommand('pause');
     showToast('Таймер сна: воспроизведение остановлено');
     return;
@@ -781,7 +782,7 @@ function applyPendingWatchPartyTarget() {
   if (target.animeId && state.currentAnime?.id !== target.animeId) return;
   if (target.episode && Number(state.currentEpisode) !== Number(target.episode)) return;
 
-  const isExt = state.activeVoiceSource !== 'anilibria';
+  const isExt = !isNativeVideoVoiceSource();
   const video = document.getElementById('animeVideoElement');
   if (!isExt && (!video || video.readyState < 1)) return;
   if (isExt && !state.kodikVideoStarted && target.waitStart) return;
@@ -997,7 +998,7 @@ function updateWatchPartyUI(statusMsg) {
 }
 
 function getWatchPartyPlaybackSnapshot() {
-  const isExt = state.activeVoiceSource !== 'anilibria';
+  const isExt = !isNativeVideoVoiceSource();
   const video = document.getElementById('animeVideoElement');
   return {
     anime: state.currentAnime ? {
@@ -1292,7 +1293,7 @@ function handleIncomingWatchPartyMessage(msg, fromConn) {
     return;
   }
 
-  const isExt = state.activeVoiceSource !== 'anilibria';
+  const isExt = !isNativeVideoVoiceSource();
   const video = document.getElementById('animeVideoElement');
 
   if (isHeartbeat) {
@@ -2344,20 +2345,8 @@ function clearModalAnimeTint() {
   }
 }
 
-function syncCinemaSideWings(anime, epNum) {
-  const epEl = document.getElementById('cinemaWingEpLabel');
-  const fillEl = document.getElementById('cinemaWingProgressFill');
-  const titleEl = document.getElementById('cinemaWingRightTitle');
-  if (!anime) return;
-  const ep = Math.max(1, Number(epNum) || Number(state.currentEpisode) || 1);
-  const total = Math.max(ep, typeof getCurrentTotalEpisodes === 'function' ? getCurrentTotalEpisodes() : (Number(anime.episodes) || ep));
-  const pct = Math.min(100, Math.max(6, Math.round((ep / Math.max(1, total)) * 100)));
-  if (epEl) epEl.textContent = `${String(ep).padStart(2, '0')} / ${String(total).padStart(2, '0')}`;
-  if (fillEl) fillEl.style.height = `${pct}%`;
-  if (titleEl) {
-    const spine = anime.altTitle || anime.title || 'KITSUNE CINEMA';
-    titleEl.textContent = String(spine).slice(0, 34);
-  }
+function syncCinemaSideWings() {
+  // Side decorative wings intentionally removed — clean velvet-dark cinema backdrop only.
 }
 
 // =========================================================================
@@ -2395,7 +2384,7 @@ function playModalOstTrack(key, audioFile, videoFile, mode = 'audio') {
   // Pause main episode video so audio tracks never overlap
   const mainVid = document.getElementById('animeVideoElement');
   if (mainVid && !mainVid.paused) mainVid.pause();
-  if (state.activeVoiceSource !== 'anilibria' && !state.kodikPaused && typeof sendKodikCommand === 'function') {
+  if (!isNativeVideoVoiceSource() && !state.kodikPaused && typeof sendKodikCommand === 'function') {
     sendKodikCommand('pause');
   }
   if (state.radioActive && typeof toggleLofiRadio === 'function') toggleLofiRadio();
@@ -3867,8 +3856,8 @@ function toggleNightAudioMode(forceVal) {
   persistSiteSettings();
   syncNightAudioUI();
 
-  if (state.activeVoiceSource !== 'anilibria' && next) {
-    showToast('Ночной звук сохранён (компрессия работает на потоках AniLibria HLS)');
+  if (!isNativeVideoVoiceSource() && next) {
+    showToast('Ночной звук сохранён (компрессия работает на прямых потоках AniLibria / AnimeVost)');
     return;
   }
   if (next || nightAudioGraph.ctx) {
@@ -3891,6 +3880,13 @@ function pinCurrentVoiceAsDefault() {
     const sel = document.getElementById('settingPreferredVoice');
     if (sel) sel.value = 'anilibria';
     showToast('AniLibria HLS закреплена как озвучка по умолчанию');
+    return;
+  }
+  if (state.activeVoiceSource === 'animevost') {
+    updatePlayerPreference('preferredVoice', 'animevost');
+    const sel = document.getElementById('settingPreferredVoice');
+    if (sel) sel.value = 'animevost';
+    showToast('AnimeVost HD (без рекламы) закреплена как озвучка по умолчанию');
     return;
   }
   const activeExt = typeof getActiveExternalDub === 'function' ? getActiveExternalDub() : null;
@@ -3916,8 +3912,8 @@ function pinCurrentVoiceAsDefault() {
 // --- 18C. CLEAN VIDEO FRAME SCREENSHOT (PNG) ---
 function captureCleanVideoScreenshot() {
   const video = document.getElementById('animeVideoElement');
-  if (!video || state.activeVoiceSource !== 'anilibria') {
-    showToast('Чистый скриншот кадра доступен в плеере AniLibria HLS');
+  if (!video || !isNativeVideoVoiceSource()) {
+    showToast('Чистый скриншот кадра доступен в прямых плеерах AniLibria / AnimeVost');
     return;
   }
   if (!video.videoWidth || !video.videoHeight) {
@@ -3955,7 +3951,7 @@ function captureCleanVideoScreenshot() {
 
 // --- 18D. TIMESTAMP MOMENT BOOKMARKS (SAVE, JUMP, SHARE TO CHAT/DM) ---
 function getActivePlayerCurrentSeconds() {
-  if (state.activeVoiceSource === 'anilibria') {
+  if (isNativeVideoVoiceSource()) {
     const v = document.getElementById('animeVideoElement');
     return Math.max(0, Math.floor(v?.currentTime || 0));
   }
@@ -4043,7 +4039,7 @@ function jumpToMomentBookmark(ep, sec) {
   const targetSec = Math.max(0, Number(sec) || 0);
   if (Number(state.currentEpisode) !== targetEp) {
     selectEpisode(targetEp, targetSec, false);
-  } else if (state.activeVoiceSource === 'anilibria') {
+  } else if (isNativeVideoVoiceSource()) {
     const v = document.getElementById('animeVideoElement');
     if (v) {
       v.currentTime = targetSec;
