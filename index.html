@@ -8,7 +8,7 @@
   <link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32.png?v=2026.8" />
   <link rel="shortcut icon" href="favicon.ico?v=2026.8" />
   <link rel="apple-touch-icon" sizes="180x180" href="assets/apple-touch-icon.png?v=2026.8" />
-  <link rel="manifest" href="manifest.webmanifest?v=2026.27" />
+  <link rel="manifest" href="manifest.webmanifest?v=2026.28" />
   <meta name="theme-color" content="#09090b" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
@@ -56,8 +56,7 @@
     };
   </script>
 
-  <link rel="preconnect" href="https://api.animevost.org" crossorigin />
-  <link rel="stylesheet" href="css/styles.css?v=2026.27" />
+  <link rel="stylesheet" href="css/styles.css?v=2026.28" />
 </head>
 <body class="min-h-screen flex flex-col font-sans selection:bg-brand-500 selection:text-white anim-60fps pb-20 lg:pb-0">
 
@@ -1117,8 +1116,7 @@
                 <div class="text-xs text-zinc-400">Автовыбор в кинозале</div>
               </div>
               <select id="settingPreferredVoice" onchange="updatePlayerPreference('preferredVoice', this.value)" class="bg-dark-800 border border-white/15 rounded-lg px-2.5 py-1.5 text-xs font-bold text-white outline-none cursor-pointer">
-                <option value="anilibria">AniLibria (HLS · Без рекламы)</option>
-                <option value="animevost">AnimeVost (HD · Без рекламы)</option>
+                <option value="anilibria">AniLibria (HLS)</option>
                 <option value="anidub">AniDUB</option>
                 <option value="shiza">SHIZA Project</option>
                 <option value="dreamcast">Dream Cast</option>
@@ -2291,12 +2289,6 @@
             ><span id="voiceBtnAniLibriaLabel">AniLibria · HLS</span></button>
             <button
               type="button"
-              id="voiceBtn-animevost"
-              onclick="selectVoiceover('animevost'); this.blur();"
-              class="hidden px-3.5 py-1.5 rounded-xl bg-dark-800 hover:bg-emerald-500/20 border border-white/15 hover:border-emerald-400/50 text-white text-xs font-semibold transition-colors cursor-pointer"
-            ><span id="voiceBtnAnimeVostLabel">AnimeVost · Без рекламы</span></button>
-            <button
-              type="button"
               id="voiceBtn-anidub"
               onclick="selectAniDubVoiceover(); this.blur();"
               disabled
@@ -2802,7 +2794,7 @@
       <div class="flex items-center gap-2.5">
         <span class="font-display font-black text-white tracking-tight">KITSUNE // ANIME</span>
         <span class="text-zinc-600">·</span>
-        <span>Полная база 15 000+ аниме · AniLibria HLS · AnimeVost HD (Без рекламы) · AniDUB · AniSkip · Shikimori</span>
+        <span>Полная база 15 000+ аниме · AniLibria HLS · AniDUB · Kodik · AniSkip · Shikimori</span>
       </div>
       <div class="flex items-center gap-5">
         <button type="button" onclick="navigateTo('home')" class="hover:text-white transition-colors cursor-pointer">Каталог</button>
@@ -2813,8 +2805,8 @@
     </div>
   </footer>
 
-  <script src="js/themes.js?v=2026.27"></script>
-  <script src="js/app.js?v=2026.27"></script>
-  <script src="js/cinema-pro.js?v=2026.27"></script>
+  <script src="js/themes.js?v=2026.28"></script>
+  <script src="js/app.js?v=2026.28"></script>
+  <script src="js/cinema-pro.js?v=2026.28"></script>
 </body>
 </html>

@@ -442,8 +442,7 @@ function syncTimelineSkipSegments() {
   const legend = document.getElementById('hudTimelineSegmentLegend');
   if (!opBar || !edBar) return;
 
-  const nativeEps = state.activeVoiceSource === 'animevost' ? state.animevostEpisodes : state.anilibriaEpisodes;
-  const epObj = nativeEps.find(e => e.ordinal === state.currentEpisode) || nativeEps[state.currentEpisode - 1];
+  const epObj = state.anilibriaEpisodes.find(e => e.ordinal === state.currentEpisode) || state.anilibriaEpisodes[state.currentEpisode - 1];
   const dur = (video && Number.isFinite(video.duration) && video.duration > 30)
     ? video.duration
     : (Number(epObj?.duration) || 0);
@@ -590,7 +589,7 @@ async function toggleVideoPiP() {
       toggleKodikPiP();
       return;
     }
-    showToast('Картинка в картинке доступна для прямых потоков AniLibria / AnimeVost');
+    showToast('Картинка в картинке доступна для потока AniLibria HLS');
     return;
   }
   if (!document.pictureInPictureEnabled) {
@@ -3857,7 +3856,7 @@ function toggleNightAudioMode(forceVal) {
   syncNightAudioUI();
 
   if (!isNativeVideoVoiceSource() && next) {
-    showToast('Ночной звук сохранён (компрессия работает на прямых потоках AniLibria / AnimeVost)');
+    showToast('Ночной звук сохранён (компрессия работает на потоках AniLibria HLS)');
     return;
   }
   if (next || nightAudioGraph.ctx) {
@@ -3880,13 +3879,6 @@ function pinCurrentVoiceAsDefault() {
     const sel = document.getElementById('settingPreferredVoice');
     if (sel) sel.value = 'anilibria';
     showToast('AniLibria HLS закреплена как озвучка по умолчанию');
-    return;
-  }
-  if (state.activeVoiceSource === 'animevost') {
-    updatePlayerPreference('preferredVoice', 'animevost');
-    const sel = document.getElementById('settingPreferredVoice');
-    if (sel) sel.value = 'animevost';
-    showToast('AnimeVost HD (без рекламы) закреплена как озвучка по умолчанию');
     return;
   }
   const activeExt = typeof getActiveExternalDub === 'function' ? getActiveExternalDub() : null;
@@ -3913,7 +3905,7 @@ function pinCurrentVoiceAsDefault() {
 function captureCleanVideoScreenshot() {
   const video = document.getElementById('animeVideoElement');
   if (!video || !isNativeVideoVoiceSource()) {
-    showToast('Чистый скриншот кадра доступен в прямых плеерах AniLibria / AnimeVost');
+    showToast('Чистый скриншот кадра доступен в плеере AniLibria HLS');
     return;
   }
   if (!video.videoWidth || !video.videoHeight) {
