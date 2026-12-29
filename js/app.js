@@ -7007,37 +7007,54 @@ function renderTierListPage() {
   if (!rowsEl || !poolEl) return;
 
   const tiers = [
-    { key: 'S', label: 'S — Шедевры', color: 'bg-rose-600' },
-    { key: 'A', label: 'A — Топ', color: 'bg-amber-500 text-zinc-950' },
-    { key: 'B', label: 'B — Хорошо', color: 'bg-emerald-600' },
-    { key: 'C', label: 'C — Средне', color: 'bg-sky-600' }
+    { key: 'S', sub: 'Шедевры', accent: '#f43f5e', textCls: 'text-rose-400', glow: 'rgba(244, 63, 94, 0.14)', pillCls: 'hover:bg-rose-500/80' },
+    { key: 'A', sub: 'Топ', accent: '#f59e0b', textCls: 'text-amber-300', glow: 'rgba(245, 158, 11, 0.14)', pillCls: 'hover:bg-amber-500/80 hover:text-zinc-950' },
+    { key: 'B', sub: 'Хорошо', accent: '#10b981', textCls: 'text-emerald-400', glow: 'rgba(16, 185, 129, 0.14)', pillCls: 'hover:bg-emerald-500/80 hover:text-zinc-950' },
+    { key: 'C', sub: 'Средне', accent: '#38bdf8', textCls: 'text-sky-400', glow: 'rgba(56, 189, 248, 0.14)', pillCls: 'hover:bg-sky-500/80 hover:text-zinc-950' }
   ];
 
   const assignedIds = new Set();
   Object.values(state.tierList).forEach(arr => (arr || []).forEach(a => { registerAnime(a); assignedIds.add(a.id); }));
 
+  const totalPill = document.getElementById('tierTotalCountPill');
+  if (totalPill) {
+    const sCnt = (state.tierList.S || []).length;
+    totalPill.textContent = sCnt > 0 ? `Оценено: ${assignedIds.size} · S-ранг: ${sCnt}` : `Оценено: ${assignedIds.size}`;
+  }
+
   rowsEl.innerHTML = tiers.map(t => {
     const items = state.tierList[t.key] || [];
     return `
-      <div class="flex flex-col sm:flex-row bg-dark-900 border border-white/10 rounded-2xl overflow-hidden">
-        <div class="${t.color} sm:w-36 p-3.5 flex items-center justify-center text-center font-display font-black text-sm text-white shrink-0">
-          ${t.label}
+      <div class="tier-row-obsidian flex flex-col sm:flex-row bg-[#0d0d13] border border-white/[0.09] rounded-2xl overflow-hidden">
+        <div
+          class="relative sm:w-36 px-4 py-3.5 sm:py-4 flex sm:flex-col items-center justify-between sm:justify-center gap-1 border-b sm:border-b-0 sm:border-r border-white/[0.07] shrink-0 select-none"
+          style="background: radial-gradient(circle at 20% 50%, ${t.glow}, transparent 75%), #111118"
+        >
+          <span class="absolute left-0 top-0 bottom-0 w-[3px]" style="background:${t.accent}"></span>
+          <div class="flex sm:flex-col items-baseline sm:items-center gap-2 sm:gap-0.5">
+            <span class="font-display font-black text-2xl sm:text-3xl leading-none tracking-tight ${t.textCls}">${t.key}</span>
+            <span class="text-[10px] font-mono uppercase tracking-[0.14em] text-zinc-400 font-semibold">${t.sub}</span>
+          </div>
+          <span class="sm:mt-1.5 px-2 py-0.5 rounded-full bg-white/[0.06] border border-white/[0.08] text-[10px] font-mono text-zinc-300 tabular-nums">${items.length}</span>
         </div>
         <div
           ondragover="handleTierDragOver(event)"
           ondragleave="handleTierDragLeave(event)"
           ondrop="handleTierDrop(event, '${t.key}')"
-          class="tier-drop-zone flex-1 p-3 flex flex-wrap gap-2.5 min-h-[104px] transition-colors"
+          class="tier-drop-zone flex-1 p-3 flex flex-wrap items-center gap-2.5 min-h-[112px] transition-colors"
         >
           ${items.length ? items.map(a => {
             const safeId = escapeHtml(a.id);
+            const title = escapeHtml(getAnimeDisplayTitle(a));
             return `
-              <div draggable="true" ondragstart="handleTierDragStart(event, '${safeId}')" class="relative group w-16 sm:w-20 rounded-xl overflow-hidden border border-white/15 cursor-grab active:cursor-grabbing">
-                <img src="${escapeHtml(a.poster)}" onerror="this.src='${POSTER_FALLBACK_SVG}'" title="${escapeHtml(getAnimeDisplayTitle(a))}" alt="" class="w-full aspect-[2/3] object-cover" />
-                <button type="button" onclick="removeFromTier('${t.key}', '${safeId}')" class="absolute top-1 right-1 w-5 h-5 rounded-md bg-black/85 text-white text-xs flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer">✕</button>
+              <div draggable="true" ondragstart="handleTierDragStart(event, '${safeId}')" class="relative group w-[72px] sm:w-[82px] rounded-xl overflow-hidden border border-white/15 hover:border-white/35 bg-dark-900 cursor-grab active:cursor-grabbing transition-transform hover:-translate-y-0.5">
+                <img src="${escapeHtml(a.poster)}" onerror="this.src='${POSTER_FALLBACK_SVG}'" title="${title}" alt="${title}" loading="lazy" decoding="async" class="w-full aspect-[2/3] object-cover block" />
+                <div class="pointer-events-none absolute inset-x-0 bottom-0 h-10 bg-gradient-to-t from-black/90 to-transparent"></div>
+                <div class="pointer-events-none absolute bottom-1 inset-x-1.5 text-[9.5px] font-bold text-white/95 truncate">${title}</div>
+                <button type="button" onclick="removeFromTier('${t.key}', '${safeId}')" aria-label="Убрать" class="absolute top-1 right-1 w-5 h-5 rounded-md bg-black/85 hover:bg-rose-600 text-white text-[11px] flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer">✕</button>
               </div>
             `;
-          }).join('') : `<div class="text-xs text-zinc-500 self-center px-2">Перетащи карточку сюда или выбери ранг снизу</div>`}
+          }).join('') : `<div class="text-xs text-zinc-500 px-3">Перетащи постер сюда или нажми <span class="font-mono font-bold ${t.textCls}">${t.key}</span> на карточке снизу</div>`}
         </div>
       </div>
     `;
@@ -7056,16 +7073,21 @@ function renderTierListPage() {
 
   poolEl.innerHTML = uniquePool.slice(0, 28).map(a => {
     const safeId = escapeHtml(a.id);
+    const title = escapeHtml(getAnimeDisplayTitle(a));
     return `
-      <div draggable="true" ondragstart="handleTierDragStart(event, '${safeId}')" class="bg-dark-800 border border-white/10 rounded-xl overflow-hidden flex flex-col cursor-grab active:cursor-grabbing">
-        <img src="${escapeHtml(a.poster)}" onerror="this.src='${POSTER_FALLBACK_SVG}'" alt="" class="w-full aspect-[2/3] object-cover" />
-        <div class="p-2 space-y-1.5 flex-1 flex flex-col justify-between">
-          <div class="text-[11px] font-bold text-white line-clamp-2">${escapeHtml(getAnimeDisplayTitle(a))}</div>
-          <div class="grid grid-cols-4 gap-1">
-            ${['S', 'A', 'B', 'C'].map(rank => `
-              <button type="button" onclick="assignToTierById('${rank}', '${safeId}')" class="py-1 rounded bg-white/10 hover:bg-brand-600 text-[10px] font-bold text-white cursor-pointer">${rank}</button>
+      <div draggable="true" ondragstart="handleTierDragStart(event, '${safeId}')" class="tier-pool-card group rounded-2xl overflow-hidden bg-[#121218] border border-white/[0.08] hover:border-white/25 flex flex-col cursor-grab active:cursor-grabbing transition-colors">
+        <div class="relative aspect-[2/3] bg-dark-900 overflow-hidden">
+          <img src="${escapeHtml(a.poster)}" onerror="this.src='${POSTER_FALLBACK_SVG}'" alt="${title}" loading="lazy" decoding="async" class="w-full h-full object-cover block" />
+          <div class="pointer-events-none absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-black/95 via-black/45 to-transparent"></div>
+          ${a.rating ? `<span class="absolute top-1.5 right-1.5 px-1.5 py-0.5 rounded-md bg-black/80 text-amber-300 text-[10px] font-mono font-bold tabular-nums">★ ${escapeHtml(a.rating)}</span>` : ''}
+          <div class="absolute inset-x-1.5 bottom-1.5 grid grid-cols-4 gap-1">
+            ${tiers.map(t => `
+              <button type="button" onclick="assignToTierById('${t.key}', '${safeId}')" class="py-1 rounded-lg bg-black/75 border border-white/15 ${t.pillCls} text-[10px] font-mono font-black text-white transition-colors cursor-pointer">${t.key}</button>
             `).join('')}
           </div>
+        </div>
+        <div class="px-2.5 py-2">
+          <div class="text-[11px] font-display font-bold text-zinc-200 group-hover:text-white line-clamp-1">${title}</div>
         </div>
       </div>
     `;

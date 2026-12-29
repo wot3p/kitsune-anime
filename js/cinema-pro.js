@@ -5057,33 +5057,71 @@ function deleteEpisodeComment(commentId) {
 // --- 19A. PWA REGISTRATION & INSTALL PROMPT ---
 let deferredPwaInstallPrompt = null;
 
+function isRunningAsInstalledPwa() {
+  try {
+    return window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+  } catch (e) {
+    return false;
+  }
+}
+
+function syncPwaInstallButtonsUI() {
+  const installed = isRunningAsInstalledPwa();
+  const menuBtn = document.getElementById('pwaInstallMenuBtn');
+  const menuLbl = document.getElementById('pwaInstallMenuLabel');
+  const setBtn = document.getElementById('settingsPwaInstallBtn');
+  const setLbl = document.getElementById('settingsPwaInstallLabel');
+  if (installed) {
+    if (menuLbl) menuLbl.textContent = 'Приложение установлено ✓';
+    if (setLbl) setLbl.textContent = 'Установлено ✓';
+    if (menuBtn) menuBtn.classList.add('opacity-75');
+    if (setBtn) setBtn.classList.add('opacity-75');
+  } else {
+    if (menuLbl) menuLbl.textContent = 'Установить как приложение';
+    if (setLbl) setLbl.textContent = 'Скачать приложение';
+    if (menuBtn) menuBtn.classList.remove('opacity-75', 'hidden');
+    if (setBtn) setBtn.classList.remove('opacity-75', 'hidden');
+  }
+}
+
 window.addEventListener('beforeinstallprompt', (e) => {
   e.preventDefault();
   deferredPwaInstallPrompt = e;
-  document.getElementById('pwaInstallMenuBtn')?.classList.remove('hidden');
+  syncPwaInstallButtonsUI();
 });
 
 window.addEventListener('appinstalled', () => {
   deferredPwaInstallPrompt = null;
-  document.getElementById('pwaInstallMenuBtn')?.classList.add('hidden');
+  syncPwaInstallButtonsUI();
   showToast('KITSUNE // ANIME установлено как приложение!');
 });
 
 async function triggerPwaAppInstall() {
   if (typeof closeHeaderMiniMenu === 'function') closeHeaderMiniMenu();
+  if (isRunningAsInstalledPwa()) {
+    showToast('KITSUNE уже запущено как приложение ✓');
+    return;
+  }
   if (!deferredPwaInstallPrompt) {
-    showToast('Нажми значок установки в адресной строке браузера');
+    const isIos = /iphone|ipad|ipod/i.test(navigator.userAgent || '');
+    if (isIos) {
+      showToast('На iPhone: нажми «Поделиться» (↑) в Safari → «На экран „Домой“»');
+    } else {
+      showToast('Нажми значок установки (⊕) в правой части адресной строки браузера');
+    }
     return;
   }
   try {
     deferredPwaInstallPrompt.prompt();
     const res = await deferredPwaInstallPrompt.userChoice;
     if (res?.outcome === 'accepted') {
-      document.getElementById('pwaInstallMenuBtn')?.classList.add('hidden');
+      syncPwaInstallButtonsUI();
     }
     deferredPwaInstallPrompt = null;
   } catch (e) {}
 }
+
+window.addEventListener('DOMContentLoaded', syncPwaInstallButtonsUI);
 
 window.addEventListener('load', () => {
   if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === '127.0.0.1' || location.hostname === 'localhost')) {

@@ -8,7 +8,7 @@
   <link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32.png?v=2026.8" />
   <link rel="shortcut icon" href="favicon.ico?v=2026.8" />
   <link rel="apple-touch-icon" sizes="180x180" href="assets/apple-touch-icon.png?v=2026.8" />
-  <link rel="manifest" href="manifest.webmanifest?v=2026.35" />
+  <link rel="manifest" href="manifest.webmanifest?v=2026.36" />
   <meta name="theme-color" content="#09090b" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
@@ -58,7 +58,7 @@
     };
   </script>
 
-  <link rel="stylesheet" href="css/styles.css?v=2026.35" />
+  <link rel="stylesheet" href="css/styles.css?v=2026.36" />
 </head>
 <body class="min-h-screen flex flex-col font-sans selection:bg-brand-500 selection:text-white anim-60fps pb-20 lg:pb-0">
 
@@ -431,8 +431,8 @@
               <span>Вечерний кинобилет</span>
               <span class="text-zinc-400">→</span>
             </button>
-            <button type="button" id="pwaInstallMenuBtn" onclick="triggerPwaAppInstall()" class="hidden w-full flex items-center justify-between px-3 py-2 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-400/30 text-left text-xs font-bold text-emerald-200 cursor-pointer">
-              <span>Установить как приложение</span>
+            <button type="button" id="pwaInstallMenuBtn" onclick="triggerPwaAppInstall()" class="w-full flex items-center justify-between px-3 py-2 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-400/30 text-left text-xs font-bold text-emerald-200 cursor-pointer">
+              <span id="pwaInstallMenuLabel">Установить как приложение</span>
               <span>↓</span>
             </button>
           </div>
@@ -826,29 +826,38 @@
 
   <!-- СТРАНИЦА 2: ТИР-ЛИСТ (DRAG & DROP + PNG ЭКСПОРТ) -->
   <section id="page-tierlist" class="page-view hidden relative z-10 flex-1 max-w-[92rem] w-full mx-auto px-4 sm:px-6 py-6 space-y-6">
-    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-dark-900 border border-white/10 rounded-3xl p-6">
-      <div>
-        <h2 class="font-display font-black text-2xl text-white tracking-[-0.02em]">Персональный Тир-лист</h2>
-        <p class="text-sm text-zinc-400 mt-1">Перетаскивай карточки между рангами S / A / B / C или назначай ранг в один клик. Релизы S-ранга получают печать 「神」 в каталоге.</p>
-      </div>
-      <div class="flex flex-wrap items-center gap-2">
-        <button type="button" onclick="exportTierListPng()" class="px-4 py-2 rounded-xl bg-brand-600 hover:bg-brand-500 text-white text-xs font-bold transition-colors cursor-pointer">
-          Скачать PNG
-        </button>
-        <button type="button" onclick="copyTierListSummary()" class="px-4 py-2 rounded-xl bg-white/[0.08] hover:bg-white/[0.14] text-xs font-semibold text-zinc-100 cursor-pointer">
-          Скопировать текст
-        </button>
-        <button type="button" onclick="resetTierList()" class="px-4 py-2 rounded-xl bg-white/[0.05] hover:bg-rose-500/20 text-xs font-semibold text-zinc-300 hover:text-rose-300 cursor-pointer">
-          Сбросить
-        </button>
+    <div class="bg-dark-900 border border-white/10 rounded-3xl overflow-hidden specular-top-edge">
+      <div class="p-6 sm:p-7 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+        <div class="space-y-1.5">
+          <div class="flex flex-wrap items-center gap-2.5">
+            <span class="text-[11px] font-mono uppercase tracking-[0.14em] text-brand-400 font-bold">Личный рейтинг · S / A / B / C</span>
+            <span id="tierTotalCountPill" class="px-2.5 py-0.5 rounded-full bg-white/[0.06] border border-white/10 text-[11px] font-mono font-semibold text-zinc-300 tabular-nums">Оценено: 0</span>
+          </div>
+          <h2 class="font-display font-black text-2xl sm:text-3xl text-white tracking-[-0.025em]">Персональный Тир-лист</h2>
+          <p class="text-xs sm:text-sm text-zinc-400 max-w-2xl">Перетаскивай постеры между рангами или назначай ранг в один клик. Тайтлы S-ранга получают золотую печать 「神」 в каталоге.</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2 shrink-0">
+          <button type="button" onclick="exportTierListPng()" class="px-4 py-2 rounded-xl bg-brand-600 hover:bg-brand-500 text-white text-xs font-bold transition-colors cursor-pointer">
+            Скачать PNG
+          </button>
+          <button type="button" onclick="copyTierListSummary()" class="px-4 py-2 rounded-xl bg-white/[0.07] hover:bg-white/[0.13] border border-white/10 text-xs font-semibold text-zinc-100 transition-colors cursor-pointer">
+            Скопировать текст
+          </button>
+          <button type="button" onclick="resetTierList()" class="px-3.5 py-2 rounded-xl bg-white/[0.04] hover:bg-rose-500/20 border border-white/[0.08] text-xs font-semibold text-zinc-300 hover:text-rose-300 transition-colors cursor-pointer">
+            Сбросить
+          </button>
+        </div>
       </div>
     </div>
 
-    <div id="tierRowsContainer" class="space-y-3"></div>
+    <div id="tierRowsContainer" class="space-y-2.5"></div>
 
-    <div class="bg-dark-900 border border-white/10 rounded-3xl p-6 space-y-4">
+    <div class="bg-dark-900 border border-white/10 rounded-3xl p-5 sm:p-6 space-y-4">
       <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <h3 class="font-display font-bold text-base text-white">Выбрать аниме из полной базы</h3>
+        <div>
+          <h3 class="font-display font-bold text-base text-white">Добавить тайтлы в Тир-лист</h3>
+          <p class="text-xs text-zinc-400 mt-0.5">Нажми S / A / B / C на постере или перетащи его в нужный ранг выше</p>
+        </div>
         <input
           type="search"
           id="tierSearchInput"
@@ -1012,13 +1021,20 @@
 
   <!-- СТРАНИЦА 5: СТУДИЯ ДИЗАЙНА, ПЛЕЕРА И АТМОСФЕРЫ -->
   <section id="page-settings" class="page-view hidden relative z-10 flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-6 space-y-6">
-    <div class="bg-dark-900 border border-white/10 rounded-3xl p-6 sm:p-8 space-y-6">
-      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-white/10 pb-5">
-        <div>
-          <h2 class="font-display font-black text-2xl text-white tracking-[-0.02em]">Студия дизайна, плеера и атмосферы</h2>
-          <p class="text-sm text-zinc-400 mt-1">Переключай миры оформления, настраивай плеер, авто-скип опенингов, сетку каталога и живое интернет-радио.</p>
+    <div class="bg-dark-900 border border-white/10 rounded-3xl p-6 sm:p-8 space-y-6 specular-top-edge">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-white/[0.08] pb-5">
+        <div class="space-y-1">
+          <div class="text-[11px] font-mono uppercase tracking-[0.14em] text-brand-400 font-bold">Персонализация · KITSUNE Studio</div>
+          <h2 class="font-display font-black text-2xl sm:text-3xl text-white tracking-[-0.025em]">Студия дизайна, плеера и атмосферы</h2>
+          <p class="text-xs sm:text-sm text-zinc-400">Переключай миры оформления, настраивай плеер, авто-скип опенингов, сетку каталога и живое интернет-радио.</p>
         </div>
-        <button type="button" onclick="navigateTo('home')" class="px-4 py-2 rounded-xl bg-dark-800 hover:bg-dark-700 border border-white/10 text-xs font-semibold text-zinc-200 cursor-pointer self-start sm:self-center">← В каталог</button>
+        <div class="flex flex-wrap items-center gap-2 self-start sm:self-center shrink-0">
+          <button type="button" id="settingsPwaInstallBtn" onclick="triggerPwaAppInstall()" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-400/35 text-xs font-bold text-emerald-200 transition-colors cursor-pointer">
+            <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+            <span id="settingsPwaInstallLabel">Скачать приложение</span>
+          </button>
+          <button type="button" onclick="navigateTo('home')" class="px-4 py-2 rounded-xl bg-white/[0.07] hover:bg-white/[0.13] border border-white/12 text-xs font-semibold text-white transition-colors cursor-pointer">← В каталог</button>
+        </div>
       </div>
 
       <!-- 3 вкладки студии -->
@@ -1160,114 +1176,126 @@
 
       <!-- ТАБ 2: МАКЕТ И НАСТРОЙКИ ПЛЕЕРА -->
       <div id="settingsTabContent-layout" class="hidden space-y-6">
-        <!-- Настройки видеоплеера -->
-        <div class="p-5 rounded-2xl bg-dark-800/80 border border-white/10 space-y-4">
-          <div>
-            <h3 class="font-display font-bold text-base text-white">Поведение видеоплеера и скип опенингов</h3>
-            <p class="text-xs text-zinc-400">Настройки сохраняются в твой профиль и сразу применяются в кинозале.</p>
+        <!-- Настройки видеоплеера (чистые сгруппированные панели в стиле macOS / Apple TV) -->
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          <!-- Группа 1: Основные параметры -->
+          <div class="rounded-2xl bg-[#0d0d13] border border-white/[0.09] overflow-hidden">
+            <div class="px-5 py-3.5 border-b border-white/[0.07] bg-white/[0.015]">
+              <div class="text-[10px] font-mono uppercase tracking-[0.14em] text-zinc-500 font-bold">Кинозал</div>
+              <h3 class="font-display font-bold text-sm text-white mt-0.5">Основные параметры плеера</h3>
+            </div>
+            <div class="divide-y divide-white/[0.06]">
+              <div class="px-5 py-3.5 flex items-center justify-between gap-3">
+                <div class="min-w-0">
+                  <div class="text-xs font-semibold text-white">Озвучка по умолчанию</div>
+                  <div class="text-[11px] text-zinc-400">Автовыбор студии при запуске серии</div>
+                </div>
+                <select id="settingPreferredVoice" onchange="updatePlayerPreference('preferredVoice', this.value)" class="bg-[#161720] hover:bg-[#1d1f2b] border border-white/12 rounded-xl px-3 py-1.5 text-xs font-semibold text-white outline-none cursor-pointer shrink-0">
+                  <option value="anilibria">AniLibria (HLS)</option>
+                  <option value="anidub">AniDUB</option>
+                  <option value="shiza">SHIZA Project</option>
+                  <option value="dreamcast">Dream Cast</option>
+                  <option value="studioband">Студийная Банда</option>
+                  <option value="anistar">AniStar</option>
+                  <option value="subtitles">Субтитры</option>
+                </select>
+              </div>
+
+              <div class="px-5 py-3.5 flex items-center justify-between gap-3">
+                <div class="min-w-0">
+                  <div class="text-xs font-semibold text-white">Качество по умолчанию</div>
+                  <div class="text-[11px] text-zinc-400">Поток AniLibria HLS и GPU-режимы</div>
+                </div>
+                <select id="settingDefaultQuality" onchange="updatePlayerPreference('defaultQuality', this.value)" class="bg-[#161720] hover:bg-[#1d1f2b] border border-white/12 rounded-xl px-3 py-1.5 text-xs font-semibold text-white outline-none cursor-pointer shrink-0">
+                  <option value="4k_hdr">1080p · HDR Кино (GPU)</option>
+                  <option value="4k_ai">1080p · Сглаживание+ (GPU)</option>
+                  <option value="1440_ai">1080p · Чёткий (GPU)</option>
+                  <option value="1080">1080p (Full HD)</option>
+                  <option value="720">720p (HD)</option>
+                  <option value="480">480p (SD)</option>
+                </select>
+              </div>
+
+              <div class="px-5 py-3.5 flex items-center justify-between gap-3">
+                <div class="min-w-0">
+                  <div class="text-xs font-semibold text-white">Шаг перемотки</div>
+                  <div class="text-[11px] text-zinc-400">Клавиши ← / → и двойной тап</div>
+                </div>
+                <select id="settingSeekStep" onchange="updatePlayerPreference('seekStep', Number(this.value))" class="bg-[#161720] hover:bg-[#1d1f2b] border border-white/12 rounded-xl px-3 py-1.5 text-xs font-semibold text-white outline-none cursor-pointer shrink-0">
+                  <option value="5">5 сек</option>
+                  <option value="10">10 сек</option>
+                  <option value="15">15 сек</option>
+                </select>
+              </div>
+
+              <div class="px-5 py-3.5 flex items-center justify-between gap-3">
+                <div class="min-w-0">
+                  <div class="text-xs font-semibold text-white">Язык названий</div>
+                  <div class="text-[11px] text-zinc-400">Отображение в каталоге и кинозале</div>
+                </div>
+                <select id="settingLang" onchange="setTitleLanguage(this.value)" class="bg-[#161720] hover:bg-[#1d1f2b] border border-white/12 rounded-xl px-3 py-1.5 text-xs font-semibold text-white outline-none cursor-pointer shrink-0">
+                  <option value="ru">Русский</option>
+                  <option value="en">English / Romaji</option>
+                </select>
+              </div>
+            </div>
           </div>
-          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
-            <div class="p-3.5 rounded-xl bg-dark-900 border border-white/10 flex items-center justify-between gap-3">
-              <div>
-                <div class="text-xs font-bold text-white">Озвучка по умолчанию</div>
-                <div class="text-xs text-zinc-400">Автовыбор в кинозале</div>
-              </div>
-              <select id="settingPreferredVoice" onchange="updatePlayerPreference('preferredVoice', this.value)" class="bg-dark-800 border border-white/15 rounded-lg px-2.5 py-1.5 text-xs font-bold text-white outline-none cursor-pointer">
-                <option value="anilibria">AniLibria (HLS)</option>
-                <option value="anidub">AniDUB</option>
-                <option value="shiza">SHIZA Project</option>
-                <option value="dreamcast">Dream Cast</option>
-                <option value="studioband">Студийная Банда</option>
-                <option value="anistar">AniStar</option>
-                <option value="subtitles">Субтитры</option>
-              </select>
+
+          <!-- Группа 2: Автоматизация и тумблеры просмотра -->
+          <div class="rounded-2xl bg-[#0d0d13] border border-white/[0.09] overflow-hidden">
+            <div class="px-5 py-3.5 border-b border-white/[0.07] bg-white/[0.015]">
+              <div class="text-[10px] font-mono uppercase tracking-[0.14em] text-zinc-500 font-bold">Автоматизация</div>
+              <h3 class="font-display font-bold text-sm text-white mt-0.5">Скип опенингов, свет и звук</h3>
             </div>
+            <div class="divide-y divide-white/[0.06]">
+              <label class="px-5 py-3 flex items-center justify-between gap-3 hover:bg-white/[0.02] transition-colors cursor-pointer">
+                <div class="min-w-0">
+                  <div class="text-xs font-semibold text-white">Авто-скип опенинга</div>
+                  <div class="text-[11px] text-zinc-400">По точным меткам AniLibria / AniSkip</div>
+                </div>
+                <input type="checkbox" id="settingAutoSkipOp" onchange="updatePlayerPreference('autoSkipOp', this.checked)" class="kitsune-switch shrink-0" />
+              </label>
 
-            <div class="p-3.5 rounded-xl bg-dark-900 border border-white/10 flex items-center justify-between gap-3">
-              <div>
-                <div class="text-xs font-bold text-white">Качество по умолчанию</div>
-                <div class="text-xs text-zinc-400">Поток AniLibria HLS</div>
-              </div>
-              <select id="settingDefaultQuality" onchange="updatePlayerPreference('defaultQuality', this.value)" class="bg-dark-800 border border-white/15 rounded-lg px-2.5 py-1.5 text-xs font-bold text-white outline-none cursor-pointer">
-                <option value="4k_hdr">1080p · HDR Кино (GPU)</option>
-                <option value="4k_ai">1080p · Сглаживание+ (GPU)</option>
-                <option value="1440_ai">1080p · Чёткий (GPU)</option>
-                <option value="1080">1080p (Full HD)</option>
-                <option value="720">720p (HD)</option>
-                <option value="480">480p (SD)</option>
-              </select>
+              <label class="px-5 py-3 flex items-center justify-between gap-3 hover:bg-white/[0.02] transition-colors cursor-pointer">
+                <div class="min-w-0">
+                  <div class="text-xs font-semibold text-white">Авто-переход на след. серию</div>
+                  <div class="text-[11px] text-zinc-400">По окончании серии или эндинга</div>
+                </div>
+                <input type="checkbox" id="settingAutoNextEp" checked onchange="updatePlayerPreference('autoNextEp', this.checked)" class="kitsune-switch shrink-0" />
+              </label>
+
+              <label class="px-5 py-3 flex items-center justify-between gap-3 hover:bg-white/[0.02] transition-colors cursor-pointer">
+                <div class="min-w-0">
+                  <div class="text-xs font-semibold text-white">Живой Амбилайт плеера</div>
+                  <div class="text-[11px] text-zinc-400">Мягкая подсветка вокруг видео</div>
+                </div>
+                <input type="checkbox" id="settingAmbilight" checked onchange="updatePlayerPreference('ambilight', this.checked)" class="kitsune-switch shrink-0" />
+              </label>
+
+              <label class="px-5 py-3 flex items-center justify-between gap-3 hover:bg-white/[0.02] transition-colors cursor-pointer">
+                <div class="min-w-0">
+                  <div class="text-xs font-semibold text-white">Приглушать свет в зале</div>
+                  <div class="text-[11px] text-zinc-400">Затемнять фон во время просмотра (L)</div>
+                </div>
+                <input type="checkbox" id="settingCinemaDim" onchange="updatePlayerPreference('cinemaDim', this.checked)" class="kitsune-switch shrink-0" />
+              </label>
+
+              <label class="px-5 py-3 flex items-center justify-between gap-3 hover:bg-white/[0.02] transition-colors cursor-pointer">
+                <div class="min-w-0">
+                  <div class="text-xs font-semibold text-white">Ночной режим звука</div>
+                  <div class="text-[11px] text-zinc-400">Компрессор: диалоги чётче, взрывы тише</div>
+                </div>
+                <input type="checkbox" id="settingNightAudio" onchange="toggleNightAudioMode(this.checked)" class="kitsune-switch switch-emerald shrink-0" />
+              </label>
+
+              <label class="px-5 py-3 flex items-center justify-between gap-3 hover:bg-white/[0.02] transition-colors cursor-pointer">
+                <div class="min-w-0">
+                  <div class="text-xs font-semibold text-white">Трейлер на главном баннере</div>
+                  <div class="text-[11px] text-zinc-400">Беззвучный HD-трейлер на фоне Hero</div>
+                </div>
+                <input type="checkbox" id="settingHeroAutoTrailer" checked onchange="updatePlayerPreference('heroAutoTrailer', this.checked)" class="kitsune-switch shrink-0" />
+              </label>
             </div>
-
-            <div class="p-3.5 rounded-xl bg-dark-900 border border-white/10 flex items-center justify-between gap-3">
-              <div>
-                <div class="text-xs font-bold text-white">Шаг перемотки</div>
-                <div class="text-xs text-zinc-400">Стрелки ← / →</div>
-              </div>
-              <select id="settingSeekStep" onchange="updatePlayerPreference('seekStep', Number(this.value))" class="bg-dark-800 border border-white/15 rounded-lg px-2.5 py-1.5 text-xs font-bold text-white outline-none cursor-pointer">
-                <option value="5">5 сек</option>
-                <option value="10">10 сек</option>
-                <option value="15">15 сек</option>
-              </select>
-            </div>
-
-            <div class="p-3.5 rounded-xl bg-dark-900 border border-white/10 flex items-center justify-between gap-3">
-              <div>
-                <div class="text-xs font-bold text-white">Язык названий</div>
-                <div class="text-xs text-zinc-400">В каталоге и плеере</div>
-              </div>
-              <select id="settingLang" onchange="setTitleLanguage(this.value)" class="bg-dark-800 border border-white/15 rounded-lg px-2.5 py-1.5 text-xs font-bold text-white outline-none cursor-pointer">
-                <option value="ru">Русский</option>
-                <option value="en">English / Romaji</option>
-              </select>
-            </div>
-
-            <label class="p-3.5 rounded-xl bg-dark-900 border border-white/10 flex items-center justify-between gap-3 cursor-pointer">
-              <div>
-                <div class="text-xs font-bold text-white">Авто-скип опенинга</div>
-                <div class="text-xs text-zinc-400">По точным меткам AniLibria / AniSkip</div>
-              </div>
-              <input type="checkbox" id="settingAutoSkipOp" onchange="updatePlayerPreference('autoSkipOp', this.checked)" class="w-4 h-4 accent-rose-500 cursor-pointer" />
-            </label>
-
-            <label class="p-3.5 rounded-xl bg-dark-900 border border-white/10 flex items-center justify-between gap-3 cursor-pointer">
-              <div>
-                <div class="text-xs font-bold text-white">Авто-переход на след. серию</div>
-                <div class="text-xs text-zinc-400">По окончании серии или эндинга</div>
-              </div>
-              <input type="checkbox" id="settingAutoNextEp" checked onchange="updatePlayerPreference('autoNextEp', this.checked)" class="w-4 h-4 accent-rose-500 cursor-pointer" />
-            </label>
-
-            <label class="p-3.5 rounded-xl bg-dark-900 border border-white/10 flex items-center justify-between gap-3 cursor-pointer">
-              <div>
-                <div class="text-xs font-bold text-white">Живой Амбилайт плеера</div>
-                <div class="text-xs text-zinc-400">Динамическая подсветка вокруг видео</div>
-              </div>
-              <input type="checkbox" id="settingAmbilight" checked onchange="updatePlayerPreference('ambilight', this.checked)" class="w-4 h-4 accent-rose-500 cursor-pointer" />
-            </label>
-
-            <label class="p-3.5 rounded-xl bg-dark-900 border border-white/10 flex items-center justify-between gap-3 cursor-pointer">
-              <div>
-                <div class="text-xs font-bold text-white">Приглушать свет в зале</div>
-                <div class="text-xs text-zinc-400">Мягко затемнять интерфейс во время просмотра (L)</div>
-              </div>
-              <input type="checkbox" id="settingCinemaDim" checked onchange="updatePlayerPreference('cinemaDim', this.checked)" class="w-4 h-4 accent-rose-500 cursor-pointer" />
-            </label>
-
-            <label class="p-3.5 rounded-xl bg-dark-900 border border-white/10 flex items-center justify-between gap-3 cursor-pointer">
-              <div>
-                <div class="text-xs font-bold text-white">Ночной режим звука</div>
-                <div class="text-xs text-zinc-400">Мягкий компрессор: диалоги чётче, взрывы тише</div>
-              </div>
-              <input type="checkbox" id="settingNightAudio" onchange="toggleNightAudioMode(this.checked)" class="w-4 h-4 accent-emerald-500 cursor-pointer" />
-            </label>
-
-            <label class="p-3.5 rounded-xl bg-dark-900 border border-white/10 flex items-center justify-between gap-3 cursor-pointer">
-              <div>
-                <div class="text-xs font-bold text-white">Трейлер на главном баннере</div>
-                <div class="text-xs text-zinc-400">Беззвучный HD-трейлер на фоне премьеры</div>
-              </div>
-              <input type="checkbox" id="settingHeroAutoTrailer" checked onchange="updatePlayerPreference('heroAutoTrailer', this.checked)" class="w-4 h-4 accent-rose-500 cursor-pointer" />
-            </label>
           </div>
         </div>
 
@@ -1365,15 +1393,15 @@
           </div>
 
           <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-1">
-            <label class="p-3.5 rounded-xl bg-dark-900 border border-white/10 flex items-center justify-between cursor-pointer">
-              <div>
+            <label class="p-3.5 rounded-xl bg-[#0d0d13] border border-white/[0.09] flex items-center justify-between gap-3 cursor-pointer">
+              <div class="min-w-0">
                 <div class="text-xs font-bold text-white">Снег поверх всех тем</div>
-                <div class="text-xs text-zinc-400">Плавный 60 FPS снег на сайте и в поиске</div>
+                <div class="text-[11px] text-zinc-400">Плавный 60 FPS снег на сайте</div>
               </div>
-              <input type="checkbox" id="snowOverlayToggle" checked onchange="toggleGlobalSnowOverlay(this.checked)" class="w-4 h-4 accent-zinc-200 cursor-pointer" />
+              <input type="checkbox" id="snowOverlayToggle" checked onchange="toggleGlobalSnowOverlay(this.checked)" class="kitsune-switch switch-sky shrink-0" />
             </label>
 
-            <div class="p-3.5 rounded-xl bg-dark-900 border border-white/10 space-y-2">
+            <div class="p-3.5 rounded-xl bg-[#0d0d13] border border-white/[0.09] space-y-2">
               <div class="flex items-center justify-between text-xs">
                 <span class="font-bold text-white">Размытый постер на фоне</span>
                 <span id="posterBlurIntensityVal" class="text-zinc-300 font-bold tabular-nums">0%</span>
@@ -1381,12 +1409,12 @@
               <input type="range" id="posterBlurSlider" min="0" max="75" value="0" oninput="updatePosterBackdropIntensity(this.value)" class="w-full accent-zinc-200 cursor-pointer" />
             </div>
 
-            <label class="p-3.5 rounded-xl bg-dark-900 border border-white/10 flex items-center justify-between cursor-pointer">
-              <div>
+            <label class="p-3.5 rounded-xl bg-[#0d0d13] border border-white/[0.09] flex items-center justify-between gap-3 cursor-pointer">
+              <div class="min-w-0">
                 <div class="text-xs font-bold text-white">Ореол за курсором</div>
-                <div class="text-xs text-zinc-400">Мягкий свет при движении мыши</div>
+                <div class="text-[11px] text-zinc-400">Мягкий свет при движении мыши</div>
               </div>
-              <input type="checkbox" id="cursorAuraToggle" onchange="toggleCursorAura(this.checked)" class="w-4 h-4 accent-zinc-200 cursor-pointer" />
+              <input type="checkbox" id="cursorAuraToggle" onchange="toggleCursorAura(this.checked)" class="kitsune-switch shrink-0" />
             </label>
           </div>
         </div>
@@ -1396,9 +1424,9 @@
             <div class="text-xs font-bold text-emerald-300">Smart GPU Shield активен</div>
             <p class="text-xs text-zinc-300 mt-0.5">При открытии видеоплеера или сворачивании вкладки все фоновые WebGL-шейдеры, SVG-анимации и частицы автоматически ставятся на паузу.</p>
           </div>
-          <label class="inline-flex items-center gap-2 text-xs font-semibold text-zinc-200 cursor-pointer shrink-0">
-            <input type="checkbox" id="smoothAnimToggle" checked onchange="toggleSmoothAnimations(this.checked)" class="w-4 h-4 accent-emerald-500 cursor-pointer" />
+          <label class="inline-flex items-center gap-2.5 text-xs font-semibold text-zinc-200 cursor-pointer shrink-0">
             <span>Частицы и анимации</span>
+            <input type="checkbox" id="smoothAnimToggle" checked onchange="toggleSmoothAnimations(this.checked)" class="kitsune-switch switch-emerald shrink-0" />
           </label>
         </div>
       </div>
@@ -3323,10 +3351,10 @@
     </defs>
   </svg>
 
-  <script src="js/themes.js?v=2026.35"></script>
-  <script src="js/app.js?v=2026.35"></script>
-  <script src="js/cinema-pro.js?v=2026.35"></script>
-  <script src="js/upscaler.js?v=2026.35"></script>
-  <script src="js/player-pro.js?v=2026.35"></script>
+  <script src="js/themes.js?v=2026.36"></script>
+  <script src="js/app.js?v=2026.36"></script>
+  <script src="js/cinema-pro.js?v=2026.36"></script>
+  <script src="js/upscaler.js?v=2026.36"></script>
+  <script src="js/player-pro.js?v=2026.36"></script>
 </body>
 </html>
