@@ -7796,14 +7796,63 @@ async function handleEmailAuth(e) {
   const email = document.getElementById('authEmailInput').value.trim().toLowerCase();
   const pass = document.getElementById('authPassInput').value;
   const hintBox = document.getElementById('authLoginHintBox');
+  const submitBtn = document.getElementById('authSubmitBtn');
   if (hintBox) hintBox.classList.add('hidden');
   if (!email || !pass) return;
+
+  const setLoading = (loading) => {
+    if (!submitBtn) return;
+    submitBtn.disabled = loading;
+    submitBtn.textContent = loading ? 'Подключаемся...' : 'Продолжить';
+  };
+
+  const finalizeLocalProfileUI = () => {
+    syncProfileUI();
+    syncMyListBadge();
+    syncFavoritesCountBadge();
+    renderContinueWatching();
+    renderCatalogGrid();
+    renderUserCollection();
+    renderUserFavorites();
+    renderUserShowcase();
+    renderFriendsTab();
+  };
 
   const hashed = await hashPasswordSha256(pass);
 
   if (state.authMode === 'register') {
+    if (pass.length < 6) {
+      if (hintBox) {
+        hintBox.classList.remove('hidden');
+        hintBox.textContent = 'Пароль для облачного аккаунта должен содержать минимум 6 символов.';
+      }
+      showToast('Минимум 6 символов в пароле');
+      return;
+    }
+
+    const displayName = nick || email.split('@')[0];
+    setLoading(true);
+    let cloudRes = null;
+    try {
+      if (window.KitsuneCloudSync && typeof window.KitsuneCloudSync.register === 'function') {
+        cloudRes = await window.KitsuneCloudSync.register(email, pass, displayName);
+      }
+    } finally {
+      setLoading(false);
+    }
+
+    if (cloudRes && cloudRes.error) {
+      if (hintBox) {
+        hintBox.classList.remove('hidden');
+        hintBox.textContent = cloudRes.error;
+      }
+      showToast(cloudRes.shortError || 'Не удалось создать аккаунт');
+      return;
+    }
+
+    // Save local cache alongside cloud profile so offline work & instant UI stay fast
     const newAcc = {
-      name: nick || email.split('@')[0],
+      name: displayName,
       email,
       passHash: hashed,
       frame: state.siteSettings.avatarFrame || '',
@@ -7815,50 +7864,104 @@ async function handleEmailAuth(e) {
     localStorage.setItem('kitsune_user', JSON.stringify(state.user));
     saveUserScopedData();
     persistSiteSettings();
-    syncProfileUI();
-    renderUserCollection();
-    renderUserFavorites();
-    renderUserShowcase();
-    renderFriendsTab();
-    showToast(`Профиль ${state.user.name} создан`);
+    finalizeLocalProfileUI();
+
+    if (cloudRes?.needsConfirmation) {
+      if (hintBox) {
+        hintBox.classList.remove('hidden');
+        hintBox.innerHTML = `<strong>Подтверди Email!</strong> Мы отправили ссылку на <strong>${escapeHtml(email)}</strong>. После подтверждения облачная синхронизация включится автоматически.`;
+      }
+      showToast(`Профиль ${state.user.name} создан · проверь почту для облака`);
+    } else if (cloudRes?.connected) {
+      await window.KitsuneCloudSync.pushNow?.(true);
+      showToast(`Облачный профиль ${state.user.name} создан и синхронизирован ✓`);
+    } else {
+      showToast(`Профиль ${state.user.name} создан`);
+    }
   } else {
-    const existing = state.accountsDb[email];
-    if (!existing) {
-      if (hintBox) {
-        hintBox.classList.remove('hidden');
-        hintBox.innerHTML = '<strong>На этом устройстве аккаунт ещё не найден.</strong> Аккаунты KITSUNE хранятся локально в памяти браузера/приложения — перенеси профиль с ПК или браузера по <strong>коду переноса ниже</strong>, либо создай профиль во вкладке <strong>«Регистрация»</strong>.';
+    setLoading(true);
+    let cloudRes = null;
+    try {
+      if (window.KitsuneCloudSync && typeof window.KitsuneCloudSync.login === 'function') {
+        cloudRes = await window.KitsuneCloudSync.login(email, pass);
       }
-      showToast('На этом устройстве аккаунт не найден — перенеси его по коду ниже');
-      return;
+    } finally {
+      setLoading(false);
     }
-    const matchesHashed = existing.passHash === hashed;
-    const matchesLegacy = existing.passHash === pass || existing.passHash === `raw:${pass}`;
-    if (!matchesHashed && !matchesLegacy) {
-      if (hintBox) {
-        hintBox.classList.remove('hidden');
-        hintBox.textContent = 'Неверный пароль для этого Email на данном устройстве.';
-      }
-      showToast('Неверный пароль');
-      return;
-    }
-    // Upgrade legacy plaintext/raw password transparently to SHA-256
-    if (matchesLegacy) {
-      existing.passHash = hashed;
+
+    // 1. Successful Supabase cloud login (works on ANY new device!)
+    if (cloudRes && cloudRes.connected) {
+      const resolvedName = cloudRes.nickname || state.accountsDb[email]?.name || email.split('@')[0];
+      const cachedAcc = Object.assign({}, state.accountsDb[email] || {}, {
+        name: resolvedName,
+        email,
+        passHash: hashed,
+        createdAt: state.accountsDb[email]?.createdAt || Date.now()
+      });
+      state.accountsDb[email] = cachedAcc;
       localStorage.setItem('kitsune_accounts_db', JSON.stringify(state.accountsDb));
+      state.user = { name: resolvedName, email, avatar: cachedAcc.avatar || state.customAvatar || '' };
+      localStorage.setItem('kitsune_user', JSON.stringify(state.user));
+      loadUserScopedData();
+      // Pull & smart-merge cloud profile into local state (zero data loss!)
+      await window.KitsuneCloudSync.pullAndMergeAfterAuth?.();
+      finalizeLocalProfileUI();
+      showToast(`С возвращением, ${state.user.name}! Облако синхронизировано ✓`);
+      return;
     }
-    state.user = { name: existing.name, email: existing.email, avatar: existing.avatar || '' };
-    localStorage.setItem('kitsune_user', JSON.stringify(state.user));
-    loadUserScopedData();
-    syncProfileUI();
-    syncMyListBadge();
-    syncFavoritesCountBadge();
-    renderContinueWatching();
-    renderCatalogGrid();
-    renderUserCollection();
-    renderUserFavorites();
-    renderUserShowcase();
-    renderFriendsTab();
-    showToast(`С возвращением, ${state.user.name}`);
+
+    // 2. Email exists in cloud, just needs inbox confirmation
+    if (cloudRes && cloudRes.needsConfirmation) {
+      if (hintBox) {
+        hintBox.classList.remove('hidden');
+        hintBox.innerHTML = cloudRes.error;
+      }
+      showToast('Подтверди Email по ссылке из письма');
+      return;
+    }
+
+    // 3. Fallback / seamless migration for pre-existing LOCAL KITSUNE accounts!
+    const existing = state.accountsDb[email];
+    if (existing) {
+      const matchesHashed = existing.passHash === hashed;
+      const matchesLegacy = existing.passHash === pass || existing.passHash === `raw:${pass}`;
+      if (!matchesHashed && !matchesLegacy) {
+        if (hintBox) {
+          hintBox.classList.remove('hidden');
+          hintBox.textContent = 'Неверный пароль для этого Email.';
+        }
+        showToast('Неверный пароль');
+        return;
+      }
+      if (matchesLegacy) {
+        existing.passHash = hashed;
+        localStorage.setItem('kitsune_accounts_db', JSON.stringify(state.accountsDb));
+      }
+      state.user = { name: existing.name, email: existing.email, avatar: existing.avatar || '' };
+      localStorage.setItem('kitsune_user', JSON.stringify(state.user));
+      loadUserScopedData();
+
+      // Auto-upgrade old local account to Supabase Cloud if password is >= 6 chars
+      let autoMigMsg = '';
+      if (pass.length >= 6 && window.KitsuneCloudSync?.register) {
+        const mig = await window.KitsuneCloudSync.register(email, pass, existing.name);
+        if (mig?.connected) {
+          await window.KitsuneCloudSync.pushNow?.(true);
+          autoMigMsg = ' · перенесён в облако ✓';
+        } else if (mig?.needsConfirmation) {
+          autoMigMsg = ' · проверь почту для облака';
+        }
+      }
+      finalizeLocalProfileUI();
+      showToast(`С возвращением, ${state.user.name}${autoMigMsg}`);
+      return;
+    }
+
+    if (hintBox) {
+      hintBox.classList.remove('hidden');
+      hintBox.innerHTML = cloudRes?.error || '<strong>Аккаунт не найден или неверный пароль.</strong> Проверь данные или создай облачный профиль во вкладке <strong>«Регистрация»</strong>.';
+    }
+    showToast('Неверный Email или пароль');
   }
 }
 
@@ -7892,6 +7995,9 @@ function setAvatarFrame(frameClass) {
 }
 
 function logoutAccount() {
+  if (window.KitsuneCloudSync && typeof window.KitsuneCloudSync.signOut === 'function') {
+    window.KitsuneCloudSync.signOut();
+  }
   state.user = null;
   localStorage.removeItem('kitsune_user');
   loadUserScopedData();
@@ -8011,6 +8117,9 @@ function syncProfileUI() {
     }).join('');
   }
   updateProfileStatsUI();
+  if (window.KitsuneCloudSync && typeof window.KitsuneCloudSync.refreshUI === 'function') {
+    window.KitsuneCloudSync.refreshUI();
+  }
 }
 
 function switchProfileTab(tab) {
