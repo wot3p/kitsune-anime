@@ -383,6 +383,7 @@ function persistSiteSettings() {
   const prefix = getStoragePrefix();
   localStorage.setItem(`${prefix}_settings`, JSON.stringify(state.siteSettings));
   localStorage.setItem('kitsune_settings', JSON.stringify(state.siteSettings));
+  if (window.KitsuneCloudSync) window.KitsuneCloudSync.schedulePush();
 }
 
 function loadUserScopedData() {
@@ -441,6 +442,7 @@ function saveUserScopedData() {
     localStorage.removeItem(`${prefix}_avatar`);
   }
   updateProfileStatsUI();
+  if (window.KitsuneCloudSync) window.KitsuneCloudSync.schedulePush();
 }
 
 // =========================================================================

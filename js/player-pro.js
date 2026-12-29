@@ -765,13 +765,463 @@
     clear: clearMediaSession
   };
 
+  // =======================================================================
+  // 5. AUTOMATIC CLOUD SYNC ACROSS DEVICES (PRIVATE GITHUB GIST)
+  // =======================================================================
+  const CLOUD_SYNC_STORAGE_KEY = 'kitsune_cloud_sync_cfg_v1';
+  const CLOUD_SYNC_FILENAME = 'kitsune-anime-sync.json';
+  const cloudSyncState = {
+    token: '',
+    gistId: '',
+    login: '',
+    lastSyncedAt: 0,
+    lastPullTs: 0,
+    pushTimer: null,
+    dirty: false,
+    busy: false,
+    applyingCloud: false
+  };
+
+  function loadCloudSyncConfig() {
+    try {
+      const raw = JSON.parse(localStorage.getItem(CLOUD_SYNC_STORAGE_KEY) || 'null');
+      if (raw && typeof raw === 'object') {
+        cloudSyncState.token = String(raw.token || '').trim();
+        cloudSyncState.gistId = String(raw.gistId || '').trim();
+        cloudSyncState.login = String(raw.login || '').trim();
+        cloudSyncState.lastSyncedAt = Number(raw.lastSyncedAt) || 0;
+      }
+    } catch (e) {}
+  }
+
+  function saveCloudSyncConfig() {
+    try {
+      if (!cloudSyncState.token) {
+        localStorage.removeItem(CLOUD_SYNC_STORAGE_KEY);
+      } else {
+        localStorage.setItem(CLOUD_SYNC_STORAGE_KEY, JSON.stringify({
+          token: cloudSyncState.token,
+          gistId: cloudSyncState.gistId,
+          login: cloudSyncState.login,
+          lastSyncedAt: cloudSyncState.lastSyncedAt
+        }));
+      }
+    } catch (e) {}
+  }
+
+  function formatSyncClock(ts) {
+    if (!ts) return '';
+    try {
+      return new Date(ts).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
+    } catch (e) {
+      return '';
+    }
+  }
+
+  function updateCloudSyncUI(statusMsg = '', isError = false) {
+    const dot = document.getElementById('cloudSyncStatusDot');
+    const badge = document.getElementById('cloudSyncStatusBadge');
+    const setupRow = document.getElementById('cloudSyncSetupBox');
+    const activeRow = document.getElementById('cloudSyncActiveBox');
+    const metaEl = document.getElementById('cloudSyncMetaText');
+    const msgEl = document.getElementById('cloudSyncFeedbackText');
+    const connected = Boolean(cloudSyncState.token && cloudSyncState.gistId);
+
+    if (setupRow) setupRow.classList.toggle('hidden', connected);
+    if (activeRow) activeRow.classList.toggle('hidden', !connected);
+
+    if (dot) {
+      dot.className = cloudSyncState.busy
+        ? 'w-2 h-2 rounded-full bg-amber-400 animate-pulse shrink-0'
+        : (connected
+          ? 'w-2 h-2 rounded-full bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.8)] shrink-0'
+          : 'w-2 h-2 rounded-full bg-zinc-500 shrink-0');
+    }
+
+    if (badge) {
+      if (cloudSyncState.busy) {
+        badge.textContent = 'Синхронизация...';
+        badge.className = 'px-2 py-0.5 rounded-full bg-amber-500/15 border border-amber-400/35 text-[10px] font-mono font-bold text-amber-200';
+      } else if (connected) {
+        const clk = formatSyncClock(cloudSyncState.lastSyncedAt);
+        badge.textContent = clk ? `Активно · ${clk}` : 'Активно';
+        badge.className = 'px-2 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-400/35 text-[10px] font-mono font-bold text-emerald-200';
+      } else {
+        badge.textContent = 'Отключено';
+        badge.className = 'px-2 py-0.5 rounded-full bg-white/[0.06] border border-white/10 text-[10px] font-mono font-semibold text-zinc-400';
+      }
+    }
+
+    if (metaEl && connected) {
+      const who = cloudSyncState.login ? `@${cloudSyncState.login}` : 'GitHub Gist';
+      const clk = formatSyncClock(cloudSyncState.lastSyncedAt);
+      metaEl.textContent = `Приватный Gist (${who})${clk ? ` · обновлено в ${clk}` : ''} · авто-синхронизация включена`;
+    }
+
+    if (msgEl) {
+      if (statusMsg) {
+        msgEl.textContent = statusMsg;
+        msgEl.className = isError ? 'text-[11px] text-rose-300' : 'text-[11px] text-emerald-300/90';
+        msgEl.classList.remove('hidden');
+      } else {
+        msgEl.classList.add('hidden');
+      }
+    }
+  }
+
+  async function ghGistFetch(path, opts = {}) {
+    const res = await fetch(`https://api.github.com${path}`, Object.assign({}, opts, {
+      headers: Object.assign({
+        'Authorization': `Bearer ${cloudSyncState.token}`,
+        'Accept': 'application/vnd.github+json',
+        'X-GitHub-Api-Version': '2022-11-28'
+      }, opts.headers || {})
+    }));
+    if (!res.ok) {
+      let msg = `HTTP ${res.status}`;
+      try {
+        const j = await res.json();
+        if (j?.message) msg = j.message;
+      } catch (e) {}
+      throw new Error(msg);
+    }
+    return res.json();
+  }
+
+  // Conflict-free smart merge between cloud backup and current local state
+  function mergeCloudPayloadWithLocal(cloud) {
+    const appState = getAppState();
+    if (!appState || !cloud || typeof cloud !== 'object') return;
+    const local = typeof window.buildFullKitsuneBackupPayload === 'function'
+      ? window.buildFullKitsuneBackupPayload(true)
+      : {};
+
+    const merged = Object.assign({}, local);
+
+    // 1. User & accountsDb (prefer cloud user if local is guest)
+    if (cloud.user && !local.user) merged.user = cloud.user;
+    merged.accountsDb = Object.assign({}, local.accountsDb || {}, cloud.accountsDb || {});
+
+    // 2. Watch History: keep whichever record has the newer updatedAt per anime
+    const mergedHist = Object.assign({}, local.watchHistory || {});
+    Object.entries(cloud.watchHistory || {}).forEach(([aid, rec]) => {
+      if (!rec) return;
+      const cur = mergedHist[aid];
+      if (!cur || (Number(rec.updatedAt) || 0) >= (Number(cur.updatedAt) || 0)) {
+        mergedHist[aid] = rec;
+      }
+    });
+    merged.watchHistory = mergedHist;
+
+    // 3. Watched episodes: union both sets per anime so progress is never lost
+    const mergedEps = Object.assign({}, local.watchedEpisodes || {});
+    Object.entries(cloud.watchedEpisodes || {}).forEach(([aid, arr]) => {
+      if (!Array.isArray(arr)) return;
+      const curArr = Array.isArray(mergedEps[aid]) ? mergedEps[aid] : [];
+      mergedEps[aid] = Array.from(new Set([...curArr, ...arr])).sort((a, b) => a - b);
+    });
+    merged.watchedEpisodes = mergedEps;
+
+    // 4. MyList, Favorites, DubMemory, Notes: merge by newer timestamp / union
+    const mergeByTime = (locObj, cldObj) => {
+      const out = Object.assign({}, locObj || {});
+      Object.entries(cldObj || {}).forEach(([k, v]) => {
+        if (!v) return;
+        const cur = out[k];
+        const ct = Number(v.addedAt || v.savedAt || v.updatedAt || 0);
+        const lt = Number(cur?.addedAt || cur?.savedAt || cur?.updatedAt || 0);
+        if (!cur || ct >= lt) out[k] = v;
+      });
+      return out;
+    };
+    merged.myList = mergeByTime(local.myList, cloud.myList);
+    merged.favorites = mergeByTime(local.favorites, cloud.favorites);
+    merged.animeDubMemory = mergeByTime(local.animeDubMemory, cloud.animeDubMemory);
+    merged.collectionNotes = Object.assign({}, local.collectionNotes || {}, cloud.collectionNotes || {});
+
+    // 5. Moment Bookmarks & Episode Comments: deduplicate by id
+    const mergeListById = (locMap, cldMap, limit) => {
+      const out = Object.assign({}, locMap || {});
+      Object.entries(cldMap || {}).forEach(([aid, list]) => {
+        if (!Array.isArray(list)) return;
+        const seen = new Map();
+        [...(Array.isArray(out[aid]) ? out[aid] : []), ...list].forEach(item => {
+          if (item && item.id && !seen.has(item.id)) seen.set(item.id, item);
+        });
+        out[aid] = Array.from(seen.values())
+          .sort((a, b) => (Number(b.createdAt || b.ts || 0) - Number(a.createdAt || a.ts || 0)))
+          .slice(0, limit);
+      });
+      return out;
+    };
+    merged.momentBookmarks = mergeListById(local.momentBookmarks, cloud.momentBookmarks, 24);
+    merged.episodeComments = mergeListById(local.episodeComments, cloud.episodeComments, 60);
+
+    // 6. Tier list, Showcase, Friends, Avatar, Settings (take cloud when cloud is newer)
+    const cloudTs = Number(cloud.syncedAt) || Date.parse(cloud.exportedAt || '') || 0;
+    if (cloudTs > cloudSyncState.lastSyncedAt) {
+      if (cloud.siteSettings) merged.siteSettings = Object.assign({}, local.siteSettings || {}, cloud.siteSettings);
+      if (cloud.tierList) merged.tierList = cloud.tierList;
+      if (Array.isArray(cloud.collectionShowcase) && cloud.collectionShowcase.length) merged.collectionShowcase = cloud.collectionShowcase;
+      if (Array.isArray(cloud.friendsList) && cloud.friendsList.length) {
+        const fmap = new Map();
+        [...(local.friendsList || []), ...cloud.friendsList].forEach(f => {
+          if (f && (f.nick || f.id)) fmap.set(String(f.nick || f.id).toLowerCase(), f);
+        });
+        merged.friendsList = Array.from(fmap.values());
+      }
+      if (cloud.customAvatar && !local.customAvatar) merged.customAvatar = cloud.customAvatar;
+      if (cloud.socialNick && !local.socialNick) merged.socialNick = cloud.socialNick;
+    }
+
+    cloudSyncState.applyingCloud = true;
+    try {
+      if (typeof window.applyFullKitsuneBackupPayload === 'function') {
+        window.applyFullKitsuneBackupPayload(merged, '');
+      }
+    } finally {
+      cloudSyncState.applyingCloud = false;
+    }
+  }
+
+  async function pushToCloudGist(silent = true, keepalive = false) {
+    if (!cloudSyncState.token || !cloudSyncState.gistId || cloudSyncState.applyingCloud) return false;
+    if (typeof window.buildFullKitsuneBackupPayload !== 'function') return false;
+
+    const payload = window.buildFullKitsuneBackupPayload(true);
+    payload.syncedAt = Date.now();
+    const body = JSON.stringify({
+      description: 'KITSUNE // ANIME — Приватная авто-синхронизация профиля',
+      files: {
+        [CLOUD_SYNC_FILENAME]: {
+          content: JSON.stringify(payload)
+        }
+      }
+    });
+
+    if (keepalive) {
+      try {
+        fetch(`https://api.github.com/gists/${encodeURIComponent(cloudSyncState.gistId)}`, {
+          method: 'PATCH',
+          keepalive: true,
+          headers: {
+            'Authorization': `Bearer ${cloudSyncState.token}`,
+            'Accept': 'application/vnd.github+json',
+            'Content-Type': 'application/json'
+          },
+          body
+        }).catch(() => {});
+      } catch (e) {}
+      return true;
+    }
+
+    cloudSyncState.busy = true;
+    cloudSyncState.dirty = false;
+    updateCloudSyncUI();
+    try {
+      await ghGistFetch(`/gists/${encodeURIComponent(cloudSyncState.gistId)}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body
+      });
+      cloudSyncState.lastSyncedAt = payload.syncedAt;
+      saveCloudSyncConfig();
+      cloudSyncState.busy = false;
+      updateCloudSyncUI(silent ? '' : 'Профиль сохранён в облако ✓');
+      return true;
+    } catch (err) {
+      cloudSyncState.busy = false;
+      updateCloudSyncUI(silent ? '' : `Ошибка отправки: ${err.message}`, true);
+      return false;
+    }
+  }
+
+  async function pullFromCloudGist(silent = true) {
+    if (!cloudSyncState.token || !cloudSyncState.gistId) return false;
+    cloudSyncState.busy = true;
+    updateCloudSyncUI();
+    try {
+      const gist = await ghGistFetch(`/gists/${encodeURIComponent(cloudSyncState.gistId)}`);
+      const file = gist?.files?.[CLOUD_SYNC_FILENAME];
+      let content = file?.content || '';
+      if (file?.truncated && file?.raw_url) {
+        const rawRes = await fetch(file.raw_url);
+        content = await rawRes.text();
+      }
+      cloudSyncState.lastPullTs = Date.now();
+      if (content) {
+        const parsed = JSON.parse(content);
+        const remoteTs = Number(parsed?.syncedAt) || Date.parse(parsed?.exportedAt || '') || 0;
+        if (!silent || remoteTs > cloudSyncState.lastSyncedAt) {
+          mergeCloudPayloadWithLocal(parsed);
+          cloudSyncState.lastSyncedAt = Math.max(cloudSyncState.lastSyncedAt, remoteTs, Date.now());
+          saveCloudSyncConfig();
+          if (!silent && typeof window.showToast === 'function') {
+            window.showToast('Облачная синхронизация выполнена ✓');
+          }
+        }
+      }
+      cloudSyncState.busy = false;
+      updateCloudSyncUI(silent ? '' : 'Синхронизировано с облаком ✓');
+      return true;
+    } catch (err) {
+      cloudSyncState.busy = false;
+      updateCloudSyncUI(silent ? '' : `Ошибка загрузки: ${err.message}`, true);
+      return false;
+    }
+  }
+
+  async function connectCloudSyncWithToken() {
+    const inp = document.getElementById('cloudSyncTokenInput');
+    const token = (inp?.value || '').trim();
+    if (!token || token.length < 15) {
+      updateCloudSyncUI('Вставь GitHub токен с правом gist (начинается с ghp_ или github_pat_).', true);
+      return;
+    }
+
+    cloudSyncState.token = token;
+    cloudSyncState.busy = true;
+    updateCloudSyncUI('Проверяем токен и ищем приватное облако KITSUNE...');
+
+    try {
+      // 1. Validate token & get username (fine-grained tokens may skip /user, so fall back cleanly)
+      try {
+        const u = await ghGistFetch('/user');
+        cloudSyncState.login = u?.login || '';
+      } catch (e) {
+        cloudSyncState.login = '';
+      }
+
+      // 2. Auto-discover existing private KITSUNE sync gist across devices
+      const gists = await ghGistFetch('/gists?per_page=50');
+      const existing = Array.isArray(gists)
+        ? gists.find(g => g?.files && g.files[CLOUD_SYNC_FILENAME])
+        : null;
+
+      if (existing?.id) {
+        cloudSyncState.gistId = existing.id;
+        saveCloudSyncConfig();
+        if (inp) inp.value = '';
+        await pullFromCloudGist(false);
+        await pushToCloudGist(true);
+        if (typeof window.showToast === 'function') {
+          window.showToast('Облако KITSUNE подключено! Профиль синхронизирован ✓');
+        }
+      } else {
+        // 3. Create new private (secret) Gist for first device
+        const payload = typeof window.buildFullKitsuneBackupPayload === 'function'
+          ? window.buildFullKitsuneBackupPayload(true)
+          : {};
+        payload.syncedAt = Date.now();
+        const created = await ghGistFetch('/gists', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            description: 'KITSUNE // ANIME — Приватная авто-синхронизация профиля',
+            public: false,
+            files: {
+              [CLOUD_SYNC_FILENAME]: {
+                content: JSON.stringify(payload)
+              }
+            }
+          })
+        });
+        cloudSyncState.gistId = created.id;
+        cloudSyncState.lastSyncedAt = payload.syncedAt;
+        saveCloudSyncConfig();
+        if (inp) inp.value = '';
+        cloudSyncState.busy = false;
+        updateCloudSyncUI('Приватное облако создано! Вставь этот же токен на втором ПК или телефоне.');
+        if (typeof window.showToast === 'function') {
+          window.showToast('Облачная авто-синхронизация включена ✓');
+        }
+      }
+    } catch (err) {
+      cloudSyncState.token = '';
+      cloudSyncState.gistId = '';
+      cloudSyncState.busy = false;
+      updateCloudSyncUI(`Не удалось подключить токен: ${err.message}. Проверь право gist.`, true);
+    }
+  }
+
+  async function syncCloudNowManual() {
+    if (!cloudSyncState.token || !cloudSyncState.gistId) return;
+    await pullFromCloudGist(false);
+    await pushToCloudGist(false);
+  }
+
+  function disconnectCloudSync() {
+    clearTimeout(cloudSyncState.pushTimer);
+    cloudSyncState.token = '';
+    cloudSyncState.gistId = '';
+    cloudSyncState.login = '';
+    cloudSyncState.lastSyncedAt = 0;
+    cloudSyncState.dirty = false;
+    saveCloudSyncConfig();
+    updateCloudSyncUI('Облачная синхронизация отключена (локальные данные сохранены).');
+    if (typeof window.showToast === 'function') {
+      window.showToast('Облачная синхронизация отключена');
+    }
+  }
+
+  function scheduleCloudSyncPush() {
+    if (!cloudSyncState.token || !cloudSyncState.gistId || cloudSyncState.applyingCloud) return;
+    cloudSyncState.dirty = true;
+    clearTimeout(cloudSyncState.pushTimer);
+    cloudSyncState.pushTimer = setTimeout(() => {
+      pushToCloudGist(true);
+    }, 4500);
+  }
+
+  function initCloudSync() {
+    loadCloudSyncConfig();
+    updateCloudSyncUI();
+    if (cloudSyncState.token && cloudSyncState.gistId) {
+      setTimeout(() => pullFromCloudGist(true), 1200);
+    }
+  }
+
+  document.addEventListener('visibilitychange', () => {
+    if (!cloudSyncState.token || !cloudSyncState.gistId) return;
+    if (document.visibilityState === 'visible') {
+      if (Date.now() - cloudSyncState.lastPullTs > 25000) {
+        pullFromCloudGist(true);
+      }
+    } else if (cloudSyncState.dirty) {
+      clearTimeout(cloudSyncState.pushTimer);
+      cloudSyncState.dirty = false;
+      pushToCloudGist(true, true);
+    }
+  });
+
+  window.addEventListener('pagehide', () => {
+    if (cloudSyncState.dirty && cloudSyncState.token && cloudSyncState.gistId) {
+      clearTimeout(cloudSyncState.pushTimer);
+      cloudSyncState.dirty = false;
+      pushToCloudGist(true, true);
+    }
+  });
+
+  window.KitsuneCloudSync = {
+    init: initCloudSync,
+    schedulePush: scheduleCloudSyncPush,
+    syncNow: syncCloudNowManual,
+    connect: connectCloudSyncWithToken,
+    disconnect: disconnectCloudSync
+  };
+  window.connectCloudSyncWithToken = connectCloudSyncWithToken;
+  window.syncCloudNowManual = syncCloudNowManual;
+  window.disconnectCloudSync = disconnectCloudSync;
+
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', () => {
       setTimeout(bindAdaptiveFpsTracker, 120);
       bindMediaSessionVideoEvents();
+      initCloudSync();
     });
   } else {
     setTimeout(bindAdaptiveFpsTracker, 120);
     bindMediaSessionVideoEvents();
+    initCloudSync();
   }
 })();
