@@ -11,7 +11,7 @@
 const VIDEO_COLOR_FILTERS = [
   { key: 'normal', label: 'Стандарт' },
   { key: 'warm_night', label: 'Тёплая ночь' },
-  { key: 'oled_cinema', label: 'OLED-контраст' },
+  { key: 'oled_cinema', label: 'OLED Кино' },
   { key: 'bright', label: 'Ярче' }
 ];
 
@@ -602,14 +602,19 @@ function updateTimelineHover(e) {
   if (!dur) return;
   const ratio = getTimelineRatioFromEvent(e);
   const sec = ratio * dur;
-  let suffix = '';
+  let chapterLabel = '';
   const op = state.activeEpisodeSkipData?.op;
   const ed = state.activeEpisodeSkipData?.ed;
-  if (op && op.exact && sec >= op.start && sec <= op.stop) suffix = ' · Опенинг';
-  else if (ed && ed.exact && sec >= ed.start && sec <= ed.stop) suffix = ' · Эндинг';
+  if (op && op.exact && sec >= op.start && sec <= op.stop) chapterLabel = 'Опенинг';
+  else if (ed && ed.exact && sec >= ed.start && sec <= ed.stop) chapterLabel = 'Эндинг';
 
-  tip.textContent = `${formatClockTime(sec)}${suffix}`;
-  tip.style.left = `${Math.max(8, Math.min(92, ratio * 100)).toFixed(1)}%`;
+  if (window.KitsuneTimelinePreview) {
+    window.KitsuneTimelinePreview.requestAt(sec, ratio, chapterLabel);
+  } else {
+    const timeEl = document.getElementById('timelinePreviewTime');
+    if (timeEl) timeEl.textContent = `${formatClockTime(sec)}${chapterLabel ? ' · ' + chapterLabel : ''}`;
+    tip.style.left = `${Math.max(8, Math.min(92, ratio * 100)).toFixed(1)}%`;
+  }
   tip.classList.remove('hidden');
 
   if (isTimelineScrubbing) {

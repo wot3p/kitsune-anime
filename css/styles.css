@@ -1,9 +1,9 @@
 :root {
-      --season-bg: #09090b;
-      --season-surface: #111114;
-      --season-surface-2: #18181c;
-      --season-glow: rgba(255, 255, 255, 0.03);
-      --season-secondary: rgba(255, 255, 255, 0.015);
+      --season-bg: #0d0f15;
+      --season-surface: #151822;
+      --season-surface-2: #1c202d;
+      --season-glow: rgba(255, 255, 255, 0.035);
+      --season-secondary: rgba(255, 255, 255, 0.018);
       --season-accent: #c83e36;
       --brand-300: #f3b0a8;
       --brand-400: #df6458;
@@ -12,9 +12,9 @@
       --card-radius: 0.875rem;
       --panel-radius: 1.25rem;
       --btn-radius: 0.625rem;
-      --card-border: rgba(255, 255, 255, 0.08);
+      --card-border: rgba(255, 255, 255, 0.095);
       --font-heading: 'Outfit', 'Inter', sans-serif;
-      --bg-pattern: linear-gradient(180deg, rgba(255, 255, 255, 0.025) 0%, transparent 28%);
+      --bg-pattern: linear-gradient(180deg, rgba(255, 255, 255, 0.032) 0%, transparent 28%);
       --bg-pattern-size: 100% 100%;
       --ease-60fps: cubic-bezier(0.22, 1, 0.36, 1);
     }
@@ -32,38 +32,50 @@
       transition: background-color 0.45s var(--ease-60fps), color 0.3s ease;
     }
 
-    /* Editorial zero-neon base cinema theme (Обсидиан) */
+    /* Editorial luminous 3-level obsidian cinema theme (Обсидиан — чистый светлый контраст и full-bleed Hero) */
     body[data-season-theme="default"]:not([data-ui-morph]) {
-      background-color: #09090b;
-      background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.022) 0%, transparent 26%);
+      background-color: #0d0f15;
+      background-image:
+        radial-gradient(ellipse 84% 46% at 50% -8%, rgba(255, 255, 255, 0.06) 0%, transparent 66%),
+        linear-gradient(180deg, rgba(255, 255, 255, 0.03) 0%, transparent 32%);
     }
     body[data-season-theme="default"]:not([data-ui-morph]) #heroBannerSection {
-      background: #111114;
-      border: 1px solid rgba(255, 255, 255, 0.08);
-      box-shadow: 0 24px 64px -26px rgba(0, 0, 0, 0.88);
+      background: transparent !important;
+      border: none !important;
+      border-radius: 1.5rem 1.5rem 0 0 !important;
+      box-shadow: none !important;
+    }
+    body[data-season-theme="default"]:not([data-ui-morph]) #heroPosterBg {
+      opacity: 0.68;
+    }
+    body[data-season-theme="default"]:not([data-ui-morph]) #heroScrimLeft {
+      background: linear-gradient(90deg, #0d0f15 0%, rgba(13, 15, 21, 0.82) 38%, rgba(13, 15, 21, 0.18) 100%) !important;
+    }
+    body[data-season-theme="default"]:not([data-ui-morph]) #heroScrimBottom {
+      background: linear-gradient(0deg, #0d0f15 0%, rgba(13, 15, 21, 0.72) 24%, rgba(13, 15, 21, 0.15) 58%, transparent 100%) !important;
     }
     body[data-season-theme="default"]:not([data-ui-morph]) #heroWatchBtn {
       background-color: #f4f4f5 !important;
       color: #09090b !important;
-      box-shadow: 0 10px 28px -12px rgba(0, 0, 0, 0.75) !important;
+      box-shadow: 0 12px 30px -10px rgba(0, 0, 0, 0.75) !important;
     }
     body[data-season-theme="default"]:not([data-ui-morph]) #heroWatchBtn:hover {
       background-color: #ffffff !important;
     }
     body[data-season-theme="default"]:not([data-ui-morph]) .sliding-tab-pill {
-      background-color: rgba(255, 255, 255, 0.12);
-      box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12);
+      background-color: rgba(255, 255, 255, 0.13);
+      box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.14);
     }
     body[data-season-theme="default"]:not([data-ui-morph]) .hero-slide-thumb[data-active="true"] {
-      border-color: rgba(255, 255, 255, 0.42);
-      background: rgba(24, 24, 28, 0.86);
+      border-color: rgba(255, 255, 255, 0.44);
+      background: rgba(28, 32, 45, 0.88);
     }
     body[data-season-theme="default"]:not([data-ui-morph]) .hero-progress-bar {
-      background-color: rgba(244, 244, 245, 0.85) !important;
+      background-color: rgba(244, 244, 245, 0.88) !important;
     }
     body[data-season-theme="default"]:not([data-ui-morph]) .anime-card .card-surface {
-      background: #111114;
-      border-color: rgba(255, 255, 255, 0.075);
+      background: #151822;
+      border-color: rgba(255, 255, 255, 0.085);
     }
     body[data-season-theme="default"]:not([data-ui-morph]) .anime-card .card-surface::after {
       box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.24);
@@ -2140,26 +2152,35 @@ input:focus-visible {
   font-variant-numeric: tabular-nums;
 }
 
-/* Refined scrolled header surface separation + lightweight frosted glass */
+/* Refined scrolled header surface separation — locked 60fps (zero layout reflow & zero heavy scroll blur) */
 header#siteHeader {
-  background: rgba(9, 9, 11, 0.86);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
-  border-bottom: 1px solid rgba(255, 255, 255, 0.065);
-  transition: background-color 0.25s var(--ease-60fps), border-color 0.25s ease, box-shadow 0.25s ease;
-}
-body.player-open header#siteHeader {
-  backdrop-filter: none !important;
-  -webkit-backdrop-filter: none !important;
+  background: rgba(13, 15, 21, 0.92);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.075);
+  transition: background-color 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
 }
 header#siteHeader #siteHeaderInner {
   height: 4rem;
-  transition: height 0.24s cubic-bezier(0.16, 1, 0.3, 1);
+  transition: height 0.2s cubic-bezier(0.16, 1, 0.3, 1);
 }
 header#siteHeader.is-scrolled {
-  background: rgba(9, 9, 11, 0.94);
-  border-bottom-color: rgba(255, 255, 255, 0.10);
-  box-shadow: 0 12px 32px -14px rgba(0, 0, 0, 0.85);
+  background: rgba(19, 22, 31, 0.95);
+  border-bottom-color: rgba(255, 255, 255, 0.12);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 16px 38px -16px rgba(0, 0, 0, 0.85);
+}
+@media (min-width: 1024px) {
+  header#siteHeader.is-scrolled {
+    top: 0.55rem;
+    max-width: min(91rem, calc(100vw - 2rem));
+    margin-left: auto;
+    margin-right: auto;
+    border-radius: 1.1rem;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+  }
+  header#siteHeader.is-scrolled #headerScrollProgress {
+    left: 1rem;
+    right: 1rem;
+    bottom: 0;
+  }
 }
 header#siteHeader.is-scrolled #siteHeaderInner {
   height: 3.375rem;
@@ -2603,15 +2624,19 @@ body.player-open #winterSnowCanvas {
   width: calc(100% - 20px);
   height: 18px;
 }
-body.snow-active .search-snow-cap {
+body.snow-active:is([data-season-theme="winter"], [data-ui-morph="winter_obsidian"], [data-ui-morph="snowy_onsen"]) .search-snow-cap {
   opacity: 0.96;
   transform: translate3d(0, 0, 0);
 }
-body.snow-active #searchBarWrap {
+body.snow-active:not([data-season-theme="winter"]):not([data-ui-morph="winter_obsidian"]):not([data-ui-morph="snowy_onsen"]) .search-snow-cap,
+body.snow-active:not([data-season-theme="winter"]):not([data-ui-morph="winter_obsidian"]):not([data-ui-morph="snowy_onsen"]) .search-snow-flake-drop {
+  display: none !important;
+}
+body.snow-active:is([data-season-theme="winter"], [data-ui-morph="winter_obsidian"], [data-ui-morph="snowy_onsen"]) #searchBarWrap {
   border-top-color: rgba(236, 242, 250, 0.32);
   box-shadow: inset 0 2px 8px -2px rgba(241, 245, 249, 0.10);
 }
-body.snow-active #searchBarWrap:focus-within {
+body.snow-active:is([data-season-theme="winter"], [data-ui-morph="winter_obsidian"], [data-ui-morph="snowy_onsen"]) #searchBarWrap:focus-within {
   border-top-color: rgba(248, 250, 252, 0.48);
   box-shadow: inset 0 2px 12px -2px rgba(241, 245, 249, 0.16);
 }
@@ -2671,6 +2696,43 @@ body.tab-hidden .search-snow-flake-drop {
 .anime-card:hover .card-hover-actions,
 .anime-card .card-hover-actions.has-active-state {
   opacity: 1;
+}
+
+/* Gallery-grade breathing poster cards: specular glass sheen + refined elevation */
+.anime-card .card-rating-pill {
+  background: rgba(10, 12, 18, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.65);
+  transition: background-color 0.2s ease, border-color 0.2s ease;
+}
+.anime-card:hover .card-rating-pill {
+  background: rgba(10, 12, 18, 0.88);
+  border-color: rgba(251, 191, 36, 0.35);
+}
+.anime-card .card-play-emblem {
+  background: rgba(12, 14, 20, 0.76);
+  border: 1.5px solid rgba(255, 255, 255, 0.34);
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.82), inset 0 1px 0 rgba(255, 255, 255, 0.28);
+  transition: background-color 0.18s ease, border-color 0.18s ease, transform 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.anime-card:hover .card-play-emblem {
+  background: var(--brand-600);
+  border-color: rgba(255, 255, 255, 0.45);
+}
+.anime-card .card-poster-footer {
+  opacity: 0.88;
+  transition: opacity 0.18s ease;
+}
+.anime-card:hover .card-poster-footer {
+  opacity: 1;
+}
+body[data-season-theme="default"]:not([data-ui-morph]) .anime-card::before {
+  box-shadow: 0 22px 44px -16px rgba(0, 0, 0, 0.9);
+}
+body[data-season-theme="default"]:not([data-ui-morph]) .anime-card:hover .card-surface {
+  transform: translate3d(0, -4px, 0);
+  border-color: rgba(255, 255, 255, 0.22);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22);
 }
 
 /* Scroll boost: pause cursor spotlight and ambient particles during active scroll for locked 60fps */
@@ -3283,9 +3345,8 @@ body.hero-halo-ready:not(.player-open) #heroAmbientHalo {
   width: 38px;
   height: 38px;
   border-radius: 9999px;
-  background: rgba(10, 12, 18, 0.86);
+  background: rgba(11, 13, 20, 0.92);
   border: 1.5px solid rgba(255, 255, 255, 0.72);
-  backdrop-filter: blur(12px);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -3312,14 +3373,13 @@ body.hero-halo-ready:not(.player-open) #heroAmbientHalo {
   width: 68px;
   height: 68px;
   border-radius: 9999px;
-  background: rgba(10, 11, 16, 0.68);
-  border: 1.5px solid rgba(255, 255, 255, 0.24);
-  backdrop-filter: blur(16px) saturate(140%);
+  background: rgba(12, 14, 21, 0.86);
+  border: 1.5px solid rgba(255, 255, 255, 0.28);
   color: #ffffff;
   display: flex;
   align-items: center;
   justify-content: center;
-  box-shadow: 0 22px 54px rgba(0, 0, 0, 0.82), inset 0 1px 0 rgba(255, 255, 255, 0.22);
+  box-shadow: 0 22px 54px rgba(0, 0, 0, 0.82), inset 0 1px 0 rgba(255, 255, 255, 0.24);
   cursor: pointer;
   transition: transform 0.22s cubic-bezier(0.16, 1, 0.3, 1), background-color 0.18s ease, border-color 0.18s ease, opacity 0.2s ease;
 }
@@ -3366,9 +3426,8 @@ body.hero-halo-ready:not(.player-open) #heroAmbientHalo {
   gap: 0.4rem;
   padding: 0.55rem 1rem;
   border-radius: 9999px;
-  background: rgba(9, 10, 15, 0.78);
-  border: 1px solid rgba(255, 255, 255, 0.18);
-  backdrop-filter: blur(12px);
+  background: rgba(10, 12, 18, 0.90);
+  border: 1px solid rgba(255, 255, 255, 0.2);
   color: #ffffff;
   font-family: 'JetBrains Mono', monospace;
   font-size: 0.8rem;
@@ -3406,7 +3465,6 @@ body.hero-halo-ready:not(.player-open) #heroAmbientHalo {
 .cinema-play-btn {
   background: rgba(255, 255, 255, 0.14);
   border: 1px solid rgba(255, 255, 255, 0.18);
-  backdrop-filter: blur(10px);
   transition: background-color 0.16s ease, border-color 0.16s ease, transform 0.15s ease;
 }
 .cinema-play-btn:hover {
@@ -3428,10 +3486,9 @@ body.hero-halo-ready:not(.player-open) #heroAmbientHalo {
 }
 
 .cinema-upscale-pill {
-  background: rgba(255, 255, 255, 0.08);
+  background: rgba(16, 18, 26, 0.86);
   border: 1px solid rgba(255, 255, 255, 0.16);
   color: #e4e4e7;
-  backdrop-filter: blur(10px);
   transition: background-color 0.18s ease, border-color 0.18s ease, color 0.18s ease, box-shadow 0.18s ease;
 }
 .cinema-upscale-pill:hover {
@@ -3478,12 +3535,11 @@ body.hero-halo-ready:not(.player-open) #heroAmbientHalo {
   cursor: pointer;
 }
 
-/* Frosted obsidian glass popovers inside player */
+/* Glossy obsidian popovers inside player (zero video-layer backdrop-blur jank!) */
 .cinema-glass-popover {
-  background: rgba(12, 14, 20, 0.92);
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  backdrop-filter: blur(22px) saturate(145%);
-  box-shadow: 0 28px 72px -12px rgba(0, 0, 0, 0.95), inset 0 1px 0 rgba(255, 255, 255, 0.1);
+  background: rgba(15, 17, 25, 0.96);
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  box-shadow: 0 28px 72px -12px rgba(0, 0, 0, 0.95), inset 0 1px 0 rgba(255, 255, 255, 0.12);
 }
 
 .upscale-preset-card {
@@ -3593,17 +3649,133 @@ body.hero-halo-ready:not(.player-open) #heroAmbientHalo {
   font-weight: 700;
 }
 
-/* Upgraded floating skip pill */
+/* Upgraded floating skip pill (zero video-layer blur jank) */
 .skip-pill-btn {
   border-radius: 9999px;
-  backdrop-filter: blur(16px) saturate(140%);
-  background: rgba(10, 12, 18, 0.84);
+  background: rgba(12, 14, 22, 0.92);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16), 0 18px 42px -10px rgba(0, 0, 0, 0.9);
 }
 
 /* Upgraded Kodik Cinema Dock styling */
 #kodikCinemaDock {
   background: linear-gradient(180deg, rgba(10, 12, 18, 0.96) 0%, rgba(8, 9, 14, 0.98) 100%);
   border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+/* ===== v2026.30 PLAYER PRO: NETFLIX UP-NEXT, LIVE TIMELINE PREVIEW & FRAME STEPPER ===== */
+.cinema-preview-card {
+  padding: 5px;
+  border-radius: 0.95rem;
+  background: rgba(12, 14, 22, 0.96);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow: 0 22px 48px -8px rgba(0, 0, 0, 0.92), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+}
+
+.cinema-frame-stepper {
+  background: rgba(18, 20, 29, 0.88);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+}
+.cinema-frame-btn {
+  color: rgba(228, 228, 231, 0.85);
+  transition: background-color 0.14s ease, color 0.14s ease;
+}
+.cinema-frame-btn:hover {
+  background: rgba(255, 255, 255, 0.16);
+  color: #ffffff;
+}
+
+.next-ep-cinema-card {
+  position: absolute;
+  right: 1rem;
+  bottom: 5.4rem;
+  z-index: 38;
+  width: min(318px, calc(100% - 2rem));
+  padding: 0.7rem;
+  border-radius: 1.15rem;
+  background: rgba(14, 16, 24, 0.95);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow: 0 30px 72px -12px rgba(0, 0, 0, 0.95), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  opacity: 1;
+  transform: translate3d(0, 0, 0) scale(1);
+  transition: opacity 0.24s cubic-bezier(0.16, 1, 0.3, 1), transform 0.26s cubic-bezier(0.16, 1, 0.3, 1);
+}
+@media (min-width: 640px) {
+  .next-ep-cinema-card {
+    right: 1.5rem;
+    bottom: 5.85rem;
+    width: 332px;
+  }
+}
+.next-ep-cinema-card.next-ep-hidden {
+  opacity: 0;
+  transform: translate3d(0, 18px, 0) scale(0.95);
+  pointer-events: none;
+}
+.next-ep-countdown-fill {
+  position: absolute;
+  inset: 0;
+  background: rgba(244, 63, 94, 0.24);
+  transform-origin: left center;
+  pointer-events: none;
+}
+
+/* Balanced, luminous default cinema theater lighting (no gloom on entry!) */
+#playerCinemaBox {
+  background: linear-gradient(180deg, #13151d 0%, #101118 42%, #0e1016 100%) !important;
+  border-color: rgba(255, 255, 255, 0.13) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.14),
+    0 32px 90px -24px rgba(0, 0, 0, 0.88) !important;
+}
+#playerModal {
+  background:
+    radial-gradient(ellipse 72% 62% at 50% 34%, rgba(var(--anime-tint-r), var(--anime-tint-g), var(--anime-tint-b), 0.18) 0%, rgba(12, 14, 21, 0.90) 60%, rgba(6, 7, 11, 0.96) 100%),
+    rgba(8, 9, 14, 0.92) !important;
+}
+/* Tasteful manual Cinema Dim (L): deepens room backdrop while keeping controls readable */
+#playerModal.cinema-dim-active #playerModalTopBar,
+#playerModal.cinema-dim-active #kodikCinemaDock,
+#playerModal.cinema-dim-active #playerDetailsBody {
+  opacity: 0.62;
+}
+.cinema-topbar {
+  background: linear-gradient(180deg, rgba(24, 26, 36, 0.96) 0%, rgba(17, 19, 27, 0.95) 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
+}
+
+/* Polished player action dock below video + animated active episode wave */
+.player-control-dock {
+  background: rgba(255, 255, 255, 0.028);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 1.1rem;
+  padding: 0.8rem 0.95rem;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07);
+}
+@keyframes epWaveBounce {
+  0%, 100% { transform: scaleY(0.38); }
+  50% { transform: scaleY(1); }
+}
+.ep-now-wave {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 1.5px;
+  height: 10px;
+  margin-right: 2px;
+}
+.ep-now-wave i {
+  display: block;
+  width: 2px;
+  height: 100%;
+  border-radius: 999px;
+  background: currentColor;
+  transform-origin: bottom center;
+  animation: epWaveBounce 0.95s ease-in-out infinite;
+}
+.ep-now-wave i:nth-child(2) { animation-delay: 0.18s; }
+.ep-now-wave i:nth-child(3) { animation-delay: 0.36s; }
+body.is-scrolling .ep-now-wave i,
+body.tab-hidden .ep-now-wave i {
+  animation-play-state: paused !important;
 }
 
 body.player-open #seasonParticlesLayer,

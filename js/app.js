@@ -358,7 +358,7 @@ const state = {
     autoSkipOp: false,
     autoNextEp: true,
     ambilight: true,
-    cinemaDim: true,
+    cinemaDim: false,
     heroAutoTrailer: true,
     avatarFrame: '',
     snowOverlay: true,
@@ -2040,34 +2040,34 @@ function buildAnimeCardHtml(anime, idx, sTierIds) {
             decoding="async"
             class="card-poster-img w-full h-full object-cover"
           />
-          <div class="pointer-events-none absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-black/85 via-black/30 to-transparent"></div>
+          <div class="card-poster-scrim pointer-events-none absolute inset-x-0 bottom-0 h-28 bg-gradient-to-t from-black/90 via-black/35 to-transparent"></div>
 
-          <!-- Быстрая кнопка воспроизведения (без дорогого backdrop-blur на скролле) -->
+          <!-- Быстрая кнопка воспроизведения в стиле обновлённого плеера -->
           <div class="card-quick-play pointer-events-none absolute inset-0 flex items-center justify-center">
-            <span class="w-12 h-12 rounded-full bg-brand-600/95 text-white flex items-center justify-center shadow-xl">
+            <span class="card-play-emblem w-12 h-12 rounded-full text-white flex items-center justify-center">
               <svg class="w-5 h-5 fill-current ml-0.5" viewBox="0 0 24 24"><polygon points="6 4 20 12 6 20 6 4"/></svg>
             </span>
           </div>
 
-          <!-- Действия (статус + избранное) -->
+          <!-- Действия (статус + избранное — проявляются мягко при наведении) -->
           <div class="card-hover-actions ${hasActiveControls ? 'has-active-state' : ''} absolute top-2.5 left-2.5 flex items-center gap-1.5 z-10">
             <button
               type="button"
               title="Статус в списке"
               onclick="cycleCardBookmarkById(event, '${safeId}')"
-              class="w-8 h-8 rounded-xl bg-black/80 hover:bg-brand-600 border border-white/15 text-white flex items-center justify-center transition-colors cursor-pointer"
+              class="w-7 h-7 rounded-full bg-black/70 hover:bg-brand-600 border border-white/18 text-white flex items-center justify-center transition-colors cursor-pointer"
             >${statusIcon}</button>
             <button
               type="button"
               data-fav-btn="${safeId}"
               title="В избранное"
               onclick="toggleFavoriteById(event, '${safeId}')"
-              class="w-8 h-8 rounded-xl ${isFav ? 'bg-rose-600/95 border-rose-400' : 'bg-black/80 hover:bg-rose-600/80 border-white/15'} border text-white flex items-center justify-center transition-colors cursor-pointer"
+              class="w-7 h-7 rounded-full ${isFav ? 'bg-rose-600/95 border-rose-400' : 'bg-black/70 hover:bg-rose-600/85 border-white/18'} border text-white flex items-center justify-center transition-colors cursor-pointer"
             >${isFav ? HEART_SVG_FILLED : HEART_SVG_OUTLINE}</button>
           </div>
 
           ${anime.rating ? `
-            <div class="absolute top-2.5 right-2.5 px-2 py-0.5 rounded-lg bg-black/85 text-amber-300 text-[11px] font-bold tabular-nums shadow">
+            <div class="card-rating-pill absolute top-2.5 right-2.5 px-2 py-0.5 rounded-full text-amber-300 text-[10.5px] font-mono font-bold tabular-nums">
               ★ ${escapeHtml(anime.rating)}
             </div>
           ` : ''}
@@ -2075,13 +2075,13 @@ function buildAnimeCardHtml(anime, idx, sTierIds) {
           ${(() => {
             if (typeof getNewEpisodesBadgeInfo !== 'function') return '';
             const info = getNewEpisodesBadgeInfo(anime);
-            return info ? `<div title="Вышли новые серии после твоего прогресса" class="absolute top-10 right-2.5 px-2 py-0.5 rounded-lg bg-emerald-500/95 text-zinc-950 text-[10px] font-black tabular-nums shadow-lg">${escapeHtml(info.shortLabel)}</div>` : '';
+            return info ? `<div title="Вышли новые серии после твоего прогресса" class="absolute top-9 right-2.5 px-2 py-0.5 rounded-full bg-emerald-500/95 text-zinc-950 text-[10px] font-black tabular-nums shadow-lg">${escapeHtml(info.shortLabel)}</div>` : '';
           })()}
 
-          ${isSTier ? `<div class="hanko-stamp absolute bottom-9 right-2.5 px-1 py-0.5 text-amber-300 bg-black/80 text-xs font-black">神</div>` : ''}
-          ${isCompleted ? `<div class="hanko-stamp absolute bottom-9 left-2.5 px-1 py-0.5 text-rose-400 bg-black/80 text-xs font-black">完</div>` : ''}
+          ${isSTier ? `<div class="hanko-stamp absolute bottom-9 right-2.5 px-1 py-0.5 text-amber-300 bg-black/75 text-xs font-black">神</div>` : ''}
+          ${isCompleted ? `<div class="hanko-stamp absolute bottom-9 left-2.5 px-1 py-0.5 text-rose-400 bg-black/75 text-xs font-black">完</div>` : ''}
 
-          <div class="absolute bottom-2.5 inset-x-2.5 flex items-center justify-between gap-1.5 text-[11px] font-medium text-zinc-200 tabular-nums">
+          <div class="card-poster-footer absolute bottom-2.5 inset-x-2.5 flex items-center justify-between gap-1.5 text-[11px] font-medium text-zinc-200 tabular-nums">
             <span class="truncate">${hist ? `Серия ${hist.episode}` : escapeHtml(anime.type || 'TV')}</span>
             ${anime.isOngoing
               ? (isClassicRedubRelease(anime)
@@ -2093,18 +2093,18 @@ function buildAnimeCardHtml(anime, idx, sTierIds) {
                     const tip = entry ? `title="${escapeHtml(formatAiringLocalDateTime(entry))}"` : '';
                     return `<span ${anime.malId ? `data-airing-mal="${anime.malId}"` : ''} ${tip} class="airing-countdown-inline inline-flex items-center gap-1 ${soon ? 'text-amber-300' : 'text-emerald-300'} font-bold tabular-nums shrink-0"><span class="airing-pulse-dot w-1.5 h-1.5 rounded-full ${soon ? 'bg-amber-400' : 'bg-emerald-400'} shrink-0"></span><span class="airing-countdown-text">${escapeHtml(label)}</span></span>`;
                   })())
-              : (anime.episodes ? `<span class="shrink-0">${anime.episodes} эп.</span>` : '')}
+              : (anime.episodes ? `<span class="shrink-0 text-zinc-300/90">${anime.episodes} эп.</span>` : '')}
           </div>
 
-          ${hist ? `<div class="absolute bottom-0 inset-x-0 h-1 bg-white/15"><div class="h-full bg-brand-500" style="width:${progressPct}%"></div></div>` : ''}
+          ${hist ? `<div class="absolute bottom-0 inset-x-0 h-[3px] bg-white/15"><div class="h-full bg-brand-500" style="width:${progressPct}%"></div></div>` : ''}
         </div>
 
-        <div class="card-meta-wrap p-3.5 flex-1 flex flex-col justify-between gap-1.5">
-          <h3 class="font-display font-bold text-[13px] sm:text-sm text-white line-clamp-2 group-hover:text-brand-300 transition-colors leading-snug">
+        <div class="card-meta-wrap px-3.5 py-3 flex-1 flex flex-col justify-between gap-1">
+          <h3 class="font-display font-bold text-[13px] sm:text-[13.5px] tracking-[-0.01em] text-zinc-100 line-clamp-2 group-hover:text-white transition-colors leading-snug">
             ${titleText}
           </h3>
           <div class="flex items-center justify-between gap-1.5">
-            <div class="text-xs text-zinc-400 truncate tabular-nums">
+            <div class="text-[11.5px] text-zinc-400/90 group-hover:text-zinc-300 truncate tabular-nums transition-colors">
               ${escapeHtml(metaParts.join(' · '))}
             </div>
             <span data-card-status-slot class="inline-flex items-center shrink-0">${renderCardStatusPillHtml(savedStatus)}</span>
@@ -3095,27 +3095,27 @@ function renderVoiceoverBar(isLoading = false) {
         : (hasNativeAl ? `AniLibria · HLS (${state.anilibriaEpisodes.length} эп.)` : 'AniLibria · HLS');
     }
     alBtn.className = isAlActive && !alUnavailable
-      ? 'px-3.5 py-1.5 rounded-xl bg-brand-600 text-white text-xs font-bold transition-colors cursor-pointer shadow-md shadow-brand-600/20'
+      ? 'px-3.5 py-1.5 rounded-full bg-brand-600 text-white text-xs font-bold transition-colors cursor-pointer shadow-md shadow-brand-600/20'
       : alUnavailable
-        ? 'px-3.5 py-1.5 rounded-xl bg-dark-800 border border-white/10 text-zinc-500 text-xs font-medium disabled:opacity-50 cursor-not-allowed'
-        : 'px-3.5 py-1.5 rounded-xl bg-dark-800 hover:bg-white/10 border border-white/10 text-zinc-200 text-xs font-semibold transition-colors cursor-pointer';
+        ? 'px-3.5 py-1.5 rounded-full bg-white/[0.04] border border-white/10 text-zinc-500 text-xs font-medium disabled:opacity-50 cursor-not-allowed'
+        : 'px-3.5 py-1.5 rounded-full bg-white/[0.055] hover:bg-white/10 border border-white/12 text-zinc-200 text-xs font-semibold transition-colors cursor-pointer';
   }
 
   if (adBtn && adLbl) {
     if (isLoading) {
       adBtn.disabled = true;
       adLbl.textContent = 'AniDUB · Поиск...';
-      adBtn.className = 'px-3.5 py-1.5 rounded-xl bg-dark-800 border border-white/10 text-zinc-400 text-xs font-semibold transition-colors disabled:opacity-55';
+      adBtn.className = 'px-3.5 py-1.5 rounded-full bg-white/[0.04] border border-white/10 text-zinc-400 text-xs font-semibold transition-colors disabled:opacity-55';
     } else if (aniDub) {
       adBtn.disabled = false;
       adLbl.textContent = `AniDUB (${aniDub.episodes.size} эп.)`;
       adBtn.className = isAdActive
-        ? 'px-3.5 py-1.5 rounded-xl bg-brand-600 text-white text-xs font-bold transition-colors cursor-pointer shadow-md shadow-brand-600/20'
-        : 'px-3.5 py-1.5 rounded-xl bg-dark-800 hover:bg-brand-500/20 border border-white/15 hover:border-brand-400/50 text-white text-xs font-semibold transition-colors cursor-pointer';
+        ? 'px-3.5 py-1.5 rounded-full bg-brand-600 text-white text-xs font-bold transition-colors cursor-pointer shadow-md shadow-brand-600/20'
+        : 'px-3.5 py-1.5 rounded-full bg-white/[0.055] hover:bg-brand-500/20 border border-white/12 hover:border-brand-400/50 text-white text-xs font-semibold transition-colors cursor-pointer';
     } else {
       adBtn.disabled = true;
       adLbl.textContent = 'AniDUB · Нет озвучки';
-      adBtn.className = 'px-3.5 py-1.5 rounded-xl bg-dark-800 border border-white/10 text-zinc-500 text-xs font-medium disabled:opacity-50 cursor-not-allowed';
+      adBtn.className = 'px-3.5 py-1.5 rounded-full bg-white/[0.04] border border-white/10 text-zinc-500 text-xs font-medium disabled:opacity-50 cursor-not-allowed';
     }
   }
 
@@ -3179,12 +3179,19 @@ function selectVoiceover(sourceKey, isAuto = false) {
       saveUserScopedData();
     }
   }
+  const prevSource = state.activeVoiceSource;
   state.activeVoiceSource = sourceKey;
 
   const video = document.getElementById('animeVideoElement');
   const extIframe = document.getElementById('externalDubIframe');
   const qSel = document.getElementById('hlsQualitySelect');
   const spdSel = document.getElementById('playbackSpeedSelect');
+
+  // Preserve exact playback timestamp when switching between any voiceovers (AniLibria <-> Kodik/AniDUB)
+  const keepSec = isNativeVideoVoiceSource(prevSource)
+    ? Math.floor(video?.currentTime || 0)
+    : Math.floor(state.kodikCurrentTime || 0);
+  const keepClockHint = keepSec >= 5 ? ` · ${formatClockTime(keepSec)}` : '';
 
   if (isNativeVideoVoiceSource(sourceKey)) {
     if (extIframe) {
@@ -3196,8 +3203,8 @@ function selectVoiceover(sourceKey, isAuto = false) {
     if (window.KitsuneUpscaler) window.KitsuneUpscaler.sync();
     renderVoiceoverBar(false);
     populateModalRichDetails(state.currentAnime, state.currentAnimeFullApi, state.currentAnimeAniList);
-    selectEpisode(state.currentEpisode, Math.floor(state.kodikCurrentTime || 0), true);
-    if (!isAuto) showToast('Озвучка переключена: AniLibria HLS');
+    selectEpisode(state.currentEpisode, keepSec, true);
+    if (!isAuto) showToast(`Озвучка переключена: AniLibria HLS${keepClockHint}`);
   } else {
     const dub = getActiveExternalDub();
     if (!dub) return;
@@ -3211,12 +3218,14 @@ function selectVoiceover(sourceKey, isAuto = false) {
     }
     document.getElementById('playerCenterPlayEmblem')?.classList.add('hidden');
     stopAmbilightLoop();
+    if (window.KitsuneTimelinePreview) window.KitsuneTimelinePreview.destroy();
+    if (window.KitsuneNextEpOverlay) window.KitsuneNextEpOverlay.reset();
     if (extIframe) extIframe.classList.remove('hidden');
     if (typeof syncCustomHudVisibility === 'function') syncCustomHudVisibility();
     if (window.KitsuneUpscaler) window.KitsuneUpscaler.sync();
     renderVoiceoverBar(false);
-    selectEpisode(state.currentEpisode, 0, true);
-    if (!isAuto) showToast(`Озвучка переключена: ${dub.label}`);
+    selectEpisode(state.currentEpisode, keepSec, true);
+    if (!isAuto) showToast(`Озвучка переключена: ${dub.label}${keepClockHint}`);
   }
 }
 
@@ -3362,6 +3371,9 @@ function closePlayerModal() {
   saveCurrentWatchProgress(true);
   stopAmbilightLoop();
   if (window.KitsuneUpscaler) window.KitsuneUpscaler.stop();
+  if (window.KitsuneTimelinePreview) window.KitsuneTimelinePreview.destroy();
+  if (window.KitsuneNextEpOverlay) window.KitsuneNextEpOverlay.reset();
+  if (window.KitsuneMediaSession) window.KitsuneMediaSession.clear();
   if (typeof closeAllPlayerPopovers === 'function') closeAllPlayerPopovers();
   document.getElementById('playerCenterPlayEmblem')?.classList.add('hidden');
   clearCinemaDim();
@@ -3575,8 +3587,8 @@ function renderEpisodesRibbon(total, activeEp, syncRangeToActive = true) {
             <img src="${escapeHtml(previewUrl)}" onerror="this.src='${POSTER_FALLBACK_SVG}'" alt="" loading="lazy" decoding="async" class="w-full h-full object-cover ${imgPos} group-hover:scale-105 transition-transform duration-300" />
             <div class="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/85 via-black/15 to-black/20"></div>
             <div class="absolute top-2 left-2 flex items-center gap-1">
-              <span class="px-2 py-0.5 rounded-md text-[10px] font-bold tabular-nums ${isCurrent ? 'bg-brand-600 text-white shadow' : 'bg-[#09090b]/85 text-zinc-100 border border-white/10'}">${isCurrent ? `▶ Эп. ${i}` : `Эп. ${i}`}</span>
-              ${isFiller ? '<span class="px-1.5 py-0.5 rounded-md bg-amber-500/85 text-zinc-950 text-[9px] font-black uppercase tracking-wide">Филлер</span>' : ''}
+              <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold tabular-nums ${isCurrent ? 'bg-brand-600 text-white shadow' : 'bg-[#09090b]/85 text-zinc-100 border border-white/10'}">${isCurrent ? `<span class="ep-now-wave" aria-hidden="true"><i></i><i></i><i></i></span>Эп. ${i}` : `Эп. ${i}`}</span>
+              ${isFiller ? '<span class="px-1.5 py-0.5 rounded-full bg-amber-500/85 text-zinc-950 text-[9px] font-black uppercase tracking-wide">Филлер</span>' : ''}
             </div>
             ${isWatched ? `<span class="absolute top-2 right-2 w-5 h-5 rounded-full bg-emerald-500/90 text-black flex items-center justify-center shadow" title="Просмотрено"><svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg></span>` : ''}
             ${durStr ? `<span class="absolute bottom-2 right-2 px-1.5 py-0.5 rounded bg-black/80 text-[10px] font-mono text-zinc-200 tabular-nums">${escapeHtml(durStr)}</span>` : ''}
@@ -3710,6 +3722,7 @@ function updateSkipToolbarHint() {
 function selectEpisode(ep, resumeSec = 0, skipSavePrev = false) {
   if (!skipSavePrev) saveCurrentWatchProgress(true);
   clearCinemaDim();
+  if (window.KitsuneNextEpOverlay) window.KitsuneNextEpOverlay.reset();
   state.currentEpisode = ep;
   state.kodikCurrentTime = 0;
   state.kodikVideoStarted = false;
@@ -3727,6 +3740,7 @@ function selectEpisode(ep, resumeSec = 0, skipSavePrev = false) {
   if (typeof renderEpisodeSpoilerComments === 'function') renderEpisodeSpoilerComments();
   if (typeof renderMomentBookmarksStrip === 'function') renderMomentBookmarksStrip();
   if (typeof syncCinemaSideWings === 'function') syncCinemaSideWings(state.currentAnime, ep);
+  if (window.KitsuneMediaSession) window.KitsuneMediaSession.sync();
 
   const epObj = state.anilibriaEpisodes.find(e => Number(e.ordinal) === Number(ep)) || state.anilibriaEpisodes[ep - 1];
 
@@ -3750,6 +3764,10 @@ function selectEpisode(ep, resumeSec = 0, skipSavePrev = false) {
     }
     const startSec = resumeSec || state.pendingResumeSec || 0;
     state.pendingResumeSec = 0;
+    if (startSec > 3) {
+      state.pendingKodikSeek = Math.floor(startSec);
+      state.kodikCurrentTime = Math.floor(startSec);
+    }
     const loadSeq = ++state.kodikLoadSeq;
 
     const mountKodikIframe = () => {
@@ -3806,6 +3824,9 @@ function selectEpisode(ep, resumeSec = 0, skipSavePrev = false) {
   }
 
   showPlayerLoading(`Загружаем серию ${ep} (${chosen.label})...`);
+  if (window.KitsuneTimelinePreview) {
+    window.KitsuneTimelinePreview.bindSource(epObj, chosen.url);
+  }
   attachVideoSource(candidates, resumeSec, 0);
 }
 
@@ -4025,8 +4046,8 @@ function syncAutoSkipOpButtonUI() {
   if (txt) txt.textContent = on ? 'Авто-скип ОП: Вкл' : 'Авто-скип ОП: Выкл';
   if (btn) {
     btn.className = on
-      ? 'inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-500/20 border border-emerald-400/50 text-emerald-200 text-xs font-bold transition-colors cursor-pointer'
-      : 'inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#1c1f2b] hover:bg-[#272b3b] border border-white/20 text-zinc-100 text-xs font-semibold transition-colors cursor-pointer';
+      ? 'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-emerald-500/20 border border-emerald-400/50 text-emerald-200 text-xs font-bold transition-colors cursor-pointer'
+      : 'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/[0.055] hover:bg-white/[0.11] border border-white/12 text-zinc-100 text-xs font-semibold transition-colors cursor-pointer';
   }
 }
 
@@ -4045,8 +4066,8 @@ function syncAutoNextEpButtonUI() {
   if (txt) txt.textContent = on ? 'Авто-след.: Вкл' : 'Авто-след.: Выкл';
   if (btn) {
     btn.className = on
-      ? 'inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-500/15 border border-emerald-500/40 text-emerald-300 text-xs font-semibold transition-colors cursor-pointer'
-      : 'inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-dark-800 hover:bg-white/10 border border-white/10 text-zinc-400 text-xs font-semibold transition-colors cursor-pointer';
+      ? 'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-emerald-500/18 border border-emerald-400/45 text-emerald-200 text-xs font-semibold transition-colors cursor-pointer'
+      : 'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/[0.05] hover:bg-white/10 border border-white/10 text-zinc-400 text-xs font-semibold transition-colors cursor-pointer';
   }
 }
 
@@ -4095,7 +4116,14 @@ function handlePlayerTimeUpdate() {
   const seg = getActiveSegmentForTime(cur, dur);
   const total = getCurrentTotalEpisodes();
 
+  // Netflix-style "Up Next" overlay on ending / final 18s (suppresses redundant ED skip pill when visible)
+  const nextEpOverlayShown = Boolean(window.KitsuneNextEpOverlay?.tick?.(cur, dur, paused));
+
   if (seg) {
+    if (seg.type === 'ed' && nextEpOverlayShown) {
+      box.classList.add('skip-hidden');
+      return;
+    }
     box.classList.remove('skip-hidden');
     if (seg.type === 'op') {
       if (!state.skipCountdownActive) {
@@ -4251,17 +4279,9 @@ function applyCinemaDim(active) {
 }
 
 function scheduleCinemaDim(delayMs = 1600) {
+  // Never auto-dim the player on entry — Cinema Dim is strictly on-demand via «Свет» / L
   clearTimeout(state.cinemaDimTimer);
   state.cinemaDimTimer = null;
-  if (state.siteSettings.cinemaDim === false || !document.body.classList.contains('player-open')) return;
-  state.cinemaDimTimer = setTimeout(() => {
-    state.cinemaDimTimer = null;
-    if (state.siteSettings.cinemaDim === false || !document.body.classList.contains('player-open')) return;
-    const isExt = !isNativeVideoVoiceSource();
-    const video = document.getElementById('animeVideoElement');
-    const isPlaying = isExt ? !state.kodikPaused : Boolean(video && !video.paused);
-    if (isPlaying) applyCinemaDim(true);
-  }, Math.max(0, Number(delayMs) || 0));
 }
 
 function clearCinemaDim() {
@@ -4274,38 +4294,26 @@ function syncCinemaDimUI() {
   const btn = document.getElementById('cinemaDimToggleBtn');
   const lbl = document.getElementById('cinemaDimBtnLabel');
   if (!btn) return;
-  const enabled = state.siteSettings.cinemaDim !== false;
   if (state.cinemaDimActive) {
     btn.className = 'inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full bg-amber-500/22 border border-amber-400/55 text-xs text-amber-200 font-bold transition-colors cursor-pointer whitespace-nowrap';
-    btn.title = 'Свет в зале приглушён — нажми, чтобы включить (L)';
-    if (lbl) lbl.textContent = 'Свет';
-  } else if (enabled) {
-    btn.className = 'cinema-pill-btn inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-xs font-semibold cursor-pointer whitespace-nowrap';
-    btn.title = 'Приглушать свет автоматически при просмотре (L)';
-    if (lbl) lbl.textContent = 'Свет';
+    btn.title = 'Свет в зале приглушён — нажми, чтобы включить обратно (L)';
+    if (lbl) lbl.textContent = 'Свет: Пригл.';
   } else {
-    btn.className = 'cinema-pill-btn inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-xs text-zinc-400 font-semibold cursor-pointer whitespace-nowrap';
-    btn.title = 'Приглушение света выключено — нажми, чтобы приглушить (L)';
+    btn.className = 'cinema-pill-btn inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-xs font-semibold cursor-pointer whitespace-nowrap';
+    btn.title = 'Приглушить свет в зале вручную (L)';
     if (lbl) lbl.textContent = 'Свет';
   }
 }
 
 function toggleCinemaDim() {
-  if (state.cinemaDimActive) {
-    state.siteSettings.cinemaDim = false;
-    persistSiteSettings();
-    clearCinemaDim();
-    syncSettingsUI();
-    triggerPlayerHud('Свет в зале: Включён');
-  } else {
-    state.siteSettings.cinemaDim = true;
-    persistSiteSettings();
-    clearTimeout(state.cinemaDimTimer);
-    state.cinemaDimTimer = null;
-    applyCinemaDim(true);
-    syncSettingsUI();
-    triggerPlayerHud('Свет в зале: Приглушён');
-  }
+  const next = !state.cinemaDimActive;
+  state.siteSettings.cinemaDim = next;
+  persistSiteSettings();
+  clearTimeout(state.cinemaDimTimer);
+  state.cinemaDimTimer = null;
+  applyCinemaDim(next);
+  syncSettingsUI();
+  triggerPlayerHud(next ? 'Свет в зале: Приглушён' : 'Свет в зале: Обычный');
 }
 
 function toggleTheaterMode(force) {
@@ -4601,6 +4609,12 @@ window.addEventListener('keydown', (e) => {
     const sl = document.getElementById('hudVolumeSlider');
     if (sl) sl.value = String(nextVol);
     triggerPlayerHud(`Громкость: ${nextVol}%`);
+  } else if (e.code === 'Comma') {
+    e.preventDefault();
+    if (typeof stepVideoFrame === 'function') stepVideoFrame(e.shiftKey ? -5 : -1);
+  } else if (e.code === 'Period') {
+    e.preventDefault();
+    if (typeof stepVideoFrame === 'function') stepVideoFrame(e.shiftKey ? 5 : 1);
   } else if (key === 'u' || key === 'г') {
     e.preventDefault();
     if (typeof cycleUpscalerMode === 'function') cycleUpscalerMode();

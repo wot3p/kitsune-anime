@@ -14,6 +14,10 @@
 (function () {
   'use strict';
 
+  function getAppState() {
+    return typeof state !== 'undefined' ? state : (window.state || null);
+  }
+
   const UPSCALE_PRESETS = [
     {
       key: 'off',
@@ -103,19 +107,19 @@
         return;
       }
 
-      // 5x5 Gaussian-spatial + range bilateral kernel (kills H.264 blocks & mosquito ringing)
+      // Fast 3x3 (9-tap) bilateral kernel — 3x faster on GPU while keeping clean cel denoise
       float sigmaColor = mix(0.032, 0.082, u_denoise);
       float invTwoSigma2 = 1.0 / (2.0 * sigmaColor * sigmaColor);
 
       vec3 sum = center * 1.4;
       float wSum = 1.4;
 
-      for (int y = -2; y <= 2; y++) {
-        for (int x = -2; x <= 2; x++) {
+      for (int y = -1; y <= 1; y++) {
+        for (int x = -1; x <= 1; x++) {
           if (x == 0 && y == 0) continue;
           vec2 off = vec2(float(x), float(y)) * u_srcTexel;
           vec3 s = texture2D(u_tex, v_uv + off).rgb;
-          float spatial = exp(-float(x * x + y * y) * 0.24);
+          float spatial = (x == 0 || y == 0) ? 0.85 : 0.62;
           vec3 diff = s - center;
           float rangeW = exp(-dot(diff, diff) * invTwoSigma2);
           float w = spatial * rangeW;
@@ -680,21 +684,10 @@
     const srcW = video?.videoWidth || 0;
     const srcH = video?.videoHeight || 0;
 
-    // Match exact display backing pixels (capped cleanly at 2560x1440 for smooth 60fps on all GPUs)
-    let targetW = Math.max(srcW, Math.round(cssW * dpr));
-    let targetH = Math.max(srcH, Math.round(cssH * dpr));
-
-    const maxW = engine.gl ? Math.min(2560, engine.gl.getParameter(engine.gl.MAX_TEXTURE_SIZE) || 2560) : 2560;
-    if (targetW > maxW) {
-      const s = maxW / targetW;
-      targetW = Math.round(targetW * s);
-      targetH = Math.round(targetH * s);
-    }
-    if (targetH > 1440) {
-      const s = 1440 / targetH;
-      targetW = Math.round(targetW * s);
-      targetH = Math.round(targetH * s);
-    }
+    // Cap backing canvas cleanly at 1920x1080 / display DPR for locked 60fps on laptops & iGPUs
+    const clampedDpr = Math.min(dpr, 1.5);
+    let targetW = Math.min(1920, Math.max(srcW, Math.round(cssW * clampedDpr)));
+    let targetH = Math.min(1080, Math.max(srcH, Math.round(cssH * clampedDpr)));
 
     targetW = Math.max(2, targetW);
     targetH = Math.max(2, targetH);
@@ -707,7 +700,7 @@
     if (srcW > 0 && srcH > 0) {
       const videoAspect = srcW / srcH;
       const boxAspect = cssW / cssH;
-      const isFill = window.state?.siteSettings?.videoZoom === 'fill';
+      const isFill = getAppState()?.siteSettings?.videoZoom === 'fill';
 
       if (Math.abs(videoAspect - boxAspect) < 0.005) {
         engine.uvScale = [1, 1];
@@ -740,7 +733,7 @@
   }
 
   function getActiveColorFilterCode() {
-    const k = window.state?.siteSettings?.videoFilter || 'normal';
+    const k = getAppState()?.siteSettings?.videoFilter || 'normal';
     if (k === 'warm_night') return 1;
     if (k === 'oled_cinema') return 2;
     if (k === 'bright') return 3;
@@ -955,7 +948,7 @@
     if (engine.mode === 'vivid_hdr') return '4k_hdr';
     if (engine.mode === 'anime4k_ultra') return '4k_ai';
     if (engine.mode === 'anime4k_fast' || engine.mode === 'cas') return '1440_ai';
-    const rawQ = document.getElementById('hlsQualitySelect')?.value || window.state?.siteSettings?.defaultQuality || '720';
+    const rawQ = document.getElementById('hlsQualitySelect')?.value || getAppState()?.siteSettings?.defaultQuality || '720';
     if (QUALITY_TIER_MAP[rawQ]) return rawQ;
     return '720';
   }
@@ -1098,10 +1091,11 @@
   }
 
   function persistUpscalerPrefs() {
-    if (!window.state || !window.state.siteSettings) return;
-    window.state.siteSettings.upscaleMode = engine.mode;
-    window.state.siteSettings.upscaleStrength = engine.strength;
-    window.state.siteSettings.upscaleDeband = engine.deband;
+    const appState = getAppState();
+    if (!appState || !appState.siteSettings) return;
+    appState.siteSettings.upscaleMode = engine.mode;
+    appState.siteSettings.upscaleStrength = engine.strength;
+    appState.siteSettings.upscaleDeband = engine.deband;
     if (typeof window.persistSiteSettings === 'function') window.persistSiteSettings();
   }
 
@@ -1202,7 +1196,7 @@
   }
 
   function initUpscalerFromSettings() {
-    const s = window.state?.siteSettings || {};
+    const s = getAppState()?.siteSettings || {};
     const tierFromDefault = QUALITY_TIER_MAP[s.defaultQuality];
     const valid = UPSCALE_PRESETS.some(p => p.key === s.upscaleMode);
     if (tierFromDefault && tierFromDefault.upscale !== 'off') {
@@ -1230,14 +1224,15 @@
   }
 
   function selectPlayerQualityTier(tierKey) {
+    const appState = getAppState();
     const tier = QUALITY_TIER_MAP[tierKey] || QUALITY_TIER_MAP['720'];
-    const prevQuality = window.state?.siteSettings?.defaultQuality || '720';
+    const prevQuality = appState?.siteSettings?.defaultQuality || '720';
     const prevBaseHls = (QUALITY_TIER_MAP[prevQuality]?.baseHls) || (['480', '720', '1080'].includes(prevQuality) ? prevQuality : '720');
 
     const sel = document.getElementById('hlsQualitySelect');
     if (sel) sel.value = tierKey;
-    if (window.state?.siteSettings) {
-      window.state.siteSettings.defaultQuality = tierKey;
+    if (appState?.siteSettings) {
+      appState.siteSettings.defaultQuality = tierKey;
     }
 
     const isNative = typeof window.isNativeVideoVoiceSource !== 'function' || window.isNativeVideoVoiceSource();

@@ -8,7 +8,7 @@
   <link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32.png?v=2026.8" />
   <link rel="shortcut icon" href="favicon.ico?v=2026.8" />
   <link rel="apple-touch-icon" sizes="180x180" href="assets/apple-touch-icon.png?v=2026.8" />
-  <link rel="manifest" href="manifest.webmanifest?v=2026.29" />
+  <link rel="manifest" href="manifest.webmanifest?v=2026.30" />
   <meta name="theme-color" content="#09090b" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
@@ -56,7 +56,7 @@
     };
   </script>
 
-  <link rel="stylesheet" href="css/styles.css?v=2026.29" />
+  <link rel="stylesheet" href="css/styles.css?v=2026.30" />
 </head>
 <body class="min-h-screen flex flex-col font-sans selection:bg-brand-500 selection:text-white anim-60fps pb-20 lg:pb-0">
 
@@ -217,7 +217,7 @@
             oninput="this.dataset.userTyped='1'; handleSearchInput(this.value);"
             onkeydown="if(event.key === 'Enter') { event.preventDefault(); if(typeof addRecentSearch==='function') addRecentSearch(this.value); handleSearchInput(this.value); } else if(event.key === 'Escape') { clearSearch(); this.blur(); }"
             placeholder="Поиск по всей базе аниме (Наруто, Фрирен, Блич...)"
-            class="w-full h-full bg-transparent text-[13px] font-medium text-white placeholder-zinc-400 outline-none"
+            class="flex-1 min-w-0 h-full bg-transparent text-[13px] font-medium text-white placeholder-zinc-400 outline-none"
           />
 
           <div class="flex items-center gap-1 shrink-0">
@@ -226,7 +226,7 @@
               id="searchHotkeyHint"
               onclick="event.stopPropagation(); openCommandPalette();"
               title="Командная палитра (Ctrl+K)"
-              class="hidden md:inline-flex items-center justify-center px-1.5 h-5 rounded bg-white/[0.06] hover:bg-white/15 border border-white/10 text-[10px] font-mono text-zinc-400 hover:text-white transition-colors cursor-pointer"
+              class="hidden xl:inline-flex items-center justify-center px-1.5 h-5 rounded bg-white/[0.06] hover:bg-white/15 border border-white/10 text-[10px] font-mono text-zinc-400 hover:text-white transition-colors cursor-pointer shrink-0"
             >Ctrl K</button>
 
             <button
@@ -1979,10 +1979,10 @@
 
         <!-- ИНТЕРАКТИВНОЕ СРАВНЕНИЕ «ДО / ПОСЛЕ» (перетаскиваемая шторка прямо поверх видео) -->
         <div id="upscalerCompareOverlay" class="hidden pointer-events-none absolute inset-0 z-[18]" onclick="event.stopPropagation()">
-          <div class="absolute top-16 left-4 px-2.5 py-1 rounded-full bg-black/75 border border-white/15 backdrop-blur-md text-[10px] font-mono font-bold tracking-wider uppercase text-zinc-200 shadow-lg">
+          <div class="absolute top-16 left-4 px-2.5 py-1 rounded-full bg-black/85 border border-white/15 text-[10px] font-mono font-bold tracking-wider uppercase text-zinc-200 shadow-lg">
             <span id="upscalerCompareLeftLabel">Оригинал</span>
           </div>
-          <div class="absolute top-16 right-4 px-2.5 py-1 rounded-full bg-emerald-950/80 border border-emerald-400/45 backdrop-blur-md text-[10px] font-mono font-bold tracking-wider uppercase text-emerald-200 shadow-lg">
+          <div class="absolute top-16 right-4 px-2.5 py-1 rounded-full bg-emerald-950/90 border border-emerald-400/45 text-[10px] font-mono font-bold tracking-wider uppercase text-emerald-200 shadow-lg">
             <span id="upscalerCompareRightLabel">Anime4K</span>
           </div>
           <div
@@ -2044,7 +2044,20 @@
               <div id="videoPlayedBar" class="cinema-played-fill absolute inset-0 w-full z-20 origin-left" style="transform:scaleX(0)"></div>
             </div>
             <div id="videoScrubThumb" class="cinema-scrub-thumb pointer-events-none absolute top-1/2 -translate-y-1/2 -translate-x-1/2 z-30" style="left:0%"></div>
-            <div id="timelineHoverTooltip" class="hidden pointer-events-none absolute -top-9 -translate-x-1/2 px-2.5 py-1 rounded-xl bg-[#0a0c12]/95 border border-white/15 backdrop-blur-md text-[11px] font-mono font-semibold text-white whitespace-nowrap tabular-nums shadow-[0_12px_28px_rgba(0,0,0,0.85)] z-40">00:00</div>
+            <!-- Живое превью кадра + таймкод и глава при наведении на таймлайн -->
+            <div id="timelineHoverTooltip" class="cinema-preview-card hidden pointer-events-none absolute bottom-full mb-3 -translate-x-1/2 z-40">
+              <div id="timelinePreviewMediaWrap" class="hidden relative w-[160px] h-[90px] rounded-xl overflow-hidden bg-[#07080d] border border-white/15 mb-1.5 shadow-lg">
+                <canvas id="timelinePreviewCanvas" width="160" height="90" class="w-full h-full block object-cover"></canvas>
+                <span id="timelinePreviewChapter" class="hidden"></span>
+                <div id="timelinePreviewLoader" class="hidden absolute bottom-0 inset-x-0 h-[2px] bg-white/10 overflow-hidden">
+                  <div class="h-full w-1/2 bg-brand-400 animate-pulse rounded-full"></div>
+                </div>
+              </div>
+              <div class="flex items-center justify-center gap-1.5 px-2 py-0.5 text-[11px] font-mono font-bold text-white whitespace-nowrap tabular-nums">
+                <span id="timelinePreviewTime">00:00</span>
+                <span id="timelinePreviewDelta" class="hidden text-[10px] font-semibold text-zinc-400"></span>
+              </div>
+            </div>
           </div>
 
           <!-- Нижний ряд управления (премиальная капсула) -->
@@ -2107,7 +2120,17 @@
                 <span class="opacity-65 text-[9px]">▾</span>
               </button>
 
-              <!-- БЫСТРЫЙ СКРИНШОТ (сохраняет апскейленный кадр, если включён Anime4K) -->
+              <!-- ПОКАДРОВАЯ ПЕРЕМОТКА (← 1 кадр / → 1 кадр: клавиши , и .) -->
+              <div class="cinema-frame-stepper hidden lg:inline-flex items-center rounded-full p-0.5" title="Покадровая перемотка (, / . · Shift ±5 кадров)">
+                <button type="button" onclick="stepVideoFrame(-1); this.blur();" title="Предыдущий кадр (,)" aria-label="Предыдущий кадр" class="cinema-frame-btn w-6 h-6 rounded-full flex items-center justify-center cursor-pointer">
+                  <svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><line x1="6" y1="5" x2="6" y2="19"/><polyline points="17 6 10 12 17 18"/></svg>
+                </button>
+                <button type="button" onclick="stepVideoFrame(1); this.blur();" title="Следующий кадр (.)" aria-label="Следующий кадр" class="cinema-frame-btn w-6 h-6 rounded-full flex items-center justify-center cursor-pointer">
+                  <svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><polyline points="7 6 14 12 7 18"/><line x1="18" y1="5" x2="18" y2="19"/></svg>
+                </button>
+              </div>
+
+              <!-- БЫСТРЫЙ СКРИНШОТ (сохраняет кадр с GPU-обработкой, если она активна) -->
               <button type="button" onclick="captureCleanVideoScreenshot(); this.blur();" title="Сохранить чистый кадр PNG" aria-label="Сохранить кадр" class="hidden sm:flex cinema-icon-btn w-8 h-8 rounded-full items-center justify-center cursor-pointer">
                 <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="3.5"/></svg>
               </button>
@@ -2188,6 +2211,7 @@
                   </div>
 
                   <div class="pt-2 border-t border-white/[0.08] flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[10px] font-mono text-zinc-500">
+                    <span><b class="text-zinc-300">, / .</b> кадр</span>
                     <span><b class="text-zinc-300">U</b> режим GPU</span>
                     <span><b class="text-zinc-300">B</b> до/после</span>
                     <span><b class="text-zinc-300">S</b> скип</span>
@@ -2262,7 +2286,7 @@
           id="fullscreenEpisodeBar"
           class="cinema-top-overlay opacity-0 transition-opacity duration-300 absolute top-0 inset-x-0 pt-3.5 pb-10 px-3.5 sm:px-5 z-30 flex items-center justify-between pointer-events-none"
         >
-          <div class="pointer-events-auto inline-flex items-center gap-1 rounded-full bg-black/65 border border-white/[0.14] backdrop-blur-md p-1 shadow-[0_14px_34px_rgba(0,0,0,0.75)]">
+          <div class="pointer-events-auto inline-flex items-center gap-1 rounded-full bg-[#0c0e16]/90 border border-white/[0.15] p-1 shadow-[0_14px_34px_rgba(0,0,0,0.75)]">
             <button type="button" id="fsPrevEpBtn" onclick="stepEpisode(-1); this.blur();" class="px-2.5 py-1.5 rounded-full hover:bg-white/15 disabled:opacity-35 text-xs font-bold text-white transition-colors cursor-pointer">←</button>
             <div class="relative">
               <button type="button" onclick="toggleFullscreenEpDropdown(); this.blur();" class="px-3.5 py-1.5 rounded-full bg-white/[0.1] hover:bg-brand-600 text-xs font-bold text-white inline-flex items-center gap-1.5 transition-colors cursor-pointer tabular-nums">
@@ -2274,7 +2298,7 @@
             <button type="button" id="fsNextEpBtn" onclick="stepEpisode(1); this.blur();" class="px-2.5 py-1.5 rounded-full hover:bg-white/15 disabled:opacity-35 text-xs font-bold text-white transition-colors cursor-pointer">→</button>
           </div>
 
-          <button type="button" id="fsToggleBtnLabel" onclick="togglePlayerFullscreen(); this.blur();" class="pointer-events-auto px-3.5 py-2 rounded-full bg-black/65 hover:bg-brand-600 border border-white/[0.14] backdrop-blur-md text-xs font-bold text-white transition-colors cursor-pointer shadow-[0_14px_34px_rgba(0,0,0,0.75)]">Полный экран (F)</button>
+          <button type="button" id="fsToggleBtnLabel" onclick="togglePlayerFullscreen(); this.blur();" class="pointer-events-auto px-3.5 py-2 rounded-full bg-[#0c0e16]/90 hover:bg-brand-600 border border-white/[0.15] text-xs font-bold text-white transition-colors cursor-pointer shadow-[0_14px_34px_rgba(0,0,0,0.75)]">Полный экран (F)</button>
         </div>
 
         <!-- ПЛАВАЮЩАЯ КНОПКА СКИПА ОПЕНИНГА / ЭНДИНГА (РАБОТАЕТ В ОБЫЧНОМ И ПОЛНОЭКРАННОМ РЕЖИМЕ) -->
@@ -2283,7 +2307,7 @@
             type="button"
             id="skipSegmentCancelBtn"
             onclick="cancelAutoSkipCountdown(event)"
-            class="hidden px-3 py-2.5 rounded-full bg-black/75 hover:bg-black/90 border border-white/20 backdrop-blur-md text-xs font-semibold text-zinc-200 cursor-pointer"
+            class="hidden px-3 py-2.5 rounded-full bg-[#0c0e16]/90 hover:bg-black/95 border border-white/20 text-xs font-semibold text-zinc-200 cursor-pointer"
           >Отмена</button>
           <button
             type="button"
@@ -2298,9 +2322,46 @@
           </button>
         </div>
 
+        <!-- NETFLIX-ОВЕРЛЕЙ «СЛЕДУЮЩАЯ СЕРИЯ» НА ЭНДИНГЕ / ФИНАЛЕ СЕРИИ -->
+        <div
+          id="nextEpCinemaCard"
+          class="next-ep-cinema-card next-ep-hidden"
+          onclick="event.stopPropagation()"
+        >
+          <div class="relative aspect-video w-full rounded-xl overflow-hidden bg-black/80 border border-white/10">
+            <img id="nextEpThumbImg" src="" alt="" class="w-full h-full object-cover" />
+            <div class="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/85 via-black/20 to-black/35"></div>
+            <span id="nextEpNumberBadge" class="absolute top-2 left-2 px-2 py-0.5 rounded-full bg-brand-600/95 text-[10px] font-mono font-extrabold tracking-wider text-white uppercase shadow-md">СЛЕДУЮЩАЯ · ЭП. 2</span>
+            <span id="nextEpDurationBadge" class="hidden absolute bottom-2 right-2 px-1.5 py-0.5 rounded bg-black/80 text-[10px] font-mono font-semibold text-zinc-200 tabular-nums">24:00</span>
+          </div>
+          <div class="pt-2.5 space-y-2.5">
+            <div class="min-w-0">
+              <div id="nextEpTitleText" class="font-display font-bold text-xs sm:text-[13px] text-white truncate leading-snug">Серия 2</div>
+              <div id="nextEpAnimeSubtitle" class="text-[11px] text-zinc-400 truncate">Название аниме</div>
+            </div>
+            <div class="flex items-center gap-2">
+              <button
+                type="button"
+                onclick="playNextEpFromOverlay(event); this.blur();"
+                class="next-ep-watch-btn flex-1 relative overflow-hidden inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold text-zinc-950 bg-white hover:bg-zinc-100 cursor-pointer transition-colors"
+              >
+                <span id="nextEpCountdownBar" class="next-ep-countdown-fill" style="transform:scaleX(0)"></span>
+                <svg class="relative z-10 w-3.5 h-3.5 fill-current shrink-0" viewBox="0 0 24 24"><polygon points="6 4 20 12 6 20 6 4"/></svg>
+                <span id="nextEpWatchNowLabel" class="relative z-10 tabular-nums">Смотреть сейчас</span>
+              </button>
+              <button
+                type="button"
+                onclick="dismissNextEpOverlay(event); this.blur();"
+                title="Остаться на титрах"
+                class="px-3 py-2 rounded-xl bg-white/[0.08] hover:bg-white/[0.15] border border-white/15 text-xs font-semibold text-zinc-200 hover:text-white cursor-pointer transition-colors whitespace-nowrap"
+              >Титры</button>
+            </div>
+          </div>
+        </div>
+
         <!-- Центральный HUD -->
         <div id="playerHudFeedback" class="hidden pointer-events-none absolute inset-0 flex items-center justify-center z-30">
-          <div id="playerHudText" class="px-5 py-2.5 rounded-full bg-black/75 border border-white/15 backdrop-blur-md text-white font-display font-bold text-sm sm:text-base shadow-[0_18px_46px_rgba(0,0,0,0.85)]"></div>
+          <div id="playerHudText" class="px-5 py-2.5 rounded-full bg-[#0c0e16]/92 border border-white/18 text-white font-display font-bold text-sm sm:text-base shadow-[0_18px_46px_rgba(0,0,0,0.85)]"></div>
         </div>
 
         <!-- Плавающие реакции Watch Party поверх видео (не мешают просмотру) -->
@@ -2541,24 +2602,25 @@
         </aside>
       </div><!-- /playerMainStage -->
 
-      <!-- Панель выбора озвучки, управления скипом, хоткеями и статусом (внизу под плеером и чатом) -->
+      <!-- Панель выбора озвучки, управления скипом, хоткеями и статусом (единый лёгкий кино-док под плеером) -->
       <div id="playerDetailsBody" class="p-4 sm:p-6 space-y-5">
+        <div class="player-control-dock space-y-3">
         <!-- Переключатель озвучек: AniLibria HLS / AniDUB / Другие студии -->
-        <div id="voiceoverBar" class="flex flex-wrap items-center justify-between gap-2.5 pb-3.5 border-b border-white/[0.08]">
-          <div class="flex flex-wrap items-center gap-2">
-            <span class="text-xs font-semibold text-zinc-400 mr-0.5">Озвучка:</span>
+        <div id="voiceoverBar" class="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-white/[0.07]">
+          <div class="flex flex-wrap items-center gap-1.5">
+            <span class="text-[11px] font-mono uppercase tracking-wider text-zinc-400 mr-1">Озвучка</span>
             <button
               type="button"
               id="voiceBtn-anilibria"
               onclick="selectVoiceover('anilibria'); this.blur();"
-              class="px-3.5 py-1.5 rounded-xl bg-brand-600 text-white text-xs font-bold transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+              class="px-3.5 py-1.5 rounded-full bg-brand-600 text-white text-xs font-bold transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
             ><span id="voiceBtnAniLibriaLabel">AniLibria · HLS</span></button>
             <button
               type="button"
               id="voiceBtn-anidub"
               onclick="selectAniDubVoiceover(); this.blur();"
               disabled
-              class="px-3.5 py-1.5 rounded-xl bg-dark-800 hover:bg-white/10 border border-white/10 text-zinc-400 text-xs font-semibold transition-colors cursor-pointer disabled:opacity-55 disabled:cursor-not-allowed"
+              class="px-3.5 py-1.5 rounded-full bg-white/[0.05] hover:bg-white/10 border border-white/10 text-zinc-400 text-xs font-semibold transition-colors cursor-pointer disabled:opacity-55 disabled:cursor-not-allowed"
             >
               <span id="voiceBtnAniDubLabel">AniDUB · Поиск...</span>
             </button>
@@ -2566,7 +2628,7 @@
               id="extraVoiceSelect"
               onchange="if(this.value) selectVoiceover(this.value); this.blur();"
               aria-label="Другие студии озвучки"
-              class="hidden bg-dark-800 border border-white/10 hover:border-white/25 rounded-xl px-3 py-1.5 text-xs font-semibold text-zinc-200 outline-none cursor-pointer max-w-[220px]"
+              class="hidden bg-white/[0.05] border border-white/10 hover:border-white/25 rounded-full px-3 py-1.5 text-xs font-semibold text-zinc-200 outline-none cursor-pointer max-w-[220px]"
             >
               <option value="">Другие озвучки...</option>
             </select>
@@ -2575,20 +2637,20 @@
               id="pinDefaultVoiceBtn"
               onclick="pinCurrentVoiceAsDefault(); this.blur();"
               title="Сделать текущую студию озвучкой по умолчанию для всех новых тайтлов"
-              class="px-3 py-1.5 rounded-xl bg-[#1c1f2b] hover:bg-amber-500/25 border border-white/20 hover:border-amber-400/50 text-xs font-semibold text-zinc-100 hover:text-amber-200 transition-colors cursor-pointer"
+              class="px-3 py-1.5 rounded-full bg-white/[0.05] hover:bg-amber-500/20 border border-white/12 hover:border-amber-400/45 text-xs font-semibold text-zinc-200 hover:text-amber-200 transition-colors cursor-pointer"
             >★ По умолч.</button>
           </div>
           <span id="voiceSourceHint" class="text-[11px] text-zinc-400">Прямой поток AniLibria HLS</span>
         </div>
 
-        <div class="flex flex-wrap items-center justify-between gap-3">
-          <div class="flex flex-wrap items-center gap-2">
+        <div class="flex flex-wrap items-center justify-between gap-2.5">
+          <div class="flex flex-wrap items-center gap-1.5">
             <!-- Постоянная кнопка скипа опенинга в панели плеера -->
             <button
               type="button"
               id="manualSkipOpBtn"
               onclick="skipCurrentOpening(event); this.blur();"
-              class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-brand-600 hover:bg-brand-500 text-white text-xs font-bold transition-colors cursor-pointer"
+              class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-brand-600 hover:bg-brand-500 text-white text-xs font-bold transition-colors cursor-pointer shadow-sm"
             >
               <svg class="w-3.5 h-3.5 fill-current" viewBox="0 0 24 24"><path d="M5 5l9 7-9 7V5zm11 0h3v14h-3V5z"/></svg>
               <span>Скип опенинга (S)</span>
@@ -2599,7 +2661,7 @@
               type="button"
               id="autoSkipOpToggleBtn"
               onclick="toggleAutoSkipOpening(); this.blur();"
-              class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#1c1f2b] hover:bg-[#272b3b] border border-white/20 text-zinc-100 text-xs font-semibold transition-colors cursor-pointer"
+              class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/[0.055] hover:bg-white/[0.11] border border-white/12 text-zinc-100 text-xs font-semibold transition-colors cursor-pointer"
             >
               <span id="autoSkipOpToggleText">Авто-скип ОП: Выкл</span>
             </button>
@@ -2608,7 +2670,7 @@
               type="button"
               id="autoNextEpToggleBtn"
               onclick="toggleAutoNextEpisode(); this.blur();"
-              class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-500/20 border border-emerald-400/50 text-emerald-200 text-xs font-bold transition-colors cursor-pointer"
+              class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-emerald-500/18 border border-emerald-400/45 text-emerald-200 text-xs font-bold transition-colors cursor-pointer"
             >
               <span id="autoNextEpToggleText">Авто-след.: Вкл</span>
             </button>
@@ -2618,7 +2680,7 @@
               id="playerScreenshotBtn"
               onclick="captureCleanVideoScreenshot(); this.blur();"
               title="Сохранить чистый PNG-кадр без интерфейса плеера"
-              class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#1c1f2b] hover:bg-[#272b3b] border border-white/20 text-white text-xs font-semibold transition-colors cursor-pointer"
+              class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/[0.055] hover:bg-white/[0.11] border border-white/12 text-zinc-100 hover:text-white text-xs font-semibold transition-colors cursor-pointer"
             >
               <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
               <span>Скрин</span>
@@ -2629,19 +2691,19 @@
               id="playerBookmarkMomentBtn"
               onclick="toggleMomentBookmarkComposer(); this.blur();"
               title="Запомнить текущий таймкод и сцену"
-              class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#1c1f2b] hover:bg-amber-500/20 border border-white/20 hover:border-amber-400/45 text-white text-xs font-semibold transition-colors cursor-pointer"
+              class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/[0.055] hover:bg-amber-500/18 border border-white/12 hover:border-amber-400/45 text-zinc-100 hover:text-amber-100 text-xs font-semibold transition-colors cursor-pointer"
             >
               <svg class="w-3.5 h-3.5 shrink-0 text-amber-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
-              <span>Метка момента</span>
+              <span>Метка</span>
             </button>
           </div>
 
-          <div class="flex flex-wrap items-center gap-2">
+          <div class="flex flex-wrap items-center gap-1.5">
             <button
               type="button"
               id="modalTrailerBtn"
               onclick="openCurrentAnimeTrailer()"
-              class="hidden inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#1c1f2b] hover:bg-[#272b3b] border border-white/20 text-xs font-semibold text-white transition-colors cursor-pointer"
+              class="hidden inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-white/[0.055] hover:bg-white/[0.11] border border-white/12 text-xs font-semibold text-white transition-colors cursor-pointer"
             >
               <svg class="w-3.5 h-3.5 text-brand-400 fill-current" viewBox="0 0 24 24"><polygon points="5 3 19 12 5 21 5 3"/></svg>
               <span>Трейлер</span>
@@ -2650,12 +2712,12 @@
               type="button"
               id="modalFavoriteBtn"
               onclick="toggleModalFavorite()"
-              class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#1c1f2b] hover:bg-rose-500/25 border border-white/20 text-xs font-bold text-white transition-colors cursor-pointer"
+              class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-white/[0.055] hover:bg-rose-500/22 border border-white/12 text-xs font-bold text-white transition-colors cursor-pointer"
             >
               <span id="modalFavoriteIcon" class="inline-flex items-center"></span>
               <span id="modalFavoriteText">В избранное</span>
             </button>
-            <select id="modalStatusSelect" onchange="setAnimeUserStatus(this.value)" class="bg-[#1c1f2b] hover:bg-[#272b3b] border border-white/20 rounded-xl px-3 py-2 text-xs font-bold text-white outline-none cursor-pointer">
+            <select id="modalStatusSelect" onchange="setAnimeUserStatus(this.value)" class="bg-white/[0.055] hover:bg-white/[0.11] border border-white/12 rounded-full px-3 py-1.5 text-xs font-bold text-white outline-none cursor-pointer">
               <option value="">+ В список</option>
               <option value="watching">Смотрю</option>
               <option value="planned">В планах</option>
@@ -2663,6 +2725,7 @@
             </select>
           </div>
         </div>
+        </div><!-- /player-control-dock -->
 
         <!-- Быстрое добавление таймкод-метки и список сохранённых моментов -->
         <div id="momentComposerRow" class="hidden p-3 rounded-2xl bg-[#121218] border border-white/15 flex flex-wrap items-center gap-2">
@@ -3083,9 +3146,10 @@
     </defs>
   </svg>
 
-  <script src="js/themes.js?v=2026.29"></script>
-  <script src="js/app.js?v=2026.29"></script>
-  <script src="js/cinema-pro.js?v=2026.29"></script>
-  <script src="js/upscaler.js?v=2026.29"></script>
+  <script src="js/themes.js?v=2026.30"></script>
+  <script src="js/app.js?v=2026.30"></script>
+  <script src="js/cinema-pro.js?v=2026.30"></script>
+  <script src="js/upscaler.js?v=2026.30"></script>
+  <script src="js/player-pro.js?v=2026.30"></script>
 </body>
 </html>
