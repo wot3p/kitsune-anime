@@ -3280,14 +3280,17 @@ async function loadSeasonGuidePage() {
   const { season, year } = state.seasonGuide;
   const reqId = ++seasonGuideReqSeq;
 
-  // 1. Instant 0ms hit from memory or sessionStorage cache (ZERO skeleton flash!)
+  // 1. Instant 0ms hit from memory or sessionStorage cache (ZERO skeleton flash, ZERO redundant DOM rebuild!)
   const cached = readSeasonGuideSessionCache(season, year);
   if (cached && cached.length) {
     state.seasonGuide.items = cached;
     if (statusEl) {
       statusEl.textContent = `${SEASON_NAMES_RU[season]} ${year} · Реальные данные AniList (клик сразу открывает просмотр)`;
     }
-    renderSeasonGuideGrid();
+    const desiredRenderKey = `${season}_${year}_${state.seasonGuide.filter || 'all'}`;
+    if (grid.dataset.renderedSgKey !== desiredRenderKey || !grid.children.length) {
+      renderSeasonGuideGrid();
+    }
     // Quietly make sure sibling seasons of this year are warm too
     const allWarm = ['WINTER', 'SPRING', 'SUMMER', 'FALL'].every(s => readSeasonGuideSessionCache(s, year));
     if (!allWarm) fetchFullYearSeasonsBatched(year);
@@ -3343,6 +3346,7 @@ function renderSeasonGuideGrid() {
   if (!grid || !state.seasonGuide) return;
 
   const filter = state.seasonGuide.filter || 'all';
+  grid.dataset.renderedSgKey = `${state.seasonGuide.season}_${state.seasonGuide.year}_${filter}`;
   const items = (state.seasonGuide.items || []).filter(a => filter === 'all' || a.seasonKind === filter);
   if (counter) counter.textContent = `Показано: ${items.length}`;
 

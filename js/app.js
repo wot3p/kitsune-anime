@@ -459,6 +459,7 @@ function saveUserScopedData() {
     localStorage.removeItem(`${prefix}_avatar`);
   }
   updateProfileStatsUI();
+  state.tierListDirty = true;
   if (typeof syncNewEpisodesHeaderBadge === 'function') syncNewEpisodesHeaderBadge();
   if (window.KitsuneCloudSync) window.KitsuneCloudSync.schedulePush();
 }
@@ -507,24 +508,9 @@ function toggleTitleLanguage() {
   setTitleLanguage(state.lang === 'ru' ? 'en' : 'ru');
 }
 
-function navigateTo(pageName, pushHash = true) {
-  state.activePage = pageName;
-  if (typeof hideCardQuickPeek === 'function') hideCardQuickPeek(true);
-  document.querySelectorAll('.page-view').forEach(el => {
-    el.classList.add('hidden');
-    el.classList.remove('page-entering');
-  });
-  const target = document.getElementById(`page-${pageName}`);
-  if (target) {
-    target.classList.remove('hidden');
-    void target.offsetWidth;
-    target.classList.add('page-entering');
-    setTimeout(() => target.classList.remove('page-entering'), 220);
-  }
-
+function syncTopNavActivePill(pageName) {
   const isMyList = pageName === 'home' && state.feedTab === 'mylist';
   const activeKey = isMyList ? 'mylist' : pageName;
-
   document.querySelectorAll('.top-nav-pill').forEach(pill => {
     const active = pill.getAttribute('data-top-nav') === activeKey;
     pill.classList.toggle('nav-active', active);
@@ -532,14 +518,46 @@ function navigateTo(pageName, pushHash = true) {
     pill.classList.toggle('text-white', active);
     pill.classList.toggle('text-zinc-300', !active);
   });
+}
+
+function navigateTo(pageName, pushHash = true) {
+  const prevPage = state.activePage;
+  state.activePage = pageName;
+  if (typeof hideCardQuickPeek === 'function') hideCardQuickPeek(true);
+
+  if (prevPage !== pageName) {
+    document.querySelectorAll('.page-view').forEach(el => {
+      if (el.id !== `page-${pageName}`) el.classList.add('hidden');
+      el.classList.remove('page-entering');
+    });
+    const target = document.getElementById(`page-${pageName}`);
+    if (target) target.classList.remove('hidden');
+  }
+
+  syncTopNavActivePill(pageName);
 
   if (pushHash && location.hash !== `#${pageName}`) {
     try { history.pushState({ page: pageName }, '', `#${pageName}`); } catch (e) {}
   }
 
-  if (pageName === 'tierlist') renderTierListPage();
+  // Stop calendar 1s ticker when away from calendar
+  if (pageName !== 'calendar' && typeof calendarTickerInterval !== 'undefined' && calendarTickerInterval) {
+    clearInterval(calendarTickerInterval);
+    calendarTickerInterval = null;
+  }
+
+  if (pageName === 'tierlist') {
+    const rowsEl = document.getElementById('tierRowsContainer');
+    if (!rowsEl || !rowsEl.children.length || state.tierListDirty !== false) {
+      renderTierListPage();
+      state.tierListDirty = false;
+    }
+  }
   if (pageName === 'calendar') {
-    loadRealAniLibriaSchedule(false);
+    const calGrid = document.getElementById('calendarDaysGrid');
+    if (!state.scheduleWeekData || !calGrid || !calGrid.children.length) {
+      loadRealAniLibriaSchedule(false);
+    }
     startRealtimeCalendarTicker();
   }
   if (pageName === 'seasons') {
@@ -547,15 +565,15 @@ function navigateTo(pageName, pushHash = true) {
   }
   if (pageName === 'profile') {
     syncProfileUI();
-    updateProfileStatsUI();
-    renderUserCollection();
-    renderUserFavorites();
-    renderUserShowcase();
-    renderFriendsTab();
+    const activeTab = state.activeProfileTab || 'collection';
+    if (activeTab === 'collection') renderUserCollection();
+    else if (activeTab === 'favorites') renderUserFavorites();
+    else if (activeTab === 'showcase') renderUserShowcase();
+    else if (activeTab === 'friends') renderFriendsTab();
   }
   if (pageName === 'home') {
     const activeFeedBtn = document.getElementById(`tab-${state.feedTab}`);
-    if (activeFeedBtn) positionSlidingTabPill('feedTabsTrack', 'feedTabSlider', activeFeedBtn);
+    if (activeFeedBtn) requestAnimationFrame(() => positionSlidingTabPill('feedTabsTrack', 'feedTabSlider', activeFeedBtn));
     scheduleHeroBackgroundTrailer(state.heroAnime, 950);
   } else {
     stopHeroBackgroundTrailer();
@@ -563,10 +581,10 @@ function navigateTo(pageName, pushHash = true) {
   if (pageName === 'settings') {
     syncSettingsUI();
     const activeStudioBtn = document.querySelector('#studioTabsTrack .studio-tab-btn[data-active="true"]');
-    if (activeStudioBtn) positionSlidingTabPill('studioTabsTrack', 'studioTabSlider', activeStudioBtn);
+    if (activeStudioBtn) requestAnimationFrame(() => positionSlidingTabPill('studioTabsTrack', 'studioTabSlider', activeStudioBtn));
   }
   if (pageName === 'ai') syncAiEngineStatusUI();
-  window.scrollTo({ top: 0, behavior: 'smooth' });
+  if (window.scrollY > 0) window.scrollTo(0, 0);
 }
 
 // Header scroll separation, compact progress hairline, Scroll-to-Top & 60fps scroll boost shield
@@ -1829,6 +1847,7 @@ async function fetchAniLibriaCatalog(page = 1, append = false) {
 }
 
 function switchFeedTab(tab) {
+  const prevTab = state.feedTab;
   state.feedTab = tab;
   if (state.activeStudioFilter) {
     state.activeStudioFilter = null;
@@ -1842,7 +1861,10 @@ function switchFeedTab(tab) {
   if (active) {
     active.classList.add('text-white', 'font-bold');
     active.classList.remove('text-zinc-400', 'font-semibold');
-    positionSlidingTabPill('feedTabsTrack', 'feedTabSlider', active);
+    requestAnimationFrame(() => positionSlidingTabPill('feedTabsTrack', 'feedTabSlider', active));
+  }
+  if (state.activePage === 'home' && typeof syncTopNavActivePill === 'function') {
+    syncTopNavActivePill('home');
   }
   const subBar = document.getElementById('myListSubfilters');
   if (subBar) subBar.classList.toggle('hidden', tab !== 'mylist');
@@ -1850,11 +1872,21 @@ function switchFeedTab(tab) {
   const sentinel = document.getElementById('infiniteScrollSentinel');
   if (sentinel) sentinel.classList.toggle('hidden', tab === 'mylist');
 
+  const grid = document.getElementById('animeCatalogGrid');
   if (tab === 'mylist') {
     renderCatalogGrid();
+    if (grid) grid.dataset.renderedTab = 'mylist';
+  } else if (state.lastCatalogTab === tab && state.catalog.length > 0) {
+    // Already have this catalog tab in memory — avoid wiping & re-fetching on every top-nav click!
+    if (!grid || grid.dataset.renderedTab !== tab || prevTab === 'mylist') {
+      renderCatalogGrid();
+      if (grid) grid.dataset.renderedTab = tab;
+    }
   } else {
+    state.lastCatalogTab = tab;
     state.loadedPage = 0;
     state.hasMorePages = true;
+    if (grid) grid.dataset.renderedTab = tab;
     fetchAniLibriaCatalog(1, false);
   }
 }
@@ -2196,6 +2228,12 @@ function renderCatalogGrid() {
     return;
   }
 
+  if (state.feedTab !== 'mylist') {
+    state.lastCatalogTab = state.feedTab;
+    grid.dataset.renderedTab = state.feedTab;
+  } else {
+    grid.dataset.renderedTab = 'mylist';
+  }
   const sTierIds = new Set((state.tierList.S || []).map(x => x.id));
   grid.innerHTML = list.map((anime, idx) => buildAnimeCardHtml(anime, idx, sTierIds)).join('');
   fetchAiringCountdownsForAnimes(list);
@@ -8258,6 +8296,7 @@ function syncProfileUI() {
 }
 
 function switchProfileTab(tab) {
+  state.activeProfileTab = tab;
   ['collection', 'favorites', 'showcase', 'friends', 'auth'].forEach(t => {
     document.getElementById(`profileContent-${t}`)?.classList.toggle('hidden', t !== tab);
     const btn = document.getElementById(`profileTab-${t}`);
