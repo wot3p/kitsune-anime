@@ -349,6 +349,9 @@ const state = {
     hideClassicRedubs: true,
     preferredVoice: 'anilibria',
     videoFilter: 'normal',
+    upscaleMode: 'off',
+    upscaleStrength: 75,
+    upscaleDeband: true,
     videoVolume: 100,
     defaultQuality: '720',
     seekStep: 5,
@@ -2619,10 +2622,10 @@ async function openAnimePlayer(anime, startEp = null, resumeSec = 0) {
     extIframe.src = 'about:blank';
   }
   if (video) video.classList.remove('hidden');
-  document.getElementById('hlsQualitySelect')?.classList.remove('hidden');
-  document.getElementById('playbackSpeedSelect')?.classList.remove('hidden');
   if (typeof syncCustomHudVisibility === 'function') syncCustomHudVisibility();
   if (typeof applyVideoColorFilter === 'function') applyVideoColorFilter(state.siteSettings.videoFilter || 'normal', false);
+  if (typeof syncCinemaSettingsPopoverUI === 'function') syncCinemaSettingsPopoverUI();
+  if (window.KitsuneUpscaler) window.KitsuneUpscaler.sync();
 
   if (state.hlsInstance) {
     state.hlsInstance.destroy();
@@ -2652,6 +2655,7 @@ async function openAnimePlayer(anime, startEp = null, resumeSec = 0) {
 
   const qSel = document.getElementById('hlsQualitySelect');
   if (qSel) qSel.value = state.siteSettings.defaultQuality || '720';
+  if (typeof syncCinemaSettingsPopoverUI === 'function') syncCinemaSettingsPopoverUI();
 
   const savedHist = state.watchHistory[anime.id];
   const epToPlay = startEp || savedHist?.episode || 1;
@@ -3188,9 +3192,8 @@ function selectVoiceover(sourceKey, isAuto = false) {
       extIframe.src = 'about:blank';
     }
     if (video) video.classList.remove('hidden');
-    if (qSel) qSel.classList.remove('hidden');
-    if (spdSel) spdSel.classList.remove('hidden');
     if (typeof syncCustomHudVisibility === 'function') syncCustomHudVisibility();
+    if (window.KitsuneUpscaler) window.KitsuneUpscaler.sync();
     renderVoiceoverBar(false);
     populateModalRichDetails(state.currentAnime, state.currentAnimeFullApi, state.currentAnimeAniList);
     selectEpisode(state.currentEpisode, Math.floor(state.kodikCurrentTime || 0), true);
@@ -3206,11 +3209,11 @@ function selectVoiceover(sourceKey, isAuto = false) {
       video.pause();
       video.classList.add('hidden');
     }
+    document.getElementById('playerCenterPlayEmblem')?.classList.add('hidden');
     stopAmbilightLoop();
-    if (qSel) qSel.classList.add('hidden');
-    if (spdSel) spdSel.classList.add('hidden');
     if (extIframe) extIframe.classList.remove('hidden');
     if (typeof syncCustomHudVisibility === 'function') syncCustomHudVisibility();
+    if (window.KitsuneUpscaler) window.KitsuneUpscaler.sync();
     renderVoiceoverBar(false);
     selectEpisode(state.currentEpisode, 0, true);
     if (!isAuto) showToast(`Озвучка переключена: ${dub.label}`);
@@ -3358,6 +3361,9 @@ function retryCurrentEpisodeStream() {
 function closePlayerModal() {
   saveCurrentWatchProgress(true);
   stopAmbilightLoop();
+  if (window.KitsuneUpscaler) window.KitsuneUpscaler.stop();
+  if (typeof closeAllPlayerPopovers === 'function') closeAllPlayerPopovers();
+  document.getElementById('playerCenterPlayEmblem')?.classList.add('hidden');
   clearCinemaDim();
   if (typeof clearModalAnimeTint === 'function') clearModalAnimeTint();
   if (typeof stopModalOstPlayback === 'function') stopModalOstPlayback();
@@ -3774,7 +3780,8 @@ function selectEpisode(ep, resumeSec = 0, skipSavePrev = false) {
 
   resolveEpisodeSkipTimestamps(epObj, null);
 
-  const q = document.getElementById('hlsQualitySelect')?.value || state.siteSettings.defaultQuality || '720';
+  const rawQ = document.getElementById('hlsQualitySelect')?.value || state.siteSettings.defaultQuality || '720';
+  const q = ['1440_ai', '4k_ai', '4k_hdr'].includes(rawQ) ? '1080' : rawQ;
   const candidates = [];
   if (epObj) {
     const orderMap = {
@@ -3833,6 +3840,7 @@ function attachVideoSource(candidates, resumeSec = 0, candidateIdx = 0) {
     if (speedSel) video.playbackRate = parseFloat(speedSel.value) || 1;
     video.play().then(() => {
       if (state.siteSettings.ambilight) startAmbilightLoop();
+      if (window.KitsuneUpscaler) window.KitsuneUpscaler.sync();
     }).catch(() => {});
   };
 
@@ -4215,9 +4223,10 @@ function syncAmbilightUI() {
   if (btn) {
     btn.className = on
       ? 'w-full flex items-center justify-between px-3 py-2 rounded-xl bg-brand-500/20 border border-brand-500/50 text-xs text-brand-200 font-bold transition-colors cursor-pointer'
-      : 'w-full flex items-center justify-between px-3 py-2 rounded-xl bg-[#1c1f2b] hover:bg-[#272b3b] border border-white/15 text-xs text-zinc-200 font-semibold transition-colors cursor-pointer';
+      : 'w-full flex items-center justify-between px-3 py-2 rounded-xl bg-white/[0.05] hover:bg-white/[0.1] border border-white/10 text-xs text-zinc-200 font-semibold transition-colors cursor-pointer';
     btn.textContent = on ? 'Амбилайт: Вкл' : 'Амбилайт: Выкл';
   }
+  if (typeof syncCinemaSettingsPopoverUI === 'function') syncCinemaSettingsPopoverUI();
 }
 
 function toggleAmbilight() {
@@ -4267,15 +4276,15 @@ function syncCinemaDimUI() {
   if (!btn) return;
   const enabled = state.siteSettings.cinemaDim !== false;
   if (state.cinemaDimActive) {
-    btn.className = 'inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-amber-500/25 border border-amber-400/55 text-xs text-amber-200 font-bold transition-colors cursor-pointer whitespace-nowrap';
+    btn.className = 'inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full bg-amber-500/22 border border-amber-400/55 text-xs text-amber-200 font-bold transition-colors cursor-pointer whitespace-nowrap';
     btn.title = 'Свет в зале приглушён — нажми, чтобы включить (L)';
     if (lbl) lbl.textContent = 'Свет';
   } else if (enabled) {
-    btn.className = 'inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#1c1f2b] hover:bg-[#272b3b] border border-white/20 text-xs text-white font-semibold transition-colors cursor-pointer whitespace-nowrap';
+    btn.className = 'cinema-pill-btn inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-xs font-semibold cursor-pointer whitespace-nowrap';
     btn.title = 'Приглушать свет автоматически при просмотре (L)';
     if (lbl) lbl.textContent = 'Свет';
   } else {
-    btn.className = 'inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#161822] hover:bg-[#222534] border border-white/15 text-xs text-zinc-300 font-semibold transition-colors cursor-pointer whitespace-nowrap';
+    btn.className = 'cinema-pill-btn inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-xs text-zinc-400 font-semibold cursor-pointer whitespace-nowrap';
     btn.title = 'Приглушение света выключено — нажми, чтобы приглушить (L)';
     if (lbl) lbl.textContent = 'Свет';
   }
@@ -4303,12 +4312,17 @@ function toggleTheaterMode(force) {
   state.theaterMode = typeof force === 'boolean' ? force : !state.theaterMode;
   const modal = document.getElementById('playerModal');
   const btn = document.getElementById('theaterModeBtn');
+  const topBtn = document.getElementById('topTheaterBtn');
   if (modal) modal.classList.toggle('theater-active', state.theaterMode);
   if (btn) {
     btn.className = state.theaterMode
       ? 'w-full flex items-center justify-between px-3 py-2 rounded-xl bg-brand-500/20 border border-brand-500/50 text-xs text-brand-200 font-bold transition-colors cursor-pointer'
-      : 'w-full flex items-center justify-between px-3 py-2 rounded-xl bg-[#1c1f2b] hover:bg-[#272b3b] border border-white/15 text-xs text-white font-semibold transition-colors cursor-pointer';
+      : 'w-full flex items-center justify-between px-3 py-2 rounded-xl bg-white/[0.05] hover:bg-white/[0.1] border border-white/10 text-xs text-white font-semibold transition-colors cursor-pointer';
     btn.textContent = state.theaterMode ? 'Режим кинотеатра: Вкл' : 'Режим кинотеатра';
+  }
+  if (topBtn) {
+    topBtn.classList.toggle('border-brand-400/60', state.theaterMode);
+    topBtn.classList.toggle('text-brand-300', state.theaterMode);
   }
   triggerPlayerHud(state.theaterMode ? 'Режим кинотеатра' : 'Обычный размер');
 }
@@ -4324,14 +4338,17 @@ function triggerPlayerHud(label) {
   window._hudTimer = setTimeout(() => hud.classList.add('hidden'), 900);
 }
 
-function changeHlsQuality(quality) {
+function changeHlsQuality(quality, silentHud = false) {
   const q = quality || document.getElementById('hlsQualitySelect')?.value || '720';
   state.siteSettings.defaultQuality = q;
   persistSiteSettings();
   const video = document.getElementById('animeVideoElement');
   const currentSec = video ? Math.floor(video.currentTime || 0) : 0;
   selectEpisode(state.currentEpisode, currentSec, true);
-  triggerPlayerHud(`Качество: ${q}p`);
+  if (!silentHud) {
+    const tierInfo = window.KitsuneUpscaler?.qualityTiers?.[q];
+    triggerPlayerHud(`Качество: ${tierInfo ? tierInfo.title : q + 'p'}`);
+  }
 }
 
 function changePlaybackSpeed(rate) {
@@ -4563,11 +4580,45 @@ window.addEventListener('keydown', (e) => {
   } else if (e.code === 'ArrowRight') {
     e.preventDefault();
     video.currentTime = Math.min(video.duration || 9999, video.currentTime + step);
-    triggerPlayerHud(`+${step} сек`);
+    if (typeof triggerPlayerSeekRipple === 'function') triggerPlayerSeekRipple(step);
+    else triggerPlayerHud(`+${step} сек`);
   } else if (e.code === 'ArrowLeft') {
     e.preventDefault();
     video.currentTime = Math.max(0, video.currentTime - step);
-    triggerPlayerHud(`-${step} сек`);
+    if (typeof triggerPlayerSeekRipple === 'function') triggerPlayerSeekRipple(-step);
+    else triggerPlayerHud(`-${step} сек`);
+  } else if (e.code === 'ArrowUp') {
+    e.preventDefault();
+    const nextVol = Math.min(100, Math.round((video.volume || 0) * 100) + 5);
+    if (typeof setCustomVideoVolume === 'function') setCustomVideoVolume(nextVol);
+    const sl = document.getElementById('hudVolumeSlider');
+    if (sl) sl.value = String(nextVol);
+    triggerPlayerHud(`Громкость: ${nextVol}%`);
+  } else if (e.code === 'ArrowDown') {
+    e.preventDefault();
+    const nextVol = Math.max(0, Math.round((video.volume || 0) * 100) - 5);
+    if (typeof setCustomVideoVolume === 'function') setCustomVideoVolume(nextVol);
+    const sl = document.getElementById('hudVolumeSlider');
+    if (sl) sl.value = String(nextVol);
+    triggerPlayerHud(`Громкость: ${nextVol}%`);
+  } else if (key === 'u' || key === 'г') {
+    e.preventDefault();
+    if (typeof cycleUpscalerMode === 'function') cycleUpscalerMode();
+  } else if (key === 'b' || key === 'и') {
+    e.preventDefault();
+    if (typeof toggleUpscalerCompare === 'function') toggleUpscalerCompare();
+  } else if (key === 't' || key === 'е') {
+    e.preventDefault();
+    toggleTheaterMode();
+  } else if (key === 'm' || key === 'ь') {
+    e.preventDefault();
+    if (typeof toggleCustomVideoMute === 'function') toggleCustomVideoMute();
+    triggerPlayerHud(video.muted ? 'Звук выкл' : 'Звук вкл');
+  } else if (/^[0-9]$/.test(key) && video.duration) {
+    e.preventDefault();
+    const pct = Number(key) / 10;
+    video.currentTime = video.duration * pct;
+    triggerPlayerHud(`${Math.round(pct * 100)}%`);
   } else if (key === 's' || key === 'ы') {
     e.preventDefault();
     skipActiveSegment();
@@ -8238,6 +8289,10 @@ function updatePlayerPreference(key, value) {
     else stopHeroBackgroundTrailer();
     syncHeroTrailerControls(state.heroAnime);
     startHeroSlider();
+  }
+  if (key === 'defaultQuality' && window.KitsuneUpscaler) {
+    const tier = window.KitsuneUpscaler.qualityTiers?.[value];
+    if (tier) window.KitsuneUpscaler.setMode(tier.upscale, false);
   }
   showToast('Настройка плеера сохранена');
 }

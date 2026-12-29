@@ -17,10 +17,112 @@ const VIDEO_COLOR_FILTERS = [
 
 let isTimelineScrubbing = false;
 let customHudIdleTimer = null;
+let seekRippleTimers = { left: null, right: null };
+
+function closeAllPlayerPopovers(exceptId = '') {
+  ['playerOptionsPopover', 'upscalerPopover', 'cinemaSettingsPopover', 'sleepTimerMenu'].forEach(id => {
+    if (id !== exceptId) document.getElementById(id)?.classList.add('hidden');
+  });
+}
 
 function togglePlayerOptionsMenu(e) {
   if (e) e.stopPropagation();
+  closeAllPlayerPopovers('playerOptionsPopover');
   document.getElementById('playerOptionsPopover')?.classList.toggle('hidden');
+}
+
+function toggleUpscalerPopover(e) {
+  if (e) e.stopPropagation();
+  closeAllPlayerPopovers('upscalerPopover');
+  const pop = document.getElementById('upscalerPopover');
+  if (pop) {
+    pop.classList.toggle('hidden');
+    if (!pop.classList.contains('hidden')) {
+      revealCustomHudControls();
+      if (window.KitsuneUpscaler) window.KitsuneUpscaler.renderOnce();
+    }
+  }
+}
+
+function toggleCinemaSettingsPopover(e) {
+  if (e) e.stopPropagation();
+  closeAllPlayerPopovers('cinemaSettingsPopover');
+  const pop = document.getElementById('cinemaSettingsPopover');
+  if (pop) {
+    pop.classList.toggle('hidden');
+    if (!pop.classList.contains('hidden')) {
+      syncCinemaSettingsPopoverUI();
+      revealCustomHudControls();
+    }
+  }
+}
+
+function selectCinemaQualityPill(q) {
+  if (typeof selectPlayerQualityTier === 'function') {
+    selectPlayerQualityTier(String(q));
+    return;
+  }
+  const sel = document.getElementById('hlsQualitySelect');
+  if (sel) sel.value = String(q);
+  if (typeof changeHlsQuality === 'function') changeHlsQuality(String(q));
+  syncCinemaSettingsPopoverUI();
+}
+
+function selectCinemaSpeedPill(rate) {
+  const sel = document.getElementById('playbackSpeedSelect');
+  if (sel) sel.value = String(rate);
+  if (typeof changePlaybackSpeed === 'function') changePlaybackSpeed(String(rate));
+  syncCinemaSettingsPopoverUI();
+}
+
+function syncCinemaSettingsPopoverUI() {
+  const curQ = window.KitsuneUpscaler?.getActiveQualityTier?.()
+    || document.getElementById('hlsQualitySelect')?.value
+    || state.siteSettings.defaultQuality
+    || '720';
+  const curSpd = document.getElementById('playbackSpeedSelect')?.value || '1';
+  const curFilter = state.siteSettings.videoFilter || 'normal';
+  const tierInfo = window.KitsuneUpscaler?.qualityTiers?.[curQ];
+  const chip = document.getElementById('hudQualityChipLabel');
+  if (chip) chip.textContent = tierInfo ? tierInfo.shortLabel : `${curQ}p`;
+
+  document.querySelectorAll('[data-quality-pill]').forEach(btn => {
+    btn.classList.toggle('is-selected', btn.getAttribute('data-quality-pill') === String(curQ));
+  });
+  document.querySelectorAll('[data-quality-option]').forEach(btn => {
+    btn.classList.toggle('is-selected', btn.getAttribute('data-quality-option') === String(curQ));
+  });
+  document.querySelectorAll('[data-speed-pill]').forEach(btn => {
+    btn.classList.toggle('is-selected', parseFloat(btn.getAttribute('data-speed-pill')) === parseFloat(curSpd));
+  });
+  document.querySelectorAll('[data-vfilter-pill]').forEach(btn => {
+    btn.classList.toggle('is-selected', btn.getAttribute('data-vfilter-pill') === curFilter);
+  });
+
+  const nightBtn = document.getElementById('hudSettingsNightAudioBtn');
+  if (nightBtn) {
+    const on = Boolean(state.siteSettings?.nightAudio);
+    nightBtn.classList.toggle('is-selected', on);
+    nightBtn.textContent = on ? 'Ночной звук: Вкл' : 'Ночной звук';
+  }
+  const ambiBtn = document.getElementById('hudSettingsAmbilightBtn');
+  if (ambiBtn) {
+    const on = state.siteSettings?.ambilight !== false;
+    ambiBtn.classList.toggle('is-selected', on);
+    ambiBtn.textContent = on ? 'Амбилайт: Вкл' : 'Амбилайт';
+  }
+}
+
+function triggerPlayerSeekRipple(deltaSec) {
+  const isRight = Number(deltaSec) >= 0;
+  const el = document.getElementById(isRight ? 'playerSeekRippleRight' : 'playerSeekRippleLeft');
+  const txt = document.getElementById(isRight ? 'playerSeekRightText' : 'playerSeekLeftText');
+  if (!el) return;
+  if (txt) txt.textContent = isRight ? `+${Math.abs(deltaSec)}с` : `-${Math.abs(deltaSec)}с`;
+  el.classList.add('is-flashing');
+  const key = isRight ? 'right' : 'left';
+  clearTimeout(seekRippleTimers[key]);
+  seekRippleTimers[key] = setTimeout(() => el.classList.remove('is-flashing'), 460);
 }
 
 function applyVideoColorFilter(filterKey, notify = false) {
@@ -40,8 +142,10 @@ function applyVideoColorFilter(filterKey, notify = false) {
     btn.title = `Цветофильтр видео: ${found.label}`;
     btn.className = found.key !== 'normal'
       ? 'w-full flex items-center justify-between px-3 py-2 rounded-xl bg-amber-500/20 border border-amber-400/50 text-xs text-amber-200 font-bold transition-colors cursor-pointer'
-      : 'w-full flex items-center justify-between px-3 py-2 rounded-xl bg-[#1c1f2b] hover:bg-[#272b3b] border border-white/15 text-xs text-white font-semibold transition-colors cursor-pointer';
+      : 'w-full flex items-center justify-between px-3 py-2 rounded-xl bg-white/[0.05] hover:bg-white/[0.1] border border-white/10 text-xs text-white font-semibold transition-colors cursor-pointer';
   }
+  syncCinemaSettingsPopoverUI();
+  if (window.KitsuneUpscaler) window.KitsuneUpscaler.renderOnce();
   if (notify) triggerPlayerHud(`Цветофильтр: ${found.label}`);
 }
 
@@ -311,10 +415,13 @@ function revealCustomHudControls() {
   const video = document.getElementById('animeVideoElement');
   if (video && !video.paused && !isTimelineScrubbing) {
     customHudIdleTimer = setTimeout(() => {
-      const menu = document.getElementById('sleepTimerMenu');
-      if (menu && !menu.classList.contains('hidden')) return;
+      const anyPopoverOpen = ['sleepTimerMenu', 'upscalerPopover', 'cinemaSettingsPopover'].some(id => {
+        const el = document.getElementById(id);
+        return el && !el.classList.contains('hidden');
+      });
+      if (anyPopoverOpen) return;
       if (!video.paused && !isTimelineScrubbing) hud.classList.add('hud-idle');
-    }, 2400);
+    }, 2600);
   }
 }
 
@@ -322,17 +429,21 @@ function syncCustomHudPlayState() {
   const video = document.getElementById('animeVideoElement');
   const btn = document.getElementById('hudPlayPauseBtn');
   const hud = document.getElementById('customVideoControls');
+  const centerPlay = document.getElementById('playerCenterPlayEmblem');
   if (!video || !btn) return;
+  const isNative = isNativeVideoVoiceSource();
   if (video.paused) {
-    btn.innerHTML = `<svg class="w-4 h-4 fill-current" viewBox="0 0 24 24"><polygon points="6 4 20 12 6 20 6 4"/></svg>`;
+    btn.innerHTML = `<svg class="w-4 h-4 fill-current translate-x-[0.5px]" viewBox="0 0 24 24"><polygon points="6 4 20 12 6 20 6 4"/></svg>`;
     if (hud) {
       hud.classList.remove('hud-idle');
       hud.classList.add('hud-pinned');
     }
+    if (centerPlay && isNative && video.readyState >= 1) centerPlay.classList.remove('hidden');
     if (typeof clearCinemaDim === 'function') clearCinemaDim();
   } else {
     btn.innerHTML = `<svg class="w-4 h-4 fill-current" viewBox="0 0 24 24"><rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/></svg>`;
     if (hud) hud.classList.remove('hud-pinned');
+    if (centerPlay) centerPlay.classList.add('hidden');
     revealCustomHudControls();
     if (typeof scheduleCinemaDim === 'function') scheduleCinemaDim(1600);
   }
@@ -358,7 +469,7 @@ function seekCustomVideoBy(deltaSec) {
   const target = Math.max(0, Math.min(dur, (video.currentTime || 0) + deltaSec));
   video.currentTime = target;
   syncCustomHudProgress();
-  triggerPlayerHud(deltaSec > 0 ? `+${deltaSec} сек` : `${deltaSec} сек`);
+  triggerPlayerSeekRipple(deltaSec);
   syncWatchPartyFromLocalAction('seek');
 }
 
@@ -622,6 +733,7 @@ const sleepTimerState = {
 
 function toggleSleepTimerMenu(e) {
   if (e) e.stopPropagation();
+  closeAllPlayerPopovers('sleepTimerMenu');
   document.getElementById('sleepTimerMenu')?.classList.toggle('hidden');
 }
 
@@ -2097,6 +2209,17 @@ document.addEventListener('click', (e) => {
   if (sleepMenu && !sleepMenu.contains(e.target) && sleepBtn && !sleepBtn.contains(e.target)) {
     sleepMenu.classList.add('hidden');
   }
+  const upPop = document.getElementById('upscalerPopover');
+  const upHudBtn = document.getElementById('hudUpscaleBtn');
+  const upTopBtn = document.getElementById('topUpscaleBtn');
+  if (upPop && !upPop.contains(e.target) && (!upHudBtn || !upHudBtn.contains(e.target)) && (!upTopBtn || !upTopBtn.contains(e.target))) {
+    upPop.classList.add('hidden');
+  }
+  const setPop = document.getElementById('cinemaSettingsPopover');
+  const setBtn = document.getElementById('hudSettingsBtn');
+  if (setPop && !setPop.contains(e.target) && (!setBtn || !setBtn.contains(e.target))) {
+    setPop.classList.add('hidden');
+  }
 });
 
 // Initialize Cinema Pro features after DOM ready
@@ -2108,6 +2231,8 @@ window.addEventListener('DOMContentLoaded', () => {
   if (video) video.volume = Math.max(0, Math.min(1, vol / 100));
   if (volSlider) volSlider.value = String(vol);
   syncVolumeIconUI();
+  syncCinemaSettingsPopoverUI();
+  if (window.KitsuneUpscaler) window.KitsuneUpscaler.init();
   updateProfileStatsUI();
   loadHomeStreamingShelves();
 });
@@ -3843,10 +3968,11 @@ function syncNightAudioUI() {
   if (btn) {
     btn.className = on
       ? 'w-full flex items-center justify-between px-3 py-2 rounded-xl bg-emerald-500/20 border border-emerald-400/50 text-xs text-emerald-200 font-bold transition-colors cursor-pointer'
-      : 'w-full flex items-center justify-between px-3 py-2 rounded-xl bg-[#1c1f2b] hover:bg-emerald-500/20 border border-white/15 text-xs text-white font-semibold transition-colors cursor-pointer';
+      : 'w-full flex items-center justify-between px-3 py-2 rounded-xl bg-white/[0.05] hover:bg-emerald-500/20 border border-white/10 text-xs text-white font-semibold transition-colors cursor-pointer';
     btn.textContent = on ? 'Ночной звук: Вкл' : 'Ночной звук: Выкл';
   }
   if (chk) chk.checked = on;
+  syncCinemaSettingsPopoverUI();
 }
 
 function toggleNightAudioMode(forceVal) {
@@ -3901,7 +4027,7 @@ function pinCurrentVoiceAsDefault() {
   showToast(`Озвучка по умолчанию: ${activeExt.label}`);
 }
 
-// --- 18C. CLEAN VIDEO FRAME SCREENSHOT (PNG) ---
+// --- 18C. CLEAN VIDEO FRAME SCREENSHOT (PNG, SUPPORTS UPSCALED WEBGL OUTPUT) ---
 function captureCleanVideoScreenshot() {
   const video = document.getElementById('animeVideoElement');
   if (!video || !isNativeVideoVoiceSource()) {
@@ -3913,12 +4039,26 @@ function captureCleanVideoScreenshot() {
     return;
   }
   try {
-    const canvas = document.createElement('canvas');
-    canvas.width = video.videoWidth;
-    canvas.height = video.videoHeight;
-    const ctx = canvas.getContext('2d');
-    ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
-    const dataUrl = canvas.toDataURL('image/png');
+    let dataUrl = '';
+    let outW = video.videoWidth;
+    let outH = video.videoHeight;
+    let upscaledTag = '';
+
+    const upscaledFrame = window.KitsuneUpscaler?.captureFrame?.();
+    if (upscaledFrame && upscaledFrame.dataUrl) {
+      dataUrl = upscaledFrame.dataUrl;
+      outW = upscaledFrame.width;
+      outH = upscaledFrame.height;
+      upscaledTag = ' · GPU';
+    } else {
+      const canvas = document.createElement('canvas');
+      canvas.width = video.videoWidth;
+      canvas.height = video.videoHeight;
+      const ctx = canvas.getContext('2d');
+      ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+      dataUrl = canvas.toDataURL('image/png');
+    }
+
     const a = document.createElement('a');
     const titleSlug = String(state.currentAnime?.title || 'anime')
       .toLowerCase()
@@ -3930,12 +4070,12 @@ function captureCleanVideoScreenshot() {
     const mm = String(Math.floor(sec / 60)).padStart(2, '0');
     const ss = String(sec % 60).padStart(2, '0');
     a.href = dataUrl;
-    a.download = `kitsune_${titleSlug}_ep${ep}_${mm}-${ss}.png`;
+    a.download = `kitsune_${titleSlug}_ep${ep}_${mm}-${ss}${upscaledTag ? '_gpu' : ''}.png`;
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
-    if (typeof triggerPlayerHud === 'function') triggerPlayerHud(`Скриншот ${canvas.width}×${canvas.height}`);
-    showToast(`Чистый кадр сохранён (${canvas.width}×${canvas.height} PNG)`);
+    if (typeof triggerPlayerHud === 'function') triggerPlayerHud(`Скриншот ${outW}×${outH}${upscaledTag}`);
+    showToast(`Чистый кадр сохранён (${outW}×${outH} PNG${upscaledTag})`);
   } catch (e) {
     showToast('Сервер потока ограничил захват кадра (CORS)');
   }
@@ -4398,6 +4538,7 @@ function applyVideoAspectZoom(isFill, showFeedback = false) {
   }
   if (lbl) lbl.textContent = isFill ? 'Во весь кадр' : 'По экрану';
   if (btn) btn.classList.toggle('text-brand-300', Boolean(isFill));
+  if (window.KitsuneUpscaler) window.KitsuneUpscaler.renderOnce();
   if (showFeedback && typeof triggerPlayerHud === 'function') {
     triggerPlayerHud(isFill ? 'Масштаб: Без чёрных полос (Fill)' : 'Масштаб: По размеру (Fit)');
   }
