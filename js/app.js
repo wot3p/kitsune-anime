@@ -261,6 +261,11 @@ const state = {
   isFetchingMore: false,
   hasMorePages: true,
   heroSlides: [...FALLBACK_CATALOG.slice(0, 5)],
+  heroPool: [],
+  heroHourBucket: Math.floor(Date.now() / 3600000),
+  heroCatalogFetchedAt: 0,
+  heroHourlyTimer: null,
+  heroHourlyRefreshing: false,
   heroIndex: 0,
   heroPaused: false,
   heroTimer: null,
@@ -574,6 +579,7 @@ function navigateTo(pageName, pushHash = true) {
   if (pageName === 'home') {
     const activeFeedBtn = document.getElementById(`tab-${state.feedTab}`);
     if (activeFeedBtn) requestAnimationFrame(() => positionSlidingTabPill('feedTabsTrack', 'feedTabSlider', activeFeedBtn));
+    if (typeof checkHourlyHeroRotation === 'function') checkHourlyHeroRotation();
     scheduleHeroBackgroundTrailer(state.heroAnime, 950);
   } else {
     stopHeroBackgroundTrailer();
@@ -1279,6 +1285,168 @@ function startAiringCountdownTicker() {
   }, 60000);
 }
 
+const HERO_ROTATION_INTERVAL_MS = 60 * 60 * 1000;
+
+function getHeroHourBucket(nowMs = Date.now()) {
+  return Math.floor(nowMs / HERO_ROTATION_INTERVAL_MS);
+}
+
+function seededShuffleIndices(length, seed) {
+  const arr = Array.from({ length }, (_, i) => i);
+  let s = (Math.imul((Number(seed) || 1) ^ 0x9e3779b9, 0x85ebca6b) >>> 0) || 1;
+  for (let i = arr.length - 1; i > 0; i--) {
+    s = (Math.imul(s, 1664525) + 1013904223) >>> 0;
+    const j = s % (i + 1);
+    const tmp = arr[i];
+    arr[i] = arr[j];
+    arr[j] = tmp;
+  }
+  return arr;
+}
+
+function pickHourlyHeroSlides(pool, hourBucket = getHeroHourBucket(), count = 5) {
+  if (!Array.isArray(pool) || !pool.length) return [];
+  const seen = new Set();
+  const unique = [];
+  for (const item of pool) {
+    if (!item || item.isAnnouncement || !item.poster || item.poster === POSTER_FALLBACK_SVG) continue;
+    const key = item.alias ? `alias:${String(item.alias).toLowerCase()}` : `id:${item.id}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    unique.push(item);
+  }
+  if (!unique.length) return [];
+  const rich = unique.filter(a => a.malId || a.trailerId || a.backgroundCover);
+  const candidates = (rich.length >= count * 2 ? rich : unique).slice(0, 35);
+  if (candidates.length <= count) return candidates.slice(0, count);
+
+  const slotsPerCycle = Math.max(1, Math.floor(candidates.length / count));
+  const cycle = Math.floor(hourBucket / slotsPerCycle);
+  const slot = ((hourBucket % slotsPerCycle) + slotsPerCycle) % slotsPerCycle;
+  const order = seededShuffleIndices(candidates.length, cycle + 1337);
+  const start = slot * count;
+  return order.slice(start, start + count).map(idx => candidates[idx]);
+}
+
+function applyHourlyHeroSlides(pool, hourBucket = getHeroHourBucket(), animateSwap = false) {
+  if (Array.isArray(pool) && pool.length) {
+    state.heroPool = pool.slice(0, 40);
+  }
+  const sourcePool = state.heroPool.length ? state.heroPool : (state.catalog.length ? state.catalog : FALLBACK_CATALOG);
+  const nextSlides = pickHourlyHeroSlides(sourcePool, hourBucket, 5);
+  if (!nextSlides.length) return false;
+
+  const sameSet = state.heroHourBucket === hourBucket
+    && state.heroSlides.length === nextSlides.length
+    && state.heroSlides.every((s, idx) => s && nextSlides[idx] && s.id === nextSlides[idx].id);
+
+  state.heroHourBucket = hourBucket;
+  if (sameSet) {
+    state.heroSlides = nextSlides;
+    if (state.heroSlides[state.heroIndex]) {
+      state.heroAnime = state.heroSlides[state.heroIndex];
+    }
+    enrichHeroBannersFromAniList(nextSlides);
+    return false;
+  }
+
+  state.heroSlides = nextSlides;
+  state.heroIndex = 0;
+  if (animateSwap) stopHeroBackgroundTrailer();
+  updateHeroBanner(nextSlides[0], animateSwap);
+  enrichHeroBannersFromAniList(nextSlides);
+  startHeroSlider();
+  return true;
+}
+
+async function fetchFreshHeroPoolSilent() {
+  try {
+    const currentYear = new Date().getFullYear();
+    const [alData, yaniList] = await Promise.all([
+      fetchAniLibriaJson('/anime/catalog/releases?page=1&limit=20&f[sorting]=FRESH_AT_DESC', 5500, true),
+      fetchYaniJson('/anime?limit=20&offset=0&sort=views&sort_forward=false', 6000, true)
+    ]);
+    const alRaw = Array.isArray(alData?.data) ? alData.data : (Array.isArray(alData) ? alData : []);
+    const alNormalized = alRaw
+      .map(normalizeRelease)
+      .filter(a => a && !a.isAnnouncement && (!a.year || Number(a.year) <= currentYear) && (Number(a.episodes) > 0 || a.isOngoing || a.releaseId));
+    const yaniNormalized = Array.isArray(yaniList)
+      ? yaniList.map(normalizeYaniAnime).filter(a => a && !a.isAnnouncement)
+      : [];
+
+    const alByAlias = new Map();
+    const alByTitleYr = new Map();
+    alNormalized.forEach(a => {
+      if (a.alias) alByAlias.set(String(a.alias).toLowerCase(), a);
+      alByTitleYr.set(`${normalizeTitleForMatch(a.title)}_${a.year || ''}`, a);
+    });
+    const consumedYaniIds = new Set();
+    yaniNormalized.forEach(y => {
+      const mAl = (y.alias && alByAlias.get(String(y.alias).toLowerCase()))
+        || alByTitleYr.get(`${normalizeTitleForMatch(y.title)}_${y.year || ''}`);
+      if (mAl) {
+        consumedYaniIds.add(y.id);
+        if (!mAl.yaniId && y.yaniId) mAl.yaniId = y.yaniId;
+        if (!mAl.malId && y.malId) mAl.malId = y.malId;
+        if (!mAl.rating && y.rating) { mAl.rating = y.rating; mAl.ratingSource = y.ratingSource; }
+        registerAnime(mAl);
+      }
+    });
+    const remainingYani = yaniNormalized.filter(y => !consumedYaniIds.has(y.id));
+    remainingYani.sort((a, b) => (b.alias ? 1 : 0) - (a.alias ? 1 : 0));
+
+    const merged = [];
+    const seen = new Set();
+    [...alNormalized, ...remainingYani].forEach(item => {
+      if (!item) return;
+      const k = item.alias ? `alias:${String(item.alias).toLowerCase()}` : `t:${normalizeTitleForMatch(item.title)}_${item.year || ''}`;
+      if (seen.has(k)) return;
+      seen.add(k);
+      merged.push(item);
+    });
+    return merged.slice(0, 40);
+  } catch (e) {
+    return [];
+  }
+}
+
+async function checkHourlyHeroRotation() {
+  const currentBucket = getHeroHourBucket();
+  if (currentBucket === state.heroHourBucket || state.heroHourlyRefreshing) return;
+  if (document.body.classList.contains('player-open') || state.heroTrailerUnmuted) return;
+
+  state.heroHourlyRefreshing = true;
+  try {
+    if (state.heroPool.length >= 6) {
+      applyHourlyHeroSlides(state.heroPool, currentBucket, true);
+    }
+    const staleCatalog = (Date.now() - (state.heroCatalogFetchedAt || 0)) >= (HERO_ROTATION_INTERVAL_MS - 120000);
+    if (staleCatalog || state.heroPool.length < 10) {
+      const freshPool = await fetchFreshHeroPoolSilent();
+      if (freshPool.length >= 6) {
+        state.heroCatalogFetchedAt = Date.now();
+        try {
+          sessionStorage.setItem('kitsune_home_cat_v25', JSON.stringify({
+            ts: state.heroCatalogFetchedAt,
+            hourBucket: currentBucket,
+            items: freshPool
+          }));
+        } catch (e) {}
+        applyHourlyHeroSlides(freshPool, currentBucket, false);
+      }
+    }
+  } finally {
+    state.heroHourlyRefreshing = false;
+  }
+}
+
+function startHourlyHeroWatcher() {
+  if (state.heroHourlyTimer) clearInterval(state.heroHourlyTimer);
+  state.heroHourlyTimer = setInterval(() => {
+    if (!document.hidden) checkHourlyHeroRotation();
+  }, 60000);
+}
+
 function startHeroSlider() {
   clearInterval(state.heroTimer);
   if (isReducedMotionPreferred()) return;
@@ -1637,33 +1805,20 @@ function buildFullCatalogYaniPath(page) {
 async function enrichHeroBannersFromAniList(slides) {
   if (!Array.isArray(slides) || !slides.length) return;
   const malIds = slides.map(s => Number(s?.malId)).filter(id => Number.isFinite(id) && id > 0);
-  if (!malIds.length) return;
-  const gql = `query ($ids: [Int]) {
-    Page(perPage: 10) {
-      media(idMal_in: $ids, type: ANIME) {
-        idMal
-        bannerImage
-        coverImage { extraLarge color }
-        trailer { id site }
-        nextAiringEpisode { episode airingAt }
-      }
-    }
-  }`;
-  const data = await fetchAniListGraphQL(gql, { ids: malIds }, `hero_banners_v2_${malIds.join('_')}`);
-  const media = data?.Page?.media;
-  if (!Array.isArray(media) || !media.length) return;
-  const byMal = new Map(media.map(m => [Number(m.idMal), m]));
+  const missingMalSlides = slides.filter(s => !(Number(s?.malId) > 0) && (!s?.backgroundCover || !s?.trailerId) && (s?.titleEn || s?.title));
+  if (!malIds.length && !missingMalSlides.length) return;
+
   let updatedActiveCover = false;
   let updatedActiveMeta = false;
-  slides.forEach(s => {
-    const m = byMal.get(Number(s?.malId));
-    if (!m) return;
+  const applyMediaToSlide = (s, m) => {
+    if (!s || !m) return;
+    if (m.idMal && !s.malId) s.malId = Number(m.idMal);
     if (m.bannerImage) s.backgroundCover = m.bannerImage;
     if (m.coverImage?.extraLarge && !s.posterFull) s.posterFull = m.coverImage.extraLarge;
     if (m.coverImage?.color) s.themeColor = m.coverImage.color;
     if (m.trailer?.site === 'youtube' && m.trailer?.id) s.trailerId = m.trailer.id;
-    if (m.nextAiringEpisode?.airingAt) {
-      airingCountdownCache.set(Number(m.idMal), {
+    if (m.nextAiringEpisode?.airingAt && (s.malId || m.idMal)) {
+      airingCountdownCache.set(Number(s.malId || m.idMal), {
         episode: m.nextAiringEpisode.episode,
         airingAt: m.nextAiringEpisode.airingAt,
         fetchedAt: Date.now()
@@ -1674,7 +1829,61 @@ async function enrichHeroBannersFromAniList(slides) {
       if (m.bannerImage) updatedActiveCover = true;
       updatedActiveMeta = true;
     }
-  });
+  };
+
+  const tasks = [];
+  if (malIds.length) {
+    const gql = `query ($ids: [Int]) {
+      Page(perPage: 10) {
+        media(idMal_in: $ids, type: ANIME) {
+          idMal
+          bannerImage
+          coverImage { extraLarge color }
+          trailer { id site }
+          nextAiringEpisode { episode airingAt }
+        }
+      }
+    }`;
+    tasks.push(
+      fetchAniListGraphQL(gql, { ids: malIds }, `hero_banners_v2_${malIds.join('_')}`).then(data => {
+        const media = data?.Page?.media;
+        if (!Array.isArray(media) || !media.length) return;
+        const byMal = new Map(media.map(m => [Number(m.idMal), m]));
+        slides.forEach(s => {
+          const m = byMal.get(Number(s?.malId));
+          if (m) applyMediaToSlide(s, m);
+        });
+      })
+    );
+  }
+
+  if (missingMalSlides.length) {
+    const vars = {};
+    const varDecls = [];
+    const fields = [];
+    missingMalSlides.slice(0, 5).forEach((s, idx) => {
+      const q = String(s.titleEn || s.title || '').replace(/\s*\([^)]*\)\s*/g, ' ').trim();
+      if (!q) return;
+      vars[`q${idx}`] = q;
+      varDecls.push(`$q${idx}: String`);
+      fields.push(`s${idx}: Media(search: $q${idx}, type: ANIME, sort: POPULARITY_DESC) { idMal bannerImage coverImage { extraLarge color } trailer { id site } nextAiringEpisode { episode airingAt } }`);
+    });
+    if (fields.length) {
+      const searchGql = `query (${varDecls.join(', ')}) { ${fields.join(' ')} }`;
+      const cacheKey = `hero_search_v1_${Object.values(vars).join('|')}`;
+      tasks.push(
+        fetchAniListGraphQL(searchGql, vars, cacheKey).then(data => {
+          if (!data) return;
+          missingMalSlides.slice(0, 5).forEach((s, idx) => {
+            const m = data[`s${idx}`];
+            if (m) applyMediaToSlide(s, m);
+          });
+        })
+      );
+    }
+  }
+
+  await Promise.all(tasks);
   if (updatedActiveCover && state.heroAnime) {
     const bg = document.getElementById('heroPosterBg');
     if (bg && state.heroAnime.backgroundCover) {
@@ -1700,17 +1909,16 @@ async function fetchAniLibriaCatalog(page = 1, append = false) {
 
   const isDefaultPopularP1 = !append && page === 1 && state.feedTab === 'popular' && !state.selectedGenreId && !state.selectedYear && !state.selectedStatus;
   let paintedFromSessionCache = false;
+  let forceFreshHourlyFetch = false;
+  const currentHeroBucket = getHeroHourBucket();
   if (isDefaultPopularP1 && !state.catalog.length) {
     try {
       const cached = safeJsonParse(sessionStorage.getItem('kitsune_home_cat_v25'), null);
-      if (cached && Array.isArray(cached.items) && cached.items.length >= 6 && (Date.now() - (cached.ts || 0)) < 240000) {
+      if (cached && Array.isArray(cached.items) && cached.items.length >= 6 && (Date.now() - (cached.ts || 0)) < HERO_ROTATION_INTERVAL_MS) {
         state.catalog = cached.items.map(x => registerAnime(x));
-        const hc = state.catalog.filter(a => a.poster && a.poster !== POSTER_FALLBACK_SVG).slice(0, 5);
-        if (hc.length) {
-          state.heroSlides = hc;
-          state.heroIndex = 0;
-          updateHeroBanner(hc[0]);
-        }
+        state.heroCatalogFetchedAt = cached.ts || Date.now();
+        if (cached.hourBucket !== currentHeroBucket) forceFreshHourlyFetch = true;
+        applyHourlyHeroSlides(state.catalog, currentHeroBucket, false);
         renderCatalogGrid();
         if (typeof renderTop10HomeShelf === 'function') renderTop10HomeShelf();
         paintedFromSessionCache = true;
@@ -1737,8 +1945,8 @@ async function fetchAniLibriaCatalog(page = 1, append = false) {
     // while every non-AniLibria title stays accessible seamlessly right in the catalog & search.
     const currentYear = new Date().getFullYear();
     const [alData, yaniList] = await Promise.all([
-      fetchAniLibriaJson(buildCatalogApiPath(page), 5500),
-      fetchYaniJson(buildFullCatalogYaniPath(page), 6000)
+      fetchAniLibriaJson(buildCatalogApiPath(page), 5500, forceFreshHourlyFetch),
+      fetchYaniJson(buildFullCatalogYaniPath(page), 6000, forceFreshHourlyFetch)
     ]);
 
     const alRaw = Array.isArray(alData?.data) ? alData.data : (Array.isArray(alData) ? alData : []);
@@ -1807,16 +2015,16 @@ async function fetchAniLibriaCatalog(page = 1, append = false) {
       } else {
         state.catalog = normalized;
         if (state.feedTab === 'popular' && !state.selectedGenreId && !state.selectedYear && !state.selectedStatus) {
+          const heroBucketNow = getHeroHourBucket();
+          state.heroCatalogFetchedAt = Date.now();
           try {
-            sessionStorage.setItem('kitsune_home_cat_v25', JSON.stringify({ ts: Date.now(), items: normalized.slice(0, 24) }));
+            sessionStorage.setItem('kitsune_home_cat_v25', JSON.stringify({
+              ts: state.heroCatalogFetchedAt,
+              hourBucket: heroBucketNow,
+              items: normalized.slice(0, 40)
+            }));
           } catch (e) {}
-          const heroCandidates = normalized.filter(a => a.poster && a.poster !== POSTER_FALLBACK_SVG).slice(0, 5);
-          if (heroCandidates.length) {
-            state.heroSlides = heroCandidates;
-            state.heroIndex = 0;
-            updateHeroBanner(heroCandidates[0]);
-            enrichHeroBannersFromAniList(heroCandidates);
-          }
+          applyHourlyHeroSlides(normalized, heroBucketNow, false);
           if (typeof renderTop10HomeShelf === 'function') renderTop10HomeShelf();
         }
       }
@@ -3477,6 +3685,7 @@ function closePlayerModal() {
   animateCloseModal('playerModal', () => {
     document.body.style.overflow = '';
     if (state.activePage === 'home') {
+      if (typeof checkHourlyHeroRotation === 'function') checkHourlyHeroRotation();
       scheduleHeroBackgroundTrailer(state.heroAnime, 1400);
     }
   });
@@ -9093,6 +9302,7 @@ document.addEventListener('visibilitychange', () => {
   if (document.hidden) {
     stopHeroBackgroundTrailer();
   } else if (state.activePage === 'home' && !document.body.classList.contains('player-open')) {
+    if (typeof checkHourlyHeroRotation === 'function') checkHourlyHeroRotation();
     scheduleHeroBackgroundTrailer(state.heroAnime, 1200);
   }
 });
@@ -9137,9 +9347,15 @@ window.addEventListener('DOMContentLoaded', () => {
   syncAiEngineStatusUI();
   renderContinueWatching();
   populateGenreSelect();
+  const initialHourlyFallback = pickHourlyHeroSlides(FALLBACK_CATALOG, getHeroHourBucket(), 5);
+  if (initialHourlyFallback.length) {
+    state.heroSlides = initialHourlyFallback;
+    state.heroHourBucket = getHeroHourBucket();
+  }
   updateHeroBanner(state.heroSlides[0]);
   renderCatalogGrid();
   startHeroSlider();
+  startHourlyHeroWatcher();
   setupHeroTrailerObserver();
   startAiringCountdownTicker();
   setupInfiniteScroll();
