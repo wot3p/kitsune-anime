@@ -67,11 +67,13 @@
       box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.14);
     }
     body[data-season-theme="default"]:not([data-ui-morph]) .hero-slide-thumb[data-active="true"] {
-      border-color: rgba(255, 255, 255, 0.44);
-      background: rgba(28, 32, 45, 0.88);
+      border-color: rgba(255, 255, 255, 0.36);
+      background: linear-gradient(180deg, rgba(32, 36, 50, 0.92), rgba(16, 18, 26, 0.94));
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18), 0 12px 28px -10px rgba(0, 0, 0, 0.85);
     }
     body[data-season-theme="default"]:not([data-ui-morph]) .hero-progress-bar {
-      background-color: rgba(244, 244, 245, 0.88) !important;
+      background: linear-gradient(90deg, rgba(255, 255, 255, 0.55), #ffffff) !important;
+      box-shadow: 0 0 10px rgba(255, 255, 255, 0.55);
     }
     body[data-season-theme="default"]:not([data-ui-morph]) .anime-card .card-surface {
       background: #151822;
@@ -2482,17 +2484,18 @@ button:active:not(:disabled) {
 .hero-slide-thumb {
   position: relative;
   overflow: hidden;
-  transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.2s ease, opacity 0.2s ease;
+  transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.2s ease, opacity 0.2s ease, background-color 0.2s ease;
 }
 .hero-slide-thumb[data-active="true"] {
   border-color: var(--brand-400);
   opacity: 1;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16), 0 12px 26px -10px rgba(0, 0, 0, 0.85);
 }
 .hero-slide-thumb[data-active="false"] {
   opacity: 0.58;
 }
 .hero-slide-thumb[data-active="false"]:hover {
-  opacity: 0.92;
+  opacity: 0.94;
   transform: translate3d(0, -2px, 0);
 }
 @keyframes heroProgressFill {
@@ -2500,8 +2503,16 @@ button:active:not(:disabled) {
   to { transform: scaleX(1); }
 }
 .hero-progress-bar {
+  height: 2.5px !important;
+  background: linear-gradient(90deg, var(--brand-500), #ffffff 135%);
+  box-shadow: 0 0 10px var(--season-glow, rgba(200, 62, 54, 0.5));
   transform-origin: left center;
   animation: heroProgressFill 7.5s linear forwards;
+}
+#heroBannerSection:hover .hero-progress-bar,
+body.tab-hidden .hero-progress-bar,
+body.player-open .hero-progress-bar {
+  animation-play-state: paused !important;
 }
 
 /* Luxury streaming poster cards — stable hitbox + GPU-composited inner lift (zero pointer flicker, zero box-shadow paint) */
@@ -3059,6 +3070,166 @@ input[type="search"]::-webkit-search-results-decoration {
 }
 .avatar-frame-opt.is-active {
   background: rgba(255, 255, 255, 0.1);
+}
+
+/* Crystalline Header Snow Toggle Button (60fps tactile frost button) */
+.snow-header-btn {
+  background: rgba(255, 255, 255, 0.045);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  color: rgba(161, 161, 170, 0.9);
+  transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease, box-shadow 0.22s ease, transform 0.16s ease;
+}
+.snow-header-btn:hover {
+  background: rgba(186, 230, 253, 0.1);
+  border-color: rgba(186, 230, 253, 0.28);
+  color: #e0f2fe;
+}
+.snow-header-btn:active {
+  transform: scale(0.94);
+}
+.snow-header-btn .snow-crystal-svg {
+  transition: transform 0.38s cubic-bezier(0.22, 1, 0.36, 1), filter 0.25s ease;
+}
+.snow-header-btn:hover .snow-crystal-svg {
+  transform: rotate(30deg) scale(1.07);
+}
+.snow-header-btn.is-snow-on {
+  background: linear-gradient(145deg, rgba(186, 230, 253, 0.18) 0%, rgba(56, 189, 248, 0.07) 100%);
+  border-color: rgba(186, 230, 253, 0.38);
+  color: #e0f2fe;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.28),
+    0 0 18px -5px rgba(125, 211, 252, 0.55);
+}
+.snow-header-btn.is-snow-on:hover {
+  background: linear-gradient(145deg, rgba(186, 230, 253, 0.24) 0%, rgba(56, 189, 248, 0.12) 100%);
+  border-color: rgba(224, 242, 254, 0.52);
+  color: #ffffff;
+}
+.snow-header-btn.is-snow-on .snow-crystal-svg {
+  filter: drop-shadow(0 0 5px rgba(186, 230, 253, 0.55));
+}
+.snow-header-btn .snow-active-dot {
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  width: 5px;
+  height: 5px;
+  border-radius: 9999px;
+  background: #7dd3fc;
+  box-shadow: 0 0 7px rgba(125, 211, 252, 0.95);
+  opacity: 0;
+  transform: scale(0.4);
+  transition: opacity 0.2s ease, transform 0.2s ease;
+}
+.snow-header-btn.is-snow-on .snow-active-dot {
+  opacity: 1;
+  transform: scale(1);
+}
+.snow-header-btn .snow-spark {
+  position: absolute;
+  width: 2px;
+  height: 2px;
+  border-radius: 9999px;
+  background: #ffffff;
+  opacity: 0;
+  pointer-events: none;
+}
+.snow-header-btn.is-snow-on .snow-spark-1 {
+  left: 7px;
+  bottom: 7px;
+  animation: snowSparkTwinkle 2.8s ease-in-out infinite;
+}
+.snow-header-btn.is-snow-on .snow-spark-2 {
+  right: 8px;
+  bottom: 10px;
+  animation: snowSparkTwinkle 3.4s ease-in-out 1.1s infinite;
+}
+@keyframes snowSparkTwinkle {
+  0%, 100% { opacity: 0.1; transform: scale(0.7); }
+  50% { opacity: 0.9; transform: scale(1.25); }
+}
+body.is-scrolling .snow-header-btn .snow-spark,
+body.tab-hidden .snow-header-btn .snow-spark {
+  animation-play-state: paused !important;
+}
+
+/* Unified tactile jewel header buttons (matching snow button craft) */
+.header-jewel-btn {
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1);
+  transition: background-color 0.18s ease, border-color 0.18s ease, color 0.18s ease, box-shadow 0.2s ease, transform 0.14s ease;
+}
+.header-jewel-btn:hover {
+  background: rgba(255, 255, 255, 0.1);
+  border-color: rgba(255, 255, 255, 0.2);
+  color: #ffffff;
+}
+.header-jewel-btn:active {
+  transform: scale(0.96);
+}
+.evening-header-btn:hover {
+  background: linear-gradient(145deg, rgba(244, 63, 94, 0.16), rgba(251, 191, 36, 0.08));
+  border-color: rgba(251, 113, 133, 0.36);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18), 0 0 16px -6px rgba(244, 63, 94, 0.55);
+}
+.evening-header-btn .evening-star-svg {
+  transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.evening-header-btn:hover .evening-star-svg {
+  transform: rotate(22deg) scale(1.1);
+}
+
+/* Editorial Modal Specs Ribbon & Score Mini-Bars */
+.modal-specs-ribbon .modal-spec-cell {
+  border-right: 1px solid rgba(255, 255, 255, 0.06);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+}
+@media (min-width: 640px) {
+  .modal-specs-ribbon .modal-spec-cell {
+    border-bottom: 0;
+  }
+  .modal-specs-ribbon .modal-spec-cell:last-child {
+    border-right: 0;
+  }
+}
+.modal-score-bar-track {
+  height: 3px;
+  border-radius: 9999px;
+  background: rgba(255, 255, 255, 0.08);
+  overflow: hidden;
+  margin-top: 5px;
+}
+.modal-score-bar-fill {
+  height: 100%;
+  border-radius: 9999px;
+}
+
+/* Studio Cinema Footer */
+.studio-footer-line {
+  height: 1px;
+  width: 100%;
+  background: linear-gradient(90deg, transparent 0%, rgba(255, 255, 255, 0.08) 18%, rgba(255, 255, 255, 0.18) 50%, rgba(255, 255, 255, 0.08) 82%, transparent 100%);
+}
+
+/* Top-10 Shelf Mode & Year Switcher */
+.top10-mode-btn {
+  color: rgba(161, 161, 170, 0.95);
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+.top10-mode-btn:hover {
+  color: #ffffff;
+}
+.top10-mode-btn.is-active {
+  background: rgba(255, 255, 255, 0.12);
+  color: #ffffff;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14);
+}
+.top10-year-select.is-year-active {
+  border-color: var(--brand-400, rgba(255, 255, 255, 0.35));
+  color: #ffffff;
+  background: rgba(255, 255, 255, 0.09);
 }
 
 /* Adaptive restrained anime color tint & Velvet-Dark Cinema Curtain backdrop (zero backdrop-blur jank) */

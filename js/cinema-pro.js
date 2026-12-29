@@ -2110,12 +2110,7 @@ function spotlightToggleQuickList(e, animeId) {
     delete state.myList[animeId];
     showToast(`Убрано из списка: ${getAnimeDisplayTitle(anime)}`);
   } else {
-    state.myList[animeId] = {
-      id: animeId,
-      status: 'planned',
-      addedAt: Date.now(),
-      anime: { id: anime.id, title: anime.title, altTitle: anime.altTitle, poster: anime.poster, year: anime.year, rating: anime.rating, type: anime.type, episodes: anime.episodes, genres: anime.genres || [] }
-    };
+    state.myList[animeId] = { ...anime, userStatus: 'planned', addedAt: Date.now() };
     showToast(`В планах: ${getAnimeDisplayTitle(anime)}`);
   }
   saveUserScopedData();
@@ -3183,49 +3178,35 @@ function syncSeasonGuideControls() {
   });
 }
 
-async function loadSeasonGuidePage() {
-  if (!state.seasonGuide) state.seasonGuide = { ...getDefaultSeasonChoice(), filter: 'all', items: [] };
-  syncSeasonGuideControls();
+const SEASON_GUIDE_MEM_CACHE = new Map();
+const SEASON_GUIDE_YEAR_INFLIGHT = new Map();
+let seasonGuideReqSeq = 0;
 
-  const grid = document.getElementById('seasonGuideGrid');
-  const statusEl = document.getElementById('seasonGuideStatus');
-  if (!grid) return;
-
-  const { season, year } = state.seasonGuide;
-  if (statusEl) statusEl.textContent = `Загружаем премьеры сезона ${SEASON_NAMES_RU[season]} ${year}...`;
-  grid.innerHTML = Array.from({ length: 10 }, () => `
-    <div class="rounded-2xl overflow-hidden bg-dark-900/90 border border-white/[0.06]">
-      <div class="skeleton-box aspect-[2/3] w-full"></div>
-      <div class="p-3.5 space-y-2"><div class="skeleton-box h-3.5 w-4/5 rounded-md"></div><div class="skeleton-box h-2.5 w-1/2 rounded-md"></div></div>
-    </div>
-  `).join('');
-
-  const gql = `query ($season: MediaSeason, $year: Int) {
-    Page(perPage: 30) {
-      media(season: $season, seasonYear: $year, type: ANIME, sort: POPULARITY_DESC) {
-        id idMal averageScore episodes format status
-        title { romaji english }
-        coverImage { extraLarge large }
-        bannerImage
-        genres
-        studios(isMain: true) { nodes { name } }
-        startDate { year month day }
-        nextAiringEpisode { episode airingAt }
-        relations { edges { relationType } }
-        description(asHtml: false)
-      }
+function readSeasonGuideSessionCache(season, year) {
+  const key = `${season}_${year}`;
+  if (SEASON_GUIDE_MEM_CACHE.has(key)) return SEASON_GUIDE_MEM_CACHE.get(key);
+  try {
+    const raw = JSON.parse(sessionStorage.getItem(`kitsune_sg_v2_${key}`) || 'null');
+    if (raw && Array.isArray(raw.items) && raw.items.length && (Date.now() - (raw.ts || 0) < 30 * 60 * 1000)) {
+      const hydrated = raw.items.map(a => registerAnime(a));
+      SEASON_GUIDE_MEM_CACHE.set(key, hydrated);
+      return hydrated;
     }
-  }`;
+  } catch (e) {}
+  return null;
+}
 
-  const data = await fetchAniListGraphQL(gql, { season, year }, `season_guide_${season}_${year}`);
-  const media = data?.Page?.media;
-  if (!Array.isArray(media) || !media.length) {
-    if (statusEl) statusEl.textContent = `Нет данных за сезон ${SEASON_NAMES_RU[season]} ${year}.`;
-    grid.innerHTML = `<div class="col-span-full py-12 text-center text-xs text-zinc-400">Ничего не найдено за этот сезон.</div>`;
-    return;
-  }
+function writeSeasonGuideSessionCache(season, year, items) {
+  const key = `${season}_${year}`;
+  SEASON_GUIDE_MEM_CACHE.set(key, items);
+  try {
+    sessionStorage.setItem(`kitsune_sg_v2_${key}`, JSON.stringify({ ts: Date.now(), items }));
+  } catch (e) {}
+}
 
-  state.seasonGuide.items = media.map(m => {
+function normalizeSeasonGuideMedia(media, year) {
+  if (!Array.isArray(media)) return [];
+  return media.map(m => {
     const hasPrequel = (m.relations?.edges || []).some(e => e?.relationType === 'PREQUEL');
     const isMovie = m.format === 'MOVIE';
     if (m.idMal && m.nextAiringEpisode?.airingAt) {
@@ -3235,7 +3216,7 @@ async function loadSeasonGuidePage() {
         fetchedAt: Date.now()
       });
     }
-    const animeObj = registerAnime({
+    return registerAnime({
       id: `sg_${m.idMal || m.id}`,
       malId: m.idMal || null,
       title: m.title?.english || m.title?.romaji || 'Anime',
@@ -3248,17 +3229,109 @@ async function loadSeasonGuidePage() {
       isOngoing: m.status === 'RELEASING',
       isAnnouncement: m.status === 'NOT_YET_RELEASED',
       genres: (m.genres || []).slice(0, 3),
-      poster: m.coverImage?.extraLarge || m.coverImage?.large || POSTER_FALLBACK_SVG,
-      backgroundCover: m.bannerImage || '',
-      desc: String(m.description || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim(),
+      poster: m.coverImage?.large || m.coverImage?.extraLarge || POSTER_FALLBACK_SVG,
+      backgroundCover: '',
+      desc: '',
       studioName: m.studios?.nodes?.[0]?.name || '',
       seasonKind: isMovie ? 'movie' : hasPrequel ? 'sequel' : 'new'
     });
-    return animeObj;
+  });
+}
+
+// Fetch ALL 4 seasons of a year in ONE lean batched AniList GraphQL request so switching Зима/Весна/Лето/Осень is 0ms instant!
+function fetchFullYearSeasonsBatched(year) {
+  const y = Number(year) || 2026;
+  if (SEASON_GUIDE_YEAR_INFLIGHT.has(y)) return SEASON_GUIDE_YEAR_INFLIGHT.get(y);
+
+  const fields = `id idMal averageScore episodes format status title{romaji english} coverImage{large} genres studios(isMain:true){nodes{name}} startDate{year} nextAiringEpisode{episode airingAt} relations{edges{relationType}}`;
+  const gql = `query ($y: Int) {
+    WINTER: Page(perPage: 28) { media(season: WINTER, seasonYear: $y, type: ANIME, sort: POPULARITY_DESC) { ${fields} } }
+    SPRING: Page(perPage: 28) { media(season: SPRING, seasonYear: $y, type: ANIME, sort: POPULARITY_DESC) { ${fields} } }
+    SUMMER: Page(perPage: 28) { media(season: SUMMER, seasonYear: $y, type: ANIME, sort: POPULARITY_DESC) { ${fields} } }
+    FALL: Page(perPage: 28) { media(season: FALL, seasonYear: $y, type: ANIME, sort: POPULARITY_DESC) { ${fields} } }
+  }`;
+
+  const prom = (async () => {
+    const data = await fetchAniListGraphQL(gql, { y }, `sg_year_batch_${y}`);
+    if (data && typeof data === 'object') {
+      ['WINTER', 'SPRING', 'SUMMER', 'FALL'].forEach(s => {
+        const list = normalizeSeasonGuideMedia(data[s]?.media, y);
+        if (list.length) writeSeasonGuideSessionCache(s, y, list);
+      });
+      return true;
+    }
+    return false;
+  })().finally(() => {
+    SEASON_GUIDE_YEAR_INFLIGHT.delete(y);
   });
 
+  SEASON_GUIDE_YEAR_INFLIGHT.set(y, prom);
+  return prom;
+}
+
+async function loadSeasonGuidePage() {
+  if (!state.seasonGuide) state.seasonGuide = { ...getDefaultSeasonChoice(), filter: 'all', items: [] };
+  syncSeasonGuideControls();
+
+  const grid = document.getElementById('seasonGuideGrid');
+  const statusEl = document.getElementById('seasonGuideStatus');
+  if (!grid) return;
+
+  const { season, year } = state.seasonGuide;
+  const reqId = ++seasonGuideReqSeq;
+
+  // 1. Instant 0ms hit from memory or sessionStorage cache (ZERO skeleton flash!)
+  const cached = readSeasonGuideSessionCache(season, year);
+  if (cached && cached.length) {
+    state.seasonGuide.items = cached;
+    if (statusEl) {
+      statusEl.textContent = `${SEASON_NAMES_RU[season]} ${year} · Реальные данные AniList (клик сразу открывает просмотр)`;
+    }
+    renderSeasonGuideGrid();
+    // Quietly make sure sibling seasons of this year are warm too
+    const allWarm = ['WINTER', 'SPRING', 'SUMMER', 'FALL'].every(s => readSeasonGuideSessionCache(s, year));
+    if (!allWarm) fetchFullYearSeasonsBatched(year);
+    return;
+  }
+
+  // 2. Show skeletons only on real cold network fetch
+  if (statusEl) statusEl.textContent = `Загружаем премьеры сезона ${SEASON_NAMES_RU[season]} ${year}...`;
+  grid.innerHTML = Array.from({ length: 10 }, () => `
+    <div class="rounded-2xl overflow-hidden bg-dark-900/90 border border-white/[0.06]">
+      <div class="skeleton-box aspect-[2/3] w-full"></div>
+      <div class="p-3.5 space-y-2"><div class="skeleton-box h-3.5 w-4/5 rounded-md"></div><div class="skeleton-box h-2.5 w-1/2 rounded-md"></div></div>
+    </div>
+  `).join('');
+
+  // Fetch all 4 seasons of this year in ONE lean request (faster + warms all 3 sibling seasons immediately!)
+  await fetchFullYearSeasonsBatched(year);
+  if (reqId !== seasonGuideReqSeq) return; // User already switched again -> ignore stale response
+
+  let items = readSeasonGuideSessionCache(season, year);
+
+  // 3. Fast Yani.tv fallback if AniList is rate-limited / unreachable
+  if (!items || !items.length) {
+    const yRaw = await fetchYaniJson(`/anime?limit=28&sort=top&from_year=${encodeURIComponent(year)}&to_year=${encodeURIComponent(year)}`, 5000);
+    if (reqId !== seasonGuideReqSeq) return;
+    const yNorm = (Array.isArray(yRaw) ? yRaw : []).map(normalizeYaniAnime).filter(Boolean).map(a => {
+      a.seasonKind = a.type === 'Фильм' ? 'movie' : 'new';
+      return a;
+    });
+    if (yNorm.length) {
+      items = yNorm;
+      writeSeasonGuideSessionCache(season, year, items);
+    }
+  }
+
+  if (!items || !items.length) {
+    if (statusEl) statusEl.textContent = `Нет данных за сезон ${SEASON_NAMES_RU[season]} ${year}.`;
+    grid.innerHTML = `<div class="col-span-full py-12 text-center text-xs text-zinc-400">Ничего не найдено за этот сезон.</div>`;
+    return;
+  }
+
+  state.seasonGuide.items = items;
   if (statusEl) {
-    statusEl.textContent = `${SEASON_NAMES_RU[season]} ${year} · Реальные данные AniList (клик сразу открывает просмотр с русскими озвучками)`;
+    statusEl.textContent = `${SEASON_NAMES_RU[season]} ${year} · Реальные данные (клик сразу открывает просмотр с русскими озвучками)`;
   }
   renderSeasonGuideGrid();
 }
@@ -3316,13 +3389,21 @@ function renderSeasonGuideGrid() {
 
 async function openSeasonGuideAnime(id, queryTitle) {
   const anime = getAnimeById(id);
-  if (anime && anime.isAnnouncement) {
+  if (anime && (anime.isAnnouncement || anime.yaniId || anime.anilibriaId)) {
     openAnimePlayer(anime);
     return;
   }
   if (anime?.malId) {
+    // Instant match if already hydrated in local animeRegistry
+    const existingLocal = Array.from(animeRegistry.values()).find(x =>
+      x && x.id !== anime.id && Number(x.malId) === Number(anime.malId) && (x.anilibriaId || x.yaniId)
+    );
+    if (existingLocal) {
+      openAnimePlayer(existingLocal);
+      return;
+    }
     showToast(`Открываем «${anime.title}»...`);
-    const yRaw = await fetchYaniJson(`/anime?q=${encodeURIComponent(queryTitle)}&limit=6`, 4500);
+    const yRaw = await fetchYaniJson(`/anime?q=${encodeURIComponent(queryTitle)}&limit=6`, 3000);
     const yList = Array.isArray(yRaw) ? yRaw.map(normalizeYaniAnime).filter(Boolean) : [];
     const exact = yList.find(x => Number(x.malId) === Number(anime.malId)) || yList[0];
     if (exact) {
@@ -4528,6 +4609,9 @@ function getNewEpisodesBadgeInfo(anime, explicitWatchedEp = 0) {
   if (userEp <= 0) return null;
 
   const reg = typeof getAnimeById === 'function' ? getAnimeById(anime.id) : null;
+  const isOngoing = Boolean(anime.isOngoing || reg?.isOngoing);
+  if (!isOngoing) return null;
+
   let releasedEps = Math.max(Number(anime.episodes) || 0, Number(reg?.episodes) || 0);
   if (anime.malId && typeof getCachedAiringEntry === 'function') {
     const air = getCachedAiringEntry(anime.malId);
@@ -4543,6 +4627,189 @@ function getNewEpisodesBadgeInfo(anime, explicitWatchedEp = 0) {
     fullLabel: `+${diff} ${pluralizeNewEpisodesRu(diff)}`
   };
 }
+
+let newEpsCheckInFlight = false;
+let newEpsLastCheckedAt = 0;
+
+function getFollowedNewEpisodesList() {
+  const candidates = new Map();
+
+  // 1. Watching titles in My List (primary)
+  Object.values(state.myList || {}).forEach(item => {
+    if (!item || !item.id || item.userStatus === 'completed') return;
+    if (item.userStatus === 'watching') {
+      candidates.set(item.id, item);
+    }
+  });
+
+  // 2. Actively watched titles in watchHistory (even if user forgot to mark "watching")
+  Object.entries(state.watchHistory || {}).forEach(([aid, h]) => {
+    if (!h?.anime?.id || candidates.has(aid)) return;
+    const listRec = state.myList?.[aid];
+    if (listRec && listRec.userStatus === 'completed') return;
+    if (h.anime.isOngoing || listRec?.userStatus === 'watching') {
+      candidates.set(aid, h.anime);
+    }
+  });
+
+  const out = [];
+  candidates.forEach(anime => {
+    const info = getNewEpisodesBadgeInfo(anime);
+    if (info && info.count > 0) {
+      registerAnime(anime);
+      out.push({ anime, info });
+    }
+  });
+
+  out.sort((a, b) => {
+    const ta = Number(state.watchHistory?.[a.anime.id]?.updatedAt || a.anime.addedAt || 0);
+    const tb = Number(state.watchHistory?.[b.anime.id]?.updatedAt || b.anime.addedAt || 0);
+    return tb - ta || b.info.count - a.info.count;
+  });
+  return out;
+}
+
+function syncNewEpisodesHeaderBadge() {
+  const items = getFollowedNewEpisodesList();
+  const totalNew = items.reduce((acc, x) => acc + (x.info?.count || 0), 0);
+
+  const headerPill = document.getElementById('headerNewEpsPill');
+  const headerText = document.getElementById('headerNewEpsText');
+  const mobileDot = document.getElementById('mobileNewEpsDot');
+  const subBtn = document.getElementById('myListNewEpsSubBtn');
+  const subCount = document.getElementById('myListNewEpsSubCount');
+
+  if (headerPill) {
+    headerPill.classList.toggle('hidden', totalNew <= 0);
+    if (totalNew > 0) {
+      const previewTitles = items.slice(0, 3)
+        .map(x => `${getAnimeDisplayTitle(x.anime)} (${x.info.fullLabel})`)
+        .join(' · ');
+      headerPill.title = `Вышли новые серии: ${previewTitles}${items.length > 3 ? ` и ещё ${items.length - 3}` : ''}`;
+    }
+  }
+  if (headerText && totalNew > 0) {
+    headerText.textContent = totalNew > 99 ? '+99' : `+${totalNew}`;
+  }
+  if (mobileDot) {
+    mobileDot.classList.toggle('hidden', totalNew <= 0);
+  }
+  if (subBtn) {
+    subBtn.classList.toggle('hidden', items.length <= 0);
+  }
+  if (subCount) {
+    subCount.textContent = String(items.length);
+  }
+}
+
+function openNewEpisodesFilter(e) {
+  if (e) e.stopPropagation();
+  navigateTo('home');
+  switchFeedTab('mylist');
+  setMyListSubfilter('new_eps');
+}
+
+async function checkNewEpisodesForMyList(force = false) {
+  if (newEpsCheckInFlight) return;
+  const now = Date.now();
+  if (!force && now - newEpsLastCheckedAt < 15 * 60 * 1000) {
+    syncNewEpisodesHeaderBadge();
+    return;
+  }
+
+  const followed = [];
+  const seenIds = new Set();
+  Object.values(state.myList || {}).forEach(item => {
+    if (item?.id && item.userStatus === 'watching' && !seenIds.has(item.id)) {
+      seenIds.add(item.id);
+      followed.push(item);
+    }
+  });
+  Object.entries(state.watchHistory || {}).forEach(([aid, h]) => {
+    if (h?.anime?.id && !seenIds.has(aid) && state.myList?.[aid]?.userStatus !== 'completed' && h.anime.isOngoing) {
+      seenIds.add(aid);
+      followed.push(h.anime);
+    }
+  });
+
+  if (!followed.length) {
+    syncNewEpisodesHeaderBadge();
+    return;
+  }
+
+  newEpsCheckInFlight = true;
+  newEpsLastCheckedAt = now;
+  try {
+    let updatedAny = false;
+
+    // 1. Single lightweight request to AniLibria latest releases covers almost all active ongoings
+    const latestRaw = await fetchAniLibriaJson('/anime/releases/latest?limit=25', 5000);
+    const latestArr = Array.isArray(latestRaw) ? latestRaw : (latestRaw?.data || []);
+    const latestByAlId = new Map();
+    const latestByNormTitle = new Map();
+    latestArr.forEach(r => {
+      const norm = typeof normalizeRelease === 'function' ? normalizeRelease(r) : null;
+      if (!norm) return;
+      if (norm.anilibriaId) latestByAlId.set(String(norm.anilibriaId), norm);
+      if (norm.title) latestByNormTitle.set(norm.title.toLowerCase().trim(), norm);
+    });
+
+    const needDirectFetch = [];
+    followed.forEach(item => {
+      const match = (item.anilibriaId && latestByAlId.get(String(item.anilibriaId)))
+        || (item.title && latestByNormTitle.get(item.title.toLowerCase().trim()));
+      if (match && Number(match.episodes) > Number(item.episodes || 0)) {
+        item.episodes = match.episodes;
+        if (state.myList?.[item.id]) state.myList[item.id].episodes = match.episodes;
+        if (state.watchHistory?.[item.id]?.anime) state.watchHistory[item.id].anime.episodes = match.episodes;
+        registerAnime(item);
+        updatedAny = true;
+      } else if (item.anilibriaId && item.isOngoing && !match) {
+        needDirectFetch.push(item);
+      }
+    });
+
+    // 2. Targeted check for up to 5 remaining ongoing watching titles not in top-25 latest
+    if (needDirectFetch.length) {
+      await Promise.all(needDirectFetch.slice(0, 5).map(async (item) => {
+        const rel = await fetchAniLibriaJson(`/anime/releases/${encodeURIComponent(item.anilibriaId)}`, 4500);
+        const epCount = Array.isArray(rel?.episodes)
+          ? rel.episodes.length
+          : (Number(rel?.latest_episode?.ordinal) || Number(rel?.episodes_total) || 0);
+        if (epCount > Number(item.episodes || 0)) {
+          item.episodes = epCount;
+          if (state.myList?.[item.id]) state.myList[item.id].episodes = epCount;
+          if (state.watchHistory?.[item.id]?.anime) state.watchHistory[item.id].anime.episodes = epCount;
+          registerAnime(item);
+          updatedAny = true;
+        }
+      }));
+    }
+
+    // 3. Also refresh AniList airing counts for followed items with malId
+    if (typeof fetchAiringCountdownsForAnimes === 'function') {
+      await fetchAiringCountdownsForAnimes(followed.slice(0, 12));
+    }
+
+    if (updatedAny) {
+      saveUserScopedData();
+      if (state.feedTab === 'mylist') renderCatalogGrid();
+      renderContinueWatching();
+    }
+    syncNewEpisodesHeaderBadge();
+  } catch (e) {
+    syncNewEpisodesHeaderBadge();
+  } finally {
+    newEpsCheckInFlight = false;
+  }
+}
+
+window.addEventListener('DOMContentLoaded', () => {
+  setTimeout(() => {
+    syncNewEpisodesHeaderBadge();
+    checkNewEpisodesForMyList(false);
+  }, 2400);
+});
 
 // --- 18F. REAL ANILIST LIST IMPORT BY USERNAME (GRAPHQL, NO PASSWORD) ---
 async function importAniListUserList() {
@@ -5075,34 +5342,57 @@ function applyHeroAmbientHalo(anime) {
   document.body.classList.add('hero-halo-ready');
 }
 
-function renderTop10HomeShelf() {
+const top10ShelfState = {
+  mode: 'now', // 'now' | 'all_time' | 'year'
+  yearKey: 'now',
+  cache: new Map(),
+  reqSeq: 0
+};
+
+function syncTop10ShelfControlsUI() {
+  const titleEl = document.getElementById('shelfTop10Title');
+  const subEl = document.getElementById('shelfTop10Subtitle');
+  const yrSel = document.getElementById('top10YearSelect');
+
+  document.querySelectorAll('#shelfTop10Section [data-top10-mode]').forEach(btn => {
+    const m = btn.dataset.top10Mode;
+    const active = (top10ShelfState.mode === m) || (m === 'now' && top10ShelfState.mode === 'year');
+    btn.classList.toggle('is-active', active);
+  });
+  if (yrSel) {
+    yrSel.value = top10ShelfState.mode === 'year' ? top10ShelfState.yearKey : 'now';
+    yrSel.classList.toggle('is-year-active', top10ShelfState.mode === 'year');
+  }
+  if (titleEl) {
+    if (top10ShelfState.mode === 'all_time') {
+      titleEl.textContent = 'Топ-10 за всё время';
+    } else if (top10ShelfState.mode === 'year') {
+      const label = top10ShelfState.yearKey === 'classic' ? 'до 2015' : top10ShelfState.yearKey;
+      titleEl.textContent = `Топ-10 · ${label}`;
+    } else {
+      titleEl.textContent = 'Топ-10 сейчас';
+    }
+  }
+  if (subEl) {
+    if (top10ShelfState.mode === 'all_time') subEl.textContent = 'Легенды с наивысшим рейтингом';
+    else if (top10ShelfState.mode === 'year') subEl.textContent = 'Лучшие тайтлы выбранного года';
+    else subEl.textContent = 'Высокий рейтинг зрителей';
+  }
+}
+
+function renderTop10CardsIntoTrack(ranked) {
   const sec = document.getElementById('shelfTop10Section');
   const track = document.getElementById('shelfTop10Track');
   if (!sec || !track) return;
 
-  const uniqueMap = new Map();
-  [...(state.catalog || []), ...(typeof FALLBACK_CATALOG !== 'undefined' ? FALLBACK_CATALOG : [])].forEach(a => {
-    if (!a || !a.id || a.isAnnouncement) return;
-    if (!a.poster || a.poster === POSTER_FALLBACK_SVG) return;
-    const key = a.alias ? `al:${a.alias}` : a.id;
-    if (!uniqueMap.has(key)) uniqueMap.set(key, a);
-  });
-
-  const ranked = Array.from(uniqueMap.values())
-    .sort((a, b) => {
-      const ra = parseFloat(a.rating) || 0;
-      const rb = parseFloat(b.rating) || 0;
-      if (rb !== ra) return rb - ra;
-      return (b.year || 0) - (a.year || 0);
-    })
-    .slice(0, 10);
-
-  if (ranked.length < 5) {
-    sec.classList.add('hidden');
+  if (!ranked || ranked.length === 0) {
+    track.innerHTML = `<div class="py-10 px-4 text-xs text-zinc-400">Не удалось загрузить подборку за выбранный период.</div>`;
     return;
   }
+
   sec.classList.remove('hidden');
-  track.innerHTML = ranked.map((anime, idx) => {
+  track.scrollLeft = 0;
+  track.innerHTML = ranked.slice(0, 10).map((anime, idx) => {
     registerAnime(anime);
     const rank = idx + 1;
     const safeId = escapeHtml(anime.id);
@@ -5137,6 +5427,145 @@ function renderTop10HomeShelf() {
       </article>
     `;
   }).join('');
+}
+
+function renderTop10Skeletons() {
+  const track = document.getElementById('shelfTop10Track');
+  if (!track) return;
+  track.innerHTML = Array.from({ length: 8 }, (_, idx) => `
+    <div class="top10-card pointer-events-none">
+      <span class="top10-rank-num opacity-35" aria-hidden="true">${idx + 1}</span>
+      <div class="top10-poster-box">
+        <div class="skeleton-box aspect-[2/3] w-full rounded-xl"></div>
+      </div>
+    </div>
+  `).join('');
+}
+
+async function fetchTop10RemoteList(cacheKey, apiPath) {
+  if (top10ShelfState.cache.has(cacheKey)) return top10ShelfState.cache.get(cacheKey);
+  try {
+    const ss = JSON.parse(sessionStorage.getItem(`kitsune_top10_${cacheKey}`) || 'null');
+    if (ss && Array.isArray(ss.items) && ss.items.length && (Date.now() - (ss.ts || 0) < 30 * 60 * 1000)) {
+      const hydrated = ss.items.map(a => registerAnime(a));
+      top10ShelfState.cache.set(cacheKey, hydrated);
+      return hydrated;
+    }
+  } catch (e) {}
+
+  const raw = await fetchYaniJson(apiPath, 5500);
+  const currentYear = new Date().getFullYear();
+  const seen = new Set();
+  const list = (Array.isArray(raw) ? raw : [])
+    .map(normalizeYaniAnime)
+    .filter(a => {
+      if (!a || !a.id || a.isAnnouncement) return false;
+      if (!a.poster || a.poster === POSTER_FALLBACK_SVG) return false;
+      if (a.year && Number(a.year) > currentYear) return false;
+      const k = a.alias ? `al:${a.alias}` : a.id;
+      if (seen.has(k)) return false;
+      seen.add(k);
+      return true;
+    })
+    .sort((a, b) => (parseFloat(b.rating) || 0) - (parseFloat(a.rating) || 0))
+    .slice(0, 10);
+
+  if (list.length) {
+    top10ShelfState.cache.set(cacheKey, list);
+    try { sessionStorage.setItem(`kitsune_top10_${cacheKey}`, JSON.stringify({ ts: Date.now(), items: list })); } catch (e) {}
+  }
+  return list;
+}
+
+async function setTop10ShelfMode(mode) {
+  top10ShelfState.mode = mode === 'all_time' ? 'all_time' : 'now';
+  if (top10ShelfState.mode === 'now') top10ShelfState.yearKey = 'now';
+  syncTop10ShelfControlsUI();
+
+  if (top10ShelfState.mode === 'now') {
+    renderTop10HomeShelf(true);
+    return;
+  }
+
+  const reqId = ++top10ShelfState.reqSeq;
+  const cached = top10ShelfState.cache.get('all_time');
+  if (cached) {
+    renderTop10CardsIntoTrack(cached);
+    return;
+  }
+  renderTop10Skeletons();
+  const items = await fetchTop10RemoteList('all_time', '/anime?limit=24&sort=top');
+  if (reqId !== top10ShelfState.reqSeq) return;
+  renderTop10CardsIntoTrack(items);
+}
+
+async function setTop10ShelfYear(yearVal) {
+  const val = String(yearVal || 'now');
+  if (val === 'now') {
+    setTop10ShelfMode('now');
+    return;
+  }
+  top10ShelfState.mode = 'year';
+  top10ShelfState.yearKey = val;
+  syncTop10ShelfControlsUI();
+
+  const reqId = ++top10ShelfState.reqSeq;
+  const cacheKey = `yr_${val}`;
+  const cached = top10ShelfState.cache.get(cacheKey);
+  if (cached) {
+    renderTop10CardsIntoTrack(cached);
+    return;
+  }
+
+  renderTop10Skeletons();
+  let fromY = val;
+  let toY = val;
+  if (val === '2015-2017') { fromY = '2015'; toY = '2017'; }
+  else if (val === 'classic') { fromY = '1980'; toY = '2014'; }
+
+  const items = await fetchTop10RemoteList(
+    cacheKey,
+    `/anime?limit=22&sort=top&from_year=${encodeURIComponent(fromY)}&to_year=${encodeURIComponent(toY)}`
+  );
+  if (reqId !== top10ShelfState.reqSeq) return;
+  renderTop10CardsIntoTrack(items);
+}
+
+function renderTop10HomeShelf(forceNow = false) {
+  const sec = document.getElementById('shelfTop10Section');
+  const track = document.getElementById('shelfTop10Track');
+  if (!sec || !track) return;
+
+  // Preserve user's active All-Time or Year selection when background catalog updates fire
+  if (!forceNow && top10ShelfState.mode !== 'now') {
+    syncTop10ShelfControlsUI();
+    return;
+  }
+
+  syncTop10ShelfControlsUI();
+
+  const uniqueMap = new Map();
+  [...(state.catalog || []), ...(typeof FALLBACK_CATALOG !== 'undefined' ? FALLBACK_CATALOG : [])].forEach(a => {
+    if (!a || !a.id || a.isAnnouncement) return;
+    if (!a.poster || a.poster === POSTER_FALLBACK_SVG) return;
+    const key = a.alias ? `al:${a.alias}` : a.id;
+    if (!uniqueMap.has(key)) uniqueMap.set(key, a);
+  });
+
+  const ranked = Array.from(uniqueMap.values())
+    .sort((a, b) => {
+      const ra = parseFloat(a.rating) || 0;
+      const rb = parseFloat(b.rating) || 0;
+      if (rb !== ra) return rb - ra;
+      return (b.year || 0) - (a.year || 0);
+    })
+    .slice(0, 10);
+
+  if (ranked.length < 5) {
+    sec.classList.add('hidden');
+    return;
+  }
+  renderTop10CardsIntoTrack(ranked);
 }
 
 function syncProfileBackdropArt() {

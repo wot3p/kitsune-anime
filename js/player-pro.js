@@ -783,6 +783,7 @@
     dirty: false,
     busy: false,
     applyingCloud: false,
+    authFlowInProgress: false,
     authListenerBound: false
   };
 
@@ -939,7 +940,8 @@
 
   function buildCloudSafePayload() {
     if (typeof window.buildFullKitsuneBackupPayload !== 'function') return null;
-    const payload = window.buildFullKitsuneBackupPayload(true);
+    // IMPORTANT: pass compactForClipboard = false so full-res 256x256 customAvatar is NEVER stripped!
+    const payload = window.buildFullKitsuneBackupPayload(false);
     if (!payload || typeof payload !== 'object') return null;
     // Never upload local SHA-256 password database to cloud
     delete payload.accountsDb;
@@ -948,26 +950,46 @@
     try {
       const rawLen = JSON.stringify(payload).length;
       if (rawLen > 1600000 && payload.customAvatar) {
-        payload.customAvatar = '';
+        if (typeof window.getCompactAvatarForP2p === 'function') {
+          payload.customAvatar = window.getCompactAvatarForP2p() || '';
+        } else {
+          payload.customAvatar = '';
+        }
       }
     } catch (e) {}
     return payload;
   }
 
-  // Conflict-free smart merge between cloud backup and current local state
+  // Non-destructive, zero-reset smart merge between incoming payload (cloud or pre-auth guest snapshot) and current local state
   function mergeCloudPayloadWithLocal(cloud) {
     const appState = getAppState();
     if (!appState || !cloud || typeof cloud !== 'object') return;
     const local = typeof window.buildFullKitsuneBackupPayload === 'function'
-      ? window.buildFullKitsuneBackupPayload(true)
+      ? window.buildFullKitsuneBackupPayload(false)
       : {};
 
     const merged = Object.assign({}, local);
 
-    // 1. Preserve current active user identity (prefer cloud user if local is guest)
-    if (cloud.user && !local.user) merged.user = cloud.user;
-    else if (local.user) merged.user = local.user;
+    // 1. Preserve current active user identity & merge best available avatar (NEVER wipe a real avatar with "")
+    const localAvatar = (local.customAvatar || local.user?.avatar || '').trim();
+    const cloudAvatar = (cloud.customAvatar || cloud.user?.avatar || '').trim();
+    const cloudTs = Number(cloud.syncedAt) || Date.parse(cloud.exportedAt || '') || 0;
+    const cloudIsNewer = cloudTs > cloudSyncState.lastSyncedAt;
+    const resolvedAvatar = (cloudAvatar && (!localAvatar || cloudIsNewer)) ? cloudAvatar : (localAvatar || cloudAvatar);
+
+    if (local.user) {
+      merged.user = Object.assign({}, local.user, resolvedAvatar ? { avatar: resolvedAvatar } : {});
+    } else if (cloud.user) {
+      merged.user = Object.assign({}, cloud.user, resolvedAvatar ? { avatar: resolvedAvatar } : {});
+    }
+    merged.customAvatar = resolvedAvatar;
     merged.accountsDb = Object.assign({}, local.accountsDb || {});
+    if (merged.user?.email && resolvedAvatar) {
+      const em = merged.user.email.toLowerCase();
+      if (merged.accountsDb[em]) {
+        merged.accountsDb[em] = Object.assign({}, merged.accountsDb[em], { avatar: resolvedAvatar });
+      }
+    }
 
     // 2. Watch History: keep whichever record has the newer updatedAt per anime
     const mergedHist = Object.assign({}, local.watchHistory || {});
@@ -1024,14 +1046,27 @@
     merged.momentBookmarks = mergeListById(local.momentBookmarks, cloud.momentBookmarks, 24);
     merged.episodeComments = mergeListById(local.episodeComments, cloud.episodeComments, 60);
 
-    // 6. Tier list, Showcase, Friends, Avatar, Settings (take cloud when cloud is newer or local empty)
-    const cloudTs = Number(cloud.syncedAt) || Date.parse(cloud.exportedAt || '') || 0;
-    const preferCloudMeta = cloudTs >= cloudSyncState.lastSyncedAt;
-    if (preferCloudMeta) {
-      if (cloud.siteSettings) merged.siteSettings = Object.assign({}, local.siteSettings || {}, cloud.siteSettings);
-      if (cloud.tierList) merged.tierList = cloud.tierList;
-      if (Array.isArray(cloud.collectionShowcase) && cloud.collectionShowcase.length) merged.collectionShowcase = cloud.collectionShowcase;
-    }
+    // 6. Tier List: NON-DESTRUCTIVE union per tier (never wipe local tier list with empty cloud tiers!)
+    const mergedTier = { S: [], A: [], B: [], C: [] };
+    ['S', 'A', 'B', 'C'].forEach(rank => {
+      const seen = new Map();
+      [...(local.tierList?.[rank] || []), ...(cloud.tierList?.[rank] || [])].forEach(item => {
+        if (item && item.id && !seen.has(item.id)) seen.set(item.id, item);
+      });
+      mergedTier[rank] = Array.from(seen.values());
+    });
+    merged.tierList = mergedTier;
+
+    // 7. Showcase: union up to 3 items (never wipe local showcase with empty cloud array!)
+    const showcaseSeen = new Map();
+    const primaryShowcase = cloudIsNewer ? [...(cloud.collectionShowcase || []), ...(local.collectionShowcase || [])] : [...(local.collectionShowcase || []), ...(cloud.collectionShowcase || [])];
+    primaryShowcase.forEach(item => {
+      const key = typeof item === 'object' ? item?.id : item;
+      if (key && !showcaseSeen.has(key)) showcaseSeen.set(key, item);
+    });
+    merged.collectionShowcase = Array.from(showcaseSeen.values()).slice(0, 3);
+
+    // 8. Friends: union by nickname/id
     if (Array.isArray(cloud.friendsList) && cloud.friendsList.length) {
       const fmap = new Map();
       [...(local.friendsList || []), ...cloud.friendsList].forEach(f => {
@@ -1039,7 +1074,23 @@
       });
       merged.friendsList = Array.from(fmap.values());
     }
-    if (cloud.customAvatar && !local.customAvatar) merged.customAvatar = cloud.customAvatar;
+
+    // 9. Site Settings: never reset customized local theme/avatarFrame with empty defaults from a fresh cloud row
+    if (cloud.siteSettings && typeof cloud.siteSettings === 'object') {
+      const locS = local.siteSettings || {};
+      const cldS = cloud.siteSettings || {};
+      if (cloudIsNewer) {
+        const nextS = Object.assign({}, locS, cldS);
+        if (!cldS.avatarFrame && locS.avatarFrame) nextS.avatarFrame = locS.avatarFrame;
+        if ((!cldS.seasonTheme || cldS.seasonTheme === 'default') && locS.seasonTheme && locS.seasonTheme !== 'default') {
+          nextS.seasonTheme = locS.seasonTheme;
+        }
+        merged.siteSettings = nextS;
+      } else {
+        merged.siteSettings = Object.assign({}, cldS, locS);
+      }
+    }
+
     if (cloud.socialNick && !local.socialNick) merged.socialNick = cloud.socialNick;
 
     cloudSyncState.applyingCloud = true;
@@ -1158,17 +1209,31 @@
     const email = u.email.toLowerCase();
     const nick = String(u.user_metadata?.nickname || appState.accountsDb?.[email]?.name || email.split('@')[0]);
     if (!appState.user || appState.user.email !== email) {
-      appState.user = {
+      const wasGuest = !appState.user?.email;
+      const guestSnapshot = (wasGuest && typeof window.buildFullKitsuneBackupPayload === 'function')
+        ? window.buildFullKitsuneBackupPayload(false)
+        : null;
+      const savedAv = appState.accountsDb?.[email]?.avatar
+        || localStorage.getItem(`kitsune_acc_${email}_avatar`)
+        || guestSnapshot?.customAvatar
+        || appState.customAvatar
+        || '';
+
+      appState.user = { name: nick, email, avatar: savedAv };
+      localStorage.setItem('kitsune_user', JSON.stringify(appState.user));
+      appState.accountsDb[email] = Object.assign({}, appState.accountsDb[email] || {}, {
         name: nick,
         email,
-        avatar: appState.accountsDb?.[email]?.avatar || appState.customAvatar || ''
-      };
-      localStorage.setItem('kitsune_user', JSON.stringify(appState.user));
-      if (!appState.accountsDb[email]) {
-        appState.accountsDb[email] = { name: nick, email, passHash: 'cloud:supabase', createdAt: Date.now() };
-        localStorage.setItem('kitsune_accounts_db', JSON.stringify(appState.accountsDb));
-      }
+        passHash: appState.accountsDb[email]?.passHash || 'cloud:supabase',
+        avatar: savedAv,
+        createdAt: appState.accountsDb[email]?.createdAt || Date.now()
+      });
+      localStorage.setItem('kitsune_accounts_db', JSON.stringify(appState.accountsDb));
       if (typeof window.loadUserScopedData === 'function') window.loadUserScopedData();
+      // Never drop guest lists, history, avatar or settings when activating cloud session!
+      if (guestSnapshot) {
+        mergeCloudPayloadWithLocal(guestSnapshot);
+      }
       if (typeof window.syncProfileUI === 'function') window.syncProfileUI();
     }
   }
@@ -1183,15 +1248,17 @@
       if (session?.user) {
         cloudSyncState.pendingConfirmEmail = '';
         saveCloudSyncMeta();
-        ensureLocalUserSyncedFromSession(session);
-        if (event === 'SIGNED_IN') {
-          // Clean auth hash/query after email confirmation redirect
-          if (window.location.hash && window.location.hash.includes('access_token=')) {
-            try { window.history.replaceState(null, '', window.location.pathname + window.location.search); } catch (e) {}
+        if (!cloudSyncState.authFlowInProgress) {
+          ensureLocalUserSyncedFromSession(session);
+          if (event === 'SIGNED_IN') {
+            // Clean auth hash/query after email confirmation redirect
+            if (window.location.hash && window.location.hash.includes('access_token=')) {
+              try { window.history.replaceState(null, '', window.location.pathname + window.location.search); } catch (e) {}
+            }
+            setTimeout(() => {
+              pullFromCloud(true, true).then(() => pushToCloud(true));
+            }, 250);
           }
-          setTimeout(() => {
-            pullFromCloud(true, true).then(() => pushToCloud(true));
-          }, 250);
         }
       }
       updateCloudSyncUI();
@@ -1201,6 +1268,7 @@
   async function cloudRegister(email, password, nickname) {
     const sb = getSupabaseClient();
     if (!sb) return { offline: true };
+    cloudSyncState.authFlowInProgress = true;
     try {
       const { data, error } = await sb.auth.signUp({
         email,
@@ -1234,12 +1302,15 @@
       return { needsConfirmation: true, user: data?.user || null };
     } catch (err) {
       return { error: translateSupabaseAuthError(err), shortError: 'Нет связи с облаком' };
+    } finally {
+      setTimeout(() => { cloudSyncState.authFlowInProgress = false; }, 120);
     }
   }
 
   async function cloudLogin(email, password) {
     const sb = getSupabaseClient();
     if (!sb) return { offline: true };
+    cloudSyncState.authFlowInProgress = true;
     try {
       const { data, error } = await sb.auth.signInWithPassword({ email, password });
       if (error) {
@@ -1264,6 +1335,8 @@
       };
     } catch (err) {
       return { error: translateSupabaseAuthError(err) };
+    } finally {
+      setTimeout(() => { cloudSyncState.authFlowInProgress = false; }, 120);
     }
   }
 
@@ -1431,6 +1504,7 @@
     login: cloudLogin,
     signOut: cloudSignOut,
     pullAndMergeAfterAuth,
+    mergeSnapshotIntoCurrent: mergeCloudPayloadWithLocal,
     pushNow: pushToCloud,
     schedulePush: scheduleCloudSyncPush,
     syncNow: syncCloudNowManual,

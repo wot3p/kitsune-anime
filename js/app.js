@@ -413,7 +413,24 @@ function loadUserScopedData() {
   state.animeDubMemory = safeJsonParse(localStorage.getItem(`${prefix}_anime_dub_memory`), {});
   state.momentBookmarks = safeJsonParse(localStorage.getItem(`${prefix}_moment_bookmarks`), {});
   state.episodeComments = safeJsonParse(localStorage.getItem(`${prefix}_episode_comments`), {});
-  state.customAvatar = localStorage.getItem(`${prefix}_avatar`) || (state.user?.avatar || '');
+  const accEmailKey = state.user?.email ? state.user.email.toLowerCase() : '';
+  const avatarExplicitlyCleared = localStorage.getItem(`${prefix}_avatar_cleared`) === '1';
+  state.customAvatar = localStorage.getItem(`${prefix}_avatar`)
+    || (state.user?.avatar || '')
+    || (accEmailKey ? (state.accountsDb?.[accEmailKey]?.avatar || '') : '')
+    || (!avatarExplicitlyCleared ? (localStorage.getItem('kitsune_guest_avatar') || '') : '')
+    || '';
+  if (state.customAvatar && state.user) {
+    state.user.avatar = state.customAvatar;
+    localStorage.setItem('kitsune_user', JSON.stringify(state.user));
+    if (!localStorage.getItem(`${prefix}_avatar`)) {
+      localStorage.setItem(`${prefix}_avatar`, state.customAvatar);
+    }
+    if (accEmailKey && state.accountsDb?.[accEmailKey] && !state.accountsDb[accEmailKey].avatar) {
+      state.accountsDb[accEmailKey].avatar = state.customAvatar;
+      localStorage.setItem('kitsune_accounts_db', JSON.stringify(state.accountsDb));
+    }
+  }
 
   // Register and gently heal saved anime records (zero data loss for existing users)
   Object.values(state.myList).forEach(a => registerAnime(healLegacyAnimeRecord(a)));
@@ -442,6 +459,7 @@ function saveUserScopedData() {
     localStorage.removeItem(`${prefix}_avatar`);
   }
   updateProfileStatsUI();
+  if (typeof syncNewEpisodesHeaderBadge === 'function') syncNewEpisodesHeaderBadge();
   if (window.KitsuneCloudSync) window.KitsuneCloudSync.schedulePush();
 }
 
@@ -1844,12 +1862,20 @@ function switchFeedTab(tab) {
 function setMyListSubfilter(sub) {
   state.myListSubfilter = sub;
   document.querySelectorAll('.mylist-sub-btn').forEach(btn => {
-    const active = btn.getAttribute('data-list-sub') === sub;
-    btn.classList.toggle('bg-brand-600', active);
-    btn.classList.toggle('text-white', active);
-    btn.classList.toggle('font-bold', active);
-    btn.classList.toggle('bg-white/5', !active);
-    btn.classList.toggle('text-zinc-300', !active);
+    const key = btn.getAttribute('data-list-sub');
+    const active = key === sub;
+    if (key === 'new_eps') {
+      btn.classList.toggle('bg-emerald-600', active);
+      btn.classList.toggle('text-white', active);
+      btn.classList.toggle('bg-emerald-500/15', !active);
+      btn.classList.toggle('text-emerald-200', !active);
+    } else {
+      btn.classList.toggle('bg-brand-600', active);
+      btn.classList.toggle('text-white', active);
+      btn.classList.toggle('font-bold', active);
+      btn.classList.toggle('bg-white/5', !active);
+      btn.classList.toggle('text-zinc-300', !active);
+    }
   });
   renderCatalogGrid();
 }
@@ -2132,7 +2158,11 @@ function renderCatalogGrid() {
 
   let list = state.feedTab === 'mylist' ? Object.values(state.myList) : [...state.catalog];
 
-  if (state.feedTab === 'mylist' && state.myListSubfilter !== 'all') {
+  if (state.feedTab === 'mylist' && state.myListSubfilter === 'new_eps') {
+    list = typeof getFollowedNewEpisodesList === 'function'
+      ? getFollowedNewEpisodesList().map(x => x.anime)
+      : [];
+  } else if (state.feedTab === 'mylist' && state.myListSubfilter !== 'all') {
     list = list.filter(a => a.userStatus === state.myListSubfilter);
   }
   if (state.feedTab === 'mylist' && state.selectedGenreName) {
@@ -4833,19 +4863,28 @@ function populateModalRichDetails(anime, fullApiData = null, aniListData = null)
   }
   if (posterOngoing) posterOngoing.classList.toggle('hidden', !isOngoing);
 
-  // Real Multi-Platform Ratings
+  // Real Multi-Platform Ratings (Editorial colored mini-bars)
   if (scoresRow) {
+    const renderScoreBar = (label, valueText, subText, pct, textCls, barBg) => `
+      <div class="px-3 py-2 rounded-xl bg-[#0d0d13] border border-white/[0.08]">
+        <div class="flex items-baseline justify-between gap-2">
+          <span class="text-[10px] font-mono uppercase tracking-[0.1em] text-zinc-400">${label}</span>
+          <span class="font-display font-black text-[13px] ${textCls} tabular-nums">${valueText}${subText ? ` <span class="text-[10px] text-zinc-500 font-sans font-normal">${subText}</span>` : ''}</span>
+        </div>
+        <div class="modal-score-bar-track"><div class="modal-score-bar-fill" style="width:${Math.max(8, Math.min(100, Math.round(pct)))}%;background:${barBg}"></div></div>
+      </div>
+    `;
     const badges = [];
     if (anime.malRating > 0) {
-      badges.push(`<div class="flex items-center justify-between px-2.5 py-1.5 rounded-xl bg-dark-800 border border-white/[0.07]"><span class="text-zinc-400">MAL</span><span class="font-bold text-amber-300">${anime.malRating.toFixed(2)} <span class="text-[10px] text-zinc-500 font-normal">(${anime.malVotes.toLocaleString('ru-RU')})</span></span></div>`);
+      badges.push(renderScoreBar('MAL', anime.malRating.toFixed(2), anime.malVotes ? `(${anime.malVotes.toLocaleString('ru-RU')})` : '', anime.malRating * 10, 'text-amber-300', 'linear-gradient(90deg,#f59e0b,#fde68a)'));
     }
     if (anime.shikiRating > 0) {
-      badges.push(`<div class="flex items-center justify-between px-2.5 py-1.5 rounded-xl bg-dark-800 border border-white/[0.07]"><span class="text-zinc-400">Shikimori</span><span class="font-bold text-sky-300">${anime.shikiRating.toFixed(2)}</span></div>`);
+      badges.push(renderScoreBar('Shikimori', anime.shikiRating.toFixed(2), '', anime.shikiRating * 10, 'text-sky-300', 'linear-gradient(90deg,#0ea5e9,#7dd3fc)'));
     }
     if (anime.alRating > 0 && anime.alVotes > 0) {
-      badges.push(`<div class="flex items-center justify-between px-2.5 py-1.5 rounded-xl bg-dark-800 border border-white/[0.07]"><span class="text-zinc-400">AniLibria</span><span class="font-bold text-brand-300">${anime.alRating.toFixed(1)} <span class="text-[10px] text-zinc-500 font-normal">(${anime.alVotes})</span></span></div>`);
+      badges.push(renderScoreBar('AniLibria', anime.alRating.toFixed(1), `(${anime.alVotes})`, anime.alRating * 10, 'text-brand-300', 'linear-gradient(90deg,var(--brand-600),var(--brand-300))'));
     } else if (aniListData?.averageScore) {
-      badges.push(`<div class="flex items-center justify-between px-2.5 py-1.5 rounded-xl bg-dark-800 border border-white/[0.07]"><span class="text-zinc-400">AniList</span><span class="font-bold text-emerald-300">${aniListData.averageScore}%</span></div>`);
+      badges.push(renderScoreBar('AniList', `${aniListData.averageScore}%`, '', aniListData.averageScore, 'text-emerald-300', 'linear-gradient(90deg,#10b981,#6ee7b7)'));
     }
     scoresRow.innerHTML = badges.join('');
   }
@@ -5622,7 +5661,18 @@ async function loadRealAniLibriaSchedule(force = false) {
   const grid = document.getElementById('calendarDaysGrid');
   if (!state.scheduleWeekData || force) {
     if (grid) {
-      grid.innerHTML = `<div class="col-span-full py-12 flex items-center justify-center gap-3 text-sm text-zinc-300"><div class="w-5 h-5 rounded-full border-2 border-brand-500 border-t-transparent animate-spin"></div><span>Загружаем реальное расписание с AniLibria...</span></div>`;
+      grid.innerHTML = Array.from({ length: 6 }, () => `
+        <div class="rounded-3xl bg-dark-900 border border-white/[0.07] p-5 space-y-3.5">
+          <div class="flex items-center justify-between">
+            <div class="skeleton-box h-4 w-28 rounded-md"></div>
+            <div class="skeleton-box h-5 w-14 rounded-full"></div>
+          </div>
+          <div class="space-y-2.5">
+            <div class="flex items-center gap-3"><div class="skeleton-box w-11 h-15 rounded-xl shrink-0"></div><div class="flex-1 space-y-1.5"><div class="skeleton-box h-3 w-4/5 rounded"></div><div class="skeleton-box h-2.5 w-1/2 rounded"></div></div></div>
+            <div class="flex items-center gap-3"><div class="skeleton-box w-11 h-15 rounded-xl shrink-0"></div><div class="flex-1 space-y-1.5"><div class="skeleton-box h-3 w-3/4 rounded"></div><div class="skeleton-box h-2.5 w-2/5 rounded"></div></div></div>
+          </div>
+        </div>
+      `).join('');
     }
     const raw = await fetchAniLibriaJson('/anime/schedule/week', 6000, force);
     if (Array.isArray(raw)) {
@@ -6307,6 +6357,9 @@ function setAnimeUserStatus(status) {
 function syncMyListBadge() {
   const badge = document.getElementById('myListCountBadge');
   if (badge) badge.textContent = String(Object.keys(state.myList).length);
+  if (typeof syncNewEpisodesHeaderBadge === 'function') {
+    syncNewEpisodesHeaderBadge();
+  }
 }
 
 async function hydrateContinueWatchingCovers(items) {
@@ -7816,6 +7869,8 @@ async function handleEmailAuth(e) {
   };
 
   const hashed = await hashPasswordSha256(pass);
+  const wasGuest = !state.user?.email;
+  const preAuthSnapshot = buildFullKitsuneBackupPayload(false);
 
   if (state.authMode === 'register') {
     if (pass.length < 6) {
@@ -7847,18 +7902,21 @@ async function handleEmailAuth(e) {
       return;
     }
 
-    // Save local cache alongside cloud profile so offline work & instant UI stay fast
+    // Preserve current avatar and ALL existing guest lists/history/settings when creating account
+    const keepAvatar = preAuthSnapshot.customAvatar || state.customAvatar || '';
     const newAcc = {
       name: displayName,
       email,
       passHash: hashed,
+      avatar: keepAvatar,
       frame: state.siteSettings.avatarFrame || '',
       createdAt: Date.now()
     };
     state.accountsDb[email] = newAcc;
     localStorage.setItem('kitsune_accounts_db', JSON.stringify(state.accountsDb));
-    state.user = { name: newAcc.name, email: newAcc.email };
+    state.user = { name: newAcc.name, email: newAcc.email, avatar: keepAvatar };
     localStorage.setItem('kitsune_user', JSON.stringify(state.user));
+    if (keepAvatar) state.customAvatar = keepAvatar;
     saveUserScopedData();
     persistSiteSettings();
     finalizeLocalProfileUI();
@@ -7886,21 +7944,30 @@ async function handleEmailAuth(e) {
       setLoading(false);
     }
 
-    // 1. Successful Supabase cloud login (works on ANY new device!)
+    // 1. Successful Supabase cloud login (works on ANY new device with ZERO local data reset!)
     if (cloudRes && cloudRes.connected) {
       const resolvedName = cloudRes.nickname || state.accountsDb[email]?.name || email.split('@')[0];
+      const existingAccAvatar = state.accountsDb[email]?.avatar
+        || localStorage.getItem(`kitsune_acc_${email}_avatar`)
+        || (wasGuest ? preAuthSnapshot.customAvatar : '')
+        || '';
       const cachedAcc = Object.assign({}, state.accountsDb[email] || {}, {
         name: resolvedName,
         email,
         passHash: hashed,
+        avatar: existingAccAvatar,
         createdAt: state.accountsDb[email]?.createdAt || Date.now()
       });
       state.accountsDb[email] = cachedAcc;
       localStorage.setItem('kitsune_accounts_db', JSON.stringify(state.accountsDb));
-      state.user = { name: resolvedName, email, avatar: cachedAcc.avatar || state.customAvatar || '' };
+      state.user = { name: resolvedName, email, avatar: existingAccAvatar };
       localStorage.setItem('kitsune_user', JSON.stringify(state.user));
       loadUserScopedData();
-      // Pull & smart-merge cloud profile into local state (zero data loss!)
+      // Preserve any guest progress/avatar accumulated before signing in
+      if (wasGuest && window.KitsuneCloudSync?.mergeSnapshotIntoCurrent) {
+        window.KitsuneCloudSync.mergeSnapshotIntoCurrent(preAuthSnapshot);
+      }
+      // Pull & non-destructively merge cloud profile into local state (zero data loss!)
       await window.KitsuneCloudSync.pullAndMergeAfterAuth?.();
       finalizeLocalProfileUI();
       showToast(`С возвращением, ${state.user.name}! Облако синхронизировано ✓`);
@@ -8058,11 +8125,16 @@ function handleAvatarFileUpload(event) {
       ctx.drawImage(img, (img.width - minSide) / 2, (img.height - minSide) / 2, minSide, minSide, 0, 0, size, size);
       const dataUrl = canvas.toDataURL('image/jpeg', 0.88);
       state.customAvatar = dataUrl;
+      localStorage.removeItem(`${getStoragePrefix()}_avatar_cleared`);
       if (state.user) {
         state.user.avatar = dataUrl;
         localStorage.setItem('kitsune_user', JSON.stringify(state.user));
-        if (state.user.email && state.accountsDb[state.user.email]) {
-          state.accountsDb[state.user.email].avatar = dataUrl;
+        const emKey = String(state.user.email || '').toLowerCase();
+        if (emKey) {
+          if (!state.accountsDb[emKey]) {
+            state.accountsDb[emKey] = { name: state.user.name || emKey.split('@')[0], email: emKey, passHash: 'cloud:supabase', createdAt: Date.now() };
+          }
+          state.accountsDb[emKey].avatar = dataUrl;
           localStorage.setItem('kitsune_accounts_db', JSON.stringify(state.accountsDb));
         }
       }
@@ -8070,6 +8142,9 @@ function handleAvatarFileUpload(event) {
       syncProfileUI();
       if (typeof syncSocialSelfCardUI === 'function') syncSocialSelfCardUI();
       if (typeof broadcastSocialStatusUpdate === 'function') broadcastSocialStatusUpdate();
+      if (window.KitsuneCloudSync && typeof window.KitsuneCloudSync.pushNow === 'function') {
+        window.KitsuneCloudSync.pushNow(true);
+      }
       showToast('Аватар обновлён');
     };
     img.src = e.target.result;
@@ -8080,25 +8155,50 @@ function handleAvatarFileUpload(event) {
 
 function removeCustomAvatar() {
   state.customAvatar = '';
+  localStorage.setItem(`${getStoragePrefix()}_avatar_cleared`, '1');
   if (state.user) {
     delete state.user.avatar;
     localStorage.setItem('kitsune_user', JSON.stringify(state.user));
-    if (state.user.email && state.accountsDb[state.user.email]) {
-      delete state.accountsDb[state.user.email].avatar;
+    const emKey = String(state.user.email || '').toLowerCase();
+    if (emKey && state.accountsDb[emKey]) {
+      delete state.accountsDb[emKey].avatar;
       localStorage.setItem('kitsune_accounts_db', JSON.stringify(state.accountsDb));
     }
   }
   saveUserScopedData();
   syncProfileUI();
+  if (window.KitsuneCloudSync && typeof window.KitsuneCloudSync.pushNow === 'function') {
+    window.KitsuneCloudSync.pushNow(true);
+  }
   showToast('Аватар сброшен');
 }
 
 function syncProfileUI() {
   const u = state.user;
-  const frame = state.siteSettings.avatarFrame || '';
-  const avatarSrc = state.customAvatar || u?.avatar || '';
+  const emailKey = u?.email ? u.email.toLowerCase() : '';
+  const frame = state.siteSettings.avatarFrame || (emailKey ? state.accountsDb?.[emailKey]?.frame : '') || '';
+  const avatarSrc = state.customAvatar
+    || u?.avatar
+    || (emailKey ? (state.accountsDb?.[emailKey]?.avatar || localStorage.getItem(`kitsune_acc_${emailKey}_avatar`) || '') : '')
+    || localStorage.getItem(`${getStoragePrefix()}_avatar`)
+    || '';
+
+  // Self-heal avatar references so header, profile, switcher and social card always agree
+  if (avatarSrc) {
+    if (!state.customAvatar) state.customAvatar = avatarSrc;
+    if (u && !u.avatar) {
+      u.avatar = avatarSrc;
+      localStorage.setItem('kitsune_user', JSON.stringify(u));
+    }
+    if (emailKey && state.accountsDb?.[emailKey] && !state.accountsDb[emailKey].avatar) {
+      state.accountsDb[emailKey].avatar = avatarSrc;
+      localStorage.setItem('kitsune_accounts_db', JSON.stringify(state.accountsDb));
+    }
+  }
+
   const defaultFoxSvg = `<img src="assets/kitsune-kamon.png?v=2026.8" alt="" class="w-5 h-5 object-contain" />`;
   const bigDefaultFoxSvg = `<img src="assets/kitsune-kamon.png?v=2026.8" alt="" class="w-11 h-11 object-contain" />`;
+  const initialLetter = u?.name ? escapeHtml(u.name.trim().slice(0, 1).toUpperCase()) : '';
 
   const headerName = document.getElementById('headerProfileName');
   const headerAvatar = document.getElementById('headerAvatarCircle');
@@ -8113,12 +8213,16 @@ function syncProfileUI() {
 
   if (headerName) headerName.textContent = u ? u.name : 'Профиль';
   if (headerAvatar) {
-    headerAvatar.className = `w-6 h-6 rounded-lg bg-black/25 flex items-center justify-center text-[11px] font-bold overflow-hidden ${frame}`;
-    headerAvatar.innerHTML = avatarSrc ? `<img src="${escapeHtml(avatarSrc)}" alt="" class="w-full h-full object-cover" />` : (u ? escapeHtml(u.name.slice(0, 1).toUpperCase()) : defaultFoxSvg);
+    headerAvatar.className = `w-6 h-6 rounded-lg bg-black/25 flex items-center justify-center text-[11px] font-bold overflow-hidden shrink-0 ${frame}`;
+    headerAvatar.innerHTML = avatarSrc
+      ? `<img src="${escapeHtml(avatarSrc)}" alt="" class="w-full h-full object-cover block" onerror="this.remove()" />`
+      : (initialLetter || defaultFoxSvg);
   }
   if (bigAvatar) {
     bigAvatar.className = `w-16 h-16 sm:w-20 sm:h-20 rounded-2xl ${avatarSrc || u ? 'bg-brand-600' : 'bg-[#18181c] border border-white/15'} text-white flex items-center justify-center font-display font-black text-2xl overflow-hidden cursor-pointer shadow-xl transition-transform group-hover:scale-105 ${frame}`;
-    bigAvatar.innerHTML = avatarSrc ? `<img src="${escapeHtml(avatarSrc)}" alt="" class="w-full h-full object-cover" />` : (u ? escapeHtml(u.name.slice(0, 1).toUpperCase()) : bigDefaultFoxSvg);
+    bigAvatar.innerHTML = avatarSrc
+      ? `<img src="${escapeHtml(avatarSrc)}" alt="" class="w-full h-full object-cover block" onerror="this.remove()" />`
+      : (initialLetter || bigDefaultFoxSvg);
   }
   if (resetAvatarBtn) resetAvatarBtn.classList.toggle('hidden', !avatarSrc);
   if (dispName) dispName.textContent = u ? u.name : 'Гость KITSUNE';
@@ -8130,10 +8234,16 @@ function syncProfileUI() {
     const accs = Object.values(state.accountsDb || {});
     switcher.classList.toggle('hidden', accs.length === 0);
     listEl.innerHTML = accs.map(a => {
+      const emLow = String(a.email || '').toLowerCase();
       const safeEm = escapeHtml(a.email).replace(/'/g, "\\'");
+      const accAv = a.avatar || (emLow ? localStorage.getItem(`kitsune_acc_${emLow}_avatar`) : '') || (u?.email === a.email ? avatarSrc : '');
+      const accInitial = escapeHtml((a.name || a.email || '?').trim().slice(0, 1).toUpperCase());
+      const avNode = accAv
+        ? `<img src="${escapeHtml(accAv)}" alt="" class="w-5 h-5 rounded-full object-cover shrink-0 ring-1 ring-white/20" />`
+        : `<span class="w-5 h-5 rounded-full bg-white/15 text-[10px] font-bold flex items-center justify-center shrink-0">${accInitial}</span>`;
       return `
         <button type="button" onclick="quickSwitchAccount('${safeEm}')" class="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl border text-xs font-semibold cursor-pointer ${u?.email === a.email ? 'bg-brand-600 border-brand-500 text-white' : 'bg-dark-900 border-white/10 text-zinc-300 hover:border-brand-500'}">
-          ${a.avatar ? `<img src="${escapeHtml(a.avatar)}" alt="" class="w-4 h-4 rounded-full object-cover" />` : ''}
+          ${avNode}
           <span>${escapeHtml(a.name)}</span>
         </button>
       `;
@@ -8141,6 +8251,7 @@ function syncProfileUI() {
   }
   updateProfileStatsUI();
   if (typeof syncAvatarFrameMenuUI === 'function') syncAvatarFrameMenuUI();
+  if (typeof syncSocialSelfCardUI === 'function') syncSocialSelfCardUI();
   if (window.KitsuneCloudSync && typeof window.KitsuneCloudSync.refreshUI === 'function') {
     window.KitsuneCloudSync.refreshUI();
   }
@@ -8164,14 +8275,19 @@ function switchProfileTab(tab) {
 
 function buildFullKitsuneBackupPayload(compactForClipboard = false) {
   const prefix = getStoragePrefix();
-  const rawAvatar = state.customAvatar || '';
+  const emailKey = state.user?.email ? state.user.email.toLowerCase() : '';
+  const rawAvatar = state.customAvatar
+    || state.user?.avatar
+    || (emailKey ? (state.accountsDb?.[emailKey]?.avatar || localStorage.getItem(`kitsune_acc_${emailKey}_avatar`) || '') : '')
+    || localStorage.getItem(`${prefix}_avatar`)
+    || '';
   const safeAvatar = compactForClipboard && rawAvatar.length > 35000
-    ? (typeof getCompactAvatarForP2p === 'function' ? getCompactAvatarForP2p() : '')
+    ? (typeof getCompactAvatarForP2p === 'function' ? (getCompactAvatarForP2p() || rawAvatar) : rawAvatar)
     : rawAvatar;
   return {
     version: 'KITSUNE_PRO_V26',
     exportedAt: new Date().toISOString(),
-    user: state.user,
+    user: state.user ? Object.assign({}, state.user, safeAvatar ? { avatar: safeAvatar } : {}) : null,
     accountsDb: state.accountsDb,
     siteSettings: state.siteSettings,
     myList: state.myList,
@@ -8193,8 +8309,35 @@ function buildFullKitsuneBackupPayload(compactForClipboard = false) {
 
 function applyFullKitsuneBackupPayload(data, toastText = 'Бэкап успешно восстановлен') {
   if (!data || typeof data !== 'object') throw new Error('Invalid backup payload');
-  if (data.user) { state.user = data.user; localStorage.setItem('kitsune_user', JSON.stringify(data.user)); }
-  if (data.accountsDb) { state.accountsDb = Object.assign(state.accountsDb || {}, data.accountsDb); localStorage.setItem('kitsune_accounts_db', JSON.stringify(state.accountsDb)); }
+  const incomingAvatar = (typeof data.customAvatar === 'string' && data.customAvatar.trim())
+    ? data.customAvatar.trim()
+    : ((typeof data.user?.avatar === 'string' && data.user.avatar.trim()) ? data.user.avatar.trim() : '');
+  const resolvedAvatar = incomingAvatar || state.customAvatar || state.user?.avatar || '';
+
+  if (data.user) {
+    state.user = Object.assign({}, state.user || {}, data.user, resolvedAvatar ? { avatar: resolvedAvatar } : {});
+    localStorage.setItem('kitsune_user', JSON.stringify(state.user));
+  }
+  if (data.accountsDb) {
+    state.accountsDb = Object.assign(state.accountsDb || {}, data.accountsDb);
+  }
+  if (resolvedAvatar) {
+    state.customAvatar = resolvedAvatar;
+    if (state.user) {
+      state.user.avatar = resolvedAvatar;
+      localStorage.setItem('kitsune_user', JSON.stringify(state.user));
+      const em = String(state.user.email || '').toLowerCase();
+      if (em) {
+        if (!state.accountsDb[em]) {
+          state.accountsDb[em] = { name: state.user.name || em.split('@')[0], email: em, passHash: 'cloud:supabase', createdAt: Date.now() };
+        }
+        state.accountsDb[em].avatar = resolvedAvatar;
+      }
+    }
+  }
+  if (state.accountsDb) {
+    localStorage.setItem('kitsune_accounts_db', JSON.stringify(state.accountsDb));
+  }
   if (data.siteSettings) { state.siteSettings = Object.assign(state.siteSettings, data.siteSettings); persistSiteSettings(); }
   if (data.myList) state.myList = data.myList;
   if (data.favorites) state.favorites = data.favorites;
@@ -8214,7 +8357,6 @@ function applyFullKitsuneBackupPayload(data, toastText = 'Бэкап успеш�
   if (typeof data.socialNick === 'string' && data.socialNick.trim()) {
     localStorage.setItem('kitsune_quick_social_nick', data.socialNick.trim());
   }
-  if (typeof data.customAvatar === 'string') state.customAvatar = data.customAvatar;
   saveUserScopedData();
   applySeasonTheme(state.siteSettings.seasonTheme || 'default', false);
   if (state.siteSettings.uiMorph) applyUiMorphMode(state.siteSettings.uiMorph, false);
@@ -8485,12 +8627,9 @@ function syncWinterQuickToggleUI() {
     st.classList.toggle('text-zinc-500', !isSnow);
   }
   if (hdrBtn) {
-    hdrBtn.classList.toggle('bg-white/[0.11]', isSnow);
-    hdrBtn.classList.toggle('border-white/25', isSnow);
-    hdrBtn.classList.toggle('text-white', isSnow);
-    hdrBtn.classList.toggle('bg-white/[0.04]', !isSnow);
-    hdrBtn.classList.toggle('border-white/10', !isSnow);
-    hdrBtn.classList.toggle('text-zinc-500', !isSnow);
+    hdrBtn.classList.toggle('is-snow-on', isSnow);
+    hdrBtn.setAttribute('aria-pressed', isSnow ? 'true' : 'false');
+    hdrBtn.title = isSnow ? 'Снег: Вкл — нажми, чтобы выключить' : 'Снег: Выкл — нажми, чтобы включить';
   }
   if (chk) chk.checked = isSnow;
 }
@@ -8577,6 +8716,8 @@ function previewCustomThemeLive() {
   document.body.removeAttribute('data-ui-morph');
   const hb = document.getElementById('headerThemeBadge');
   if (hb) hb.textContent = 'Своя';
+  const hd = document.getElementById('headerThemeDot');
+  if (hd) hd.style.background = accent;
 }
 function applyCustomUserTheme(notify = true) {
   const accent = document.getElementById('customAccentPicker')?.value || '#f43f5e';
@@ -8654,6 +8795,12 @@ function applySeasonTheme(season, notify = true) {
     else if (theme.isCat) headerFoxSvg.innerHTML = `<path d="M14 26 L18 12 L27 21 Q32 19 37 21 L46 12 L50 26 Q54 38 46 47 Q32 54 18 47 Q10 38 14 26 Z" stroke="currentColor" stroke-width="4.5" stroke-linejoin="round"/><circle cx="25" cy="34" r="2.6" fill="currentColor"/><circle cx="39" cy="34" r="2.6" fill="currentColor"/>`;
   }
   if (headerBadge) headerBadge.textContent = theme.short;
+  const headerThemeDot = document.getElementById('headerThemeDot');
+  if (headerThemeDot) {
+    const dotCol = theme.dot || theme.b500 || '#e4e4e7';
+    headerThemeDot.style.background = dotCol;
+    headerThemeDot.style.boxShadow = `0 0 8px ${dotCol}88`;
+  }
   if (activeDesignBadge) activeDesignBadge.textContent = theme.name;
 
   document.querySelectorAll('.theme-preset-btn, .mini-theme-pill').forEach(btn => {
