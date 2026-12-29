@@ -2025,49 +2025,71 @@ function importMalXmlList(event) {
 }
 
 // -------------------------------------------------------------------------
-// 8. COMMAND PALETTE (CTRL + K / CMD + K)
+// 8. SPOTLIGHT SEARCH & COMMAND PALETTE (CTRL + K / APPLE TV + RAYCAST)
 // -------------------------------------------------------------------------
 let cmdPaletteItems = [];
 let cmdPaletteIdx = 0;
 let cmdPaletteSearchTimer = null;
+let cmdPaletteFilter = 'all';
 
-function openCommandPalette() {
+function openCommandPalette(initialQuery = '') {
   const modal = document.getElementById('commandPaletteModal');
   const inp = document.getElementById('cmdPaletteInput');
   if (!modal) return;
+  document.getElementById('liveSearchDropdown')?.classList.add('hidden');
+  cmdPaletteFilter = 'all';
+  syncSpotlightFilterPills();
   modal.classList.remove('hidden');
+  const initVal = String(initialQuery || '').trim();
   if (inp) {
-    inp.value = '';
-    setTimeout(() => inp.focus(), 20);
+    inp.value = initVal;
+    setTimeout(() => { inp.focus(); inp.setSelectionRange(initVal.length, initVal.length); }, 18);
   }
-  handleCommandPaletteInput('');
+  handleCommandPaletteInput(initVal);
 }
 
 function closeCommandPalette() {
   animateCloseModal('commandPaletteModal');
 }
 
+function syncSpotlightFilterPills() {
+  document.querySelectorAll('#commandPaletteModal [data-spot-filter]').forEach(btn => {
+    btn.classList.toggle('is-active', btn.dataset.spotFilter === cmdPaletteFilter);
+  });
+}
+
+function setCommandPaletteFilter(filter) {
+  cmdPaletteFilter = filter || 'all';
+  syncSpotlightFilterPills();
+  const inp = document.getElementById('cmdPaletteInput');
+  handleCommandPaletteInput(inp ? inp.value : '');
+  if (inp) inp.focus();
+}
+
 function getStaticCommandActions() {
   const actions = [
-    { group: 'Навигация', title: 'Каталог аниме', sub: 'Главная витрина и фильтры', run: () => navigateTo('home') },
-    { group: 'Навигация', title: 'Календарь выходов', sub: 'Актуальное расписание онгоингов AniLibria', run: () => navigateTo('calendar') },
-    { group: 'Навигация', title: 'Сезонный гид премьер', sub: 'Зима, Весна, Лето, Осень по годам (новинки и продолжения)', run: () => navigateTo('seasons') },
-    { group: 'Навигация', title: 'Мой список аниме', sub: 'Смотрю, В планах, Просмотрено', run: () => { navigateTo('home'); switchFeedTab('mylist'); } },
-    { group: 'Навигация', title: 'Подбор ИИ по вайбу', sub: 'Поиск по тропам и исключениям', run: () => navigateTo('ai') },
-    { group: 'Навигация', title: 'Персональный Тир-лист', sub: 'Ранги S / A / B / C с экспортом в PNG', run: () => navigateTo('tierlist') },
-    { group: 'Навигация', title: 'Студия дизайна и плеера', sub: '52 темы, авто-скип ОП, радио, озвучка по умолчанию', run: () => navigateTo('settings') },
-    { group: 'Действия', title: 'Снег поверх всех тем и поиска (вкл/выкл)', sub: 'Плавный 60 FPS снег на любой теме', dot: '#e2e8f0', run: () => toggleGlobalSnowOverlay() },
-    { group: 'Действия', title: 'Фоновый HD-трейлер на главном баннере (вкл/выкл)', sub: 'Беззвучный трейлер на фоне Hero-премьеры', run: () => { if (typeof toggleHeroAutoTrailer === 'function') toggleHeroAutoTrailer(); } },
-    { group: 'Действия', title: 'Приглушать свет в зале при просмотре (вкл/выкл)', sub: 'Режим Cinema Dim в плеере (клавиша L)', run: () => { if (typeof updatePlayerPreference === 'function') { updatePlayerPreference('cinemaDim', !(state.siteSettings.cinemaDim !== false)); syncSettingsUI(); } } },
-    { group: 'Действия', title: 'Импорт списка с Shikimori / MAL', sub: 'Перенести просмотренное за 1 клик', run: () => { navigateTo('profile'); switchProfileTab('auth'); } },
-    { group: 'Действия', title: 'Включить / выключить живое радио', sub: 'Nightwave Plaza / LISTEN.moe', run: () => toggleLofiRadio() },
-    { group: 'Действия', title: 'Озвучка по умолчанию: AniDUB', sub: 'Автовыбор AniDUB в плеере', run: () => { updatePlayerPreference('preferredVoice', 'anidub'); syncSettingsUI(); } },
-    { group: 'Действия', title: 'Озвучка по умолчанию: AniLibria HLS', sub: 'Прямой поток 1080p с Амбилайтом', run: () => { updatePlayerPreference('preferredVoice', 'anilibria'); syncSettingsUI(); } },
-    { group: 'Действия', title: 'Включить вечерний лаунж', sub: 'Тёплая атмосфера заката', run: () => activateEveningVibePreset() }
+    { kind: 'actions', group: 'Навигация', title: 'Каталог аниме', sub: 'Главная витрина, топ-10 и фильтры', badge: 'Главная', run: () => navigateTo('home') },
+    { kind: 'actions', group: 'Навигация', title: 'Календарь выходов', sub: 'Актуальное расписание онгоингов AniLibria', badge: 'Онгоинги', run: () => navigateTo('calendar') },
+    { kind: 'actions', group: 'Навигация', title: 'Сезонный гид премьер', sub: 'Зима, Весна, Лето, Осень по годам', badge: 'Сезоны', run: () => navigateTo('seasons') },
+    { kind: 'actions', group: 'Навигация', title: 'Мой список аниме', sub: 'Смотрю, В планах, Просмотрено', badge: 'Список', run: () => { navigateTo('home'); switchFeedTab('mylist'); } },
+    { kind: 'actions', group: 'Навигация', title: 'Что посмотреть на вечер', sub: 'Быстрый подбор 3 тайтлов за 2 клика', badge: 'Подбор', run: () => { navigateTo('home'); setTimeout(() => { const btn = document.getElementById('kitsuneOmikujiBtn'); if (btn) btn.click(); }, 60); } },
+    { kind: 'actions', group: 'Навигация', title: 'Профиль и облако KITSUNE', sub: 'Статистика, коллекция и авто-синхронизация', badge: 'Профиль', run: () => navigateTo('profile') },
+    { kind: 'actions', group: 'Навигация', title: 'Подбор ИИ по вайбу', sub: 'Поиск по тропам и исключениям', badge: 'ИИ', run: () => navigateTo('ai') },
+    { kind: 'actions', group: 'Навигация', title: 'Персональный Тир-лист', sub: 'Ранги S / A / B / C с экспортом в PNG', badge: 'Тир-лист', run: () => navigateTo('tierlist') },
+    { kind: 'actions', group: 'Навигация', title: 'Студия дизайна и плеера', sub: 'Темы, авто-скип ОП, радио, озвучка по умолчанию', badge: 'Студия', run: () => navigateTo('settings') },
+    { kind: 'actions', group: 'Действия', title: 'Импорт списка с Shikimori / AniList / MAL', sub: 'Перенести просмотренное за 1 клик', run: () => { navigateTo('profile'); switchProfileTab('auth'); const d = document.getElementById('profileAdvancedToolsDetails'); if (d) d.open = true; } },
+    { kind: 'actions', group: 'Действия', title: 'Включить / выключить живое радио', sub: 'Nightwave Plaza / LISTEN.moe', run: () => toggleLofiRadio() },
+    { kind: 'actions', group: 'Действия', title: 'Снег поверх всех тем (вкл/выкл)', sub: 'Плавный 60 FPS снег на любой теме', dot: '#e2e8f0', run: () => toggleGlobalSnowOverlay() },
+    { kind: 'actions', group: 'Действия', title: 'Фоновый HD-трейлер на главном баннере', sub: 'Включить или отключить беззвучный трейлер', run: () => { if (typeof toggleHeroAutoTrailer === 'function') toggleHeroAutoTrailer(); } },
+    { kind: 'actions', group: 'Действия', title: 'Приглушать свет в зале (Cinema Dim)', sub: 'Переключить режим затемнения в плеере (L)', run: () => { if (typeof updatePlayerPreference === 'function') { updatePlayerPreference('cinemaDim', !(state.siteSettings.cinemaDim !== false)); syncSettingsUI(); } } },
+    { kind: 'actions', group: 'Действия', title: 'Озвучка по умолчанию: AniDUB', sub: 'Автовыбор AniDUB в плеере', run: () => { updatePlayerPreference('preferredVoice', 'anidub'); syncSettingsUI(); } },
+    { kind: 'actions', group: 'Действия', title: 'Озвучка по умолчанию: AniLibria HLS', sub: 'Прямой поток 1080p с Амбилайтом', run: () => { updatePlayerPreference('preferredVoice', 'anilibria'); syncSettingsUI(); } },
+    { kind: 'actions', group: 'Действия', title: 'Вечерний лаунж', sub: 'Тёплая атмосфера заката', run: () => activateEveningVibePreset() }
   ];
 
   Object.entries(DESIGN_THEMES || {}).forEach(([key, t]) => {
     actions.push({
+      kind: 'themes',
       group: 'Темы оформления',
       title: `Тема: ${t.name}`,
       sub: t.desc || t.short,
@@ -2079,22 +2101,224 @@ function getStaticCommandActions() {
   return actions;
 }
 
-function renderCommandPaletteList(items) {
+function spotlightToggleQuickList(e, animeId) {
+  if (e) e.stopPropagation();
+  const anime = animeRegistry.get(animeId);
+  if (!anime) return;
+  const cur = state.myList?.[animeId];
+  if (cur) {
+    delete state.myList[animeId];
+    showToast(`Убрано из списка: ${getAnimeDisplayTitle(anime)}`);
+  } else {
+    state.myList[animeId] = {
+      id: animeId,
+      status: 'planned',
+      addedAt: Date.now(),
+      anime: { id: anime.id, title: anime.title, altTitle: anime.altTitle, poster: anime.poster, year: anime.year, rating: anime.rating, type: anime.type, episodes: anime.episodes, genres: anime.genres || [] }
+    };
+    showToast(`В планах: ${getAnimeDisplayTitle(anime)}`);
+  }
+  saveUserScopedData();
+  syncMyListBadge();
+  const btn = e?.currentTarget;
+  if (btn) {
+    const inList = Boolean(state.myList?.[animeId]);
+    btn.textContent = inList ? '✓ В списке' : '+ Список';
+    btn.className = inList
+      ? 'px-2.5 py-1 rounded-lg bg-emerald-500/20 border border-emerald-400/35 text-emerald-200 text-[11px] font-bold cursor-pointer shrink-0'
+      : 'px-2.5 py-1 rounded-lg bg-white/[0.06] hover:bg-white/[0.14] border border-white/10 text-zinc-200 text-[11px] font-semibold cursor-pointer shrink-0';
+  }
+}
+
+function applySpotlightRecent(term) {
+  const inp = document.getElementById('cmdPaletteInput');
+  if (!inp) return;
+  inp.value = term;
+  inp.focus();
+  handleCommandPaletteInput(term);
+}
+
+function removeSpotlightRecent(e, idx) {
+  if (e) e.stopPropagation();
+  const list = loadRecentSearches();
+  list.splice(idx, 1);
+  state.recentSearches = list;
+  try { localStorage.setItem('kitsune_recent_searches', JSON.stringify(list)); } catch (err) {}
+  handleCommandPaletteInput('');
+}
+
+function renderSpotlightEmptyHome(actions) {
+  const box = document.getElementById('cmdPaletteResults');
+  const hint = document.getElementById('cmdPaletteCountHint');
+  if (!box) return;
+  if (hint) hint.textContent = 'Полная база · AniLibria + AniDUB';
+
+  const recents = loadRecentSearches();
+  const trending = (state.heroSlides?.length ? state.heroSlides : state.catalog).slice(0, 4);
+  let html = '';
+
+  if (cmdPaletteFilter === 'all' || cmdPaletteFilter === 'anime') {
+    if (recents.length) {
+      html += `
+        <div class="px-1.5 pb-2 space-y-2">
+          <div class="flex items-center justify-between text-[10px] font-mono uppercase tracking-[0.14em] text-zinc-500 font-bold">
+            <span>Недавние запросы</span>
+            <button type="button" onclick="state.recentSearches=[]; localStorage.setItem('kitsune_recent_searches','[]'); handleCommandPaletteInput('');" class="text-zinc-500 hover:text-zinc-200 cursor-pointer">Очистить</button>
+          </div>
+          <div class="flex flex-wrap gap-1.5">
+            ${recents.map((term, idx) => {
+              const safeJs = escapeHtml(term).replace(/'/g, "\\'");
+              return `
+                <span onclick="applySpotlightRecent('${safeJs}')" class="inline-flex items-center gap-1.5 pl-3 pr-1.5 py-1 rounded-full bg-white/[0.06] hover:bg-white/[0.12] border border-white/[0.09] text-xs font-medium text-zinc-200 cursor-pointer transition-colors">
+                  <span>${escapeHtml(term)}</span>
+                  <button type="button" onclick="removeSpotlightRecent(event, ${idx})" aria-label="Удалить" class="w-4 h-4 rounded-full hover:bg-white/15 text-zinc-400 hover:text-white flex items-center justify-center text-[10px] cursor-pointer">×</button>
+                </span>
+              `;
+            }).join('')}
+          </div>
+        </div>
+      `;
+    }
+
+    if (trending.length) {
+      html += `
+        <div class="px-1.5 pb-2.5 space-y-2">
+          <div class="text-[10px] font-mono uppercase tracking-[0.14em] text-zinc-500 font-bold">В тренде сейчас</div>
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+            ${trending.map(a => {
+              registerAnime(a);
+              const safeId = escapeHtml(a.id);
+              return `
+                <div onclick="closeCommandPalette(); openAnimeById('${safeId}');" class="spotlight-trending-card group">
+                  <div class="relative aspect-[16/10] bg-dark-900 overflow-hidden">
+                    <img src="${escapeHtml(a.poster || POSTER_FALLBACK_SVG)}" onerror="this.src='${POSTER_FALLBACK_SVG}'" alt="" decoding="async" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" />
+                    <div class="absolute inset-0 bg-gradient-to-t from-[#101015] via-black/25 to-transparent"></div>
+                    ${a.rating ? `<span class="absolute top-1.5 right-1.5 px-1.5 py-0.5 rounded-md bg-black/80 text-amber-300 text-[10px] font-bold tabular-nums">★ ${escapeHtml(a.rating)}</span>` : ''}
+                  </div>
+                  <div class="p-2.5 pt-1.5 space-y-0.5">
+                    <div class="text-xs font-display font-bold text-zinc-100 group-hover:text-white truncate">${escapeHtml(getAnimeDisplayTitle(a))}</div>
+                    <div class="text-[10px] text-zinc-400 tabular-nums truncate">${a.year || ''}${a.episodes ? ` · ${a.episodes} эп.` : ''}</div>
+                  </div>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        </div>
+      `;
+    }
+  }
+
+  const navItems = cmdPaletteFilter === 'anime' ? [] : actions;
+  cmdPaletteItems = navItems;
+  cmdPaletteIdx = 0;
+
+  if (navItems.length) {
+    let lastGroup = '';
+    html += navItems.map((item, idx) => {
+      const header = item.group !== lastGroup
+        ? `<div class="px-2.5 pt-2 pb-1 text-[10px] font-mono font-bold uppercase tracking-[0.14em] text-zinc-500">${escapeHtml(item.group)}</div>`
+        : '';
+      lastGroup = item.group;
+      return `
+        ${header}
+        <button
+          type="button"
+          data-cmd-idx="${idx}"
+          data-selected="${idx === 0}"
+          onmouseenter="setCommandPaletteSelected(${idx})"
+          onclick="executeCommandPaletteItem(${idx})"
+          class="cmd-item w-full flex items-center gap-3 px-3 py-2 rounded-xl border border-transparent text-left transition-colors cursor-pointer"
+        >
+          ${item.dot
+            ? `<span class="w-3.5 h-3.5 rounded-full shrink-0 ml-1 ring-2 ring-white/10" style="background:${escapeHtml(item.dot)}"></span>`
+            : `<span class="w-7 h-7 rounded-lg bg-white/[0.06] border border-white/[0.08] flex items-center justify-center text-brand-400 text-xs font-bold shrink-0">→</span>`}
+          <div class="min-w-0 flex-1">
+            <div class="text-xs font-bold text-zinc-100 truncate">${escapeHtml(item.title)}</div>
+            <div class="text-[11px] text-zinc-400 truncate">${escapeHtml(item.sub || '')}</div>
+          </div>
+          ${item.badge ? `<span class="px-2 py-0.5 rounded-md bg-white/[0.05] text-[10px] font-mono text-zinc-400 shrink-0">${escapeHtml(item.badge)}</span>` : ''}
+        </button>
+      `;
+    }).join('');
+  }
+
+  box.innerHTML = html || `<div class="py-10 text-center text-xs text-zinc-400">Начни вводить название аниме...</div>`;
+}
+
+function renderCommandPaletteList(items, opts = {}) {
   cmdPaletteItems = items;
   cmdPaletteIdx = 0;
   const box = document.getElementById('cmdPaletteResults');
+  const hint = document.getElementById('cmdPaletteCountHint');
   if (!box) return;
+
+  if (hint) {
+    hint.textContent = opts.loading
+      ? 'Ищем по полной базе...'
+      : (items.length ? `Найдено: ${items.length}` : 'Ничего не найдено');
+  }
+
+  const layoutBanner = opts.layoutFixFrom
+    ? `<div class="mb-2 px-3.5 py-2 rounded-xl bg-amber-500/12 border border-amber-400/25 flex items-center justify-between text-xs text-amber-200">
+         <span>Исправлена раскладка: <span class="line-through opacity-70">${escapeHtml(opts.layoutFixFrom)}</span> → <strong class="text-white">${escapeHtml(opts.effectiveQ)}</strong></span>
+       </div>`
+    : '';
+
   if (!items.length) {
-    box.innerHTML = `<div class="py-8 text-center text-xs text-zinc-400">Ничего не найдено</div>`;
+    box.innerHTML = `${layoutBanner}${opts.loading
+      ? `<div class="py-10 flex items-center justify-center gap-3 text-xs text-zinc-300"><div class="w-4 h-4 rounded-full border-2 border-brand-500 border-t-transparent animate-spin"></div><span>Ищем «${escapeHtml(opts.effectiveQ || '')}» по всей базе аниме...</span></div>`
+      : `<div class="py-10 text-center space-y-1"><div class="text-sm font-display font-bold text-white">Ничего не найдено</div><div class="text-xs text-zinc-400">Попробуй часть названия на русском или английском</div></div>`}`;
     return;
   }
 
   let lastGroup = '';
-  box.innerHTML = items.map((item, idx) => {
+  const rowsHtml = items.map((item, idx) => {
     const header = item.group !== lastGroup
-      ? `<div class="px-3 pt-2 pb-1 text-[10px] font-bold uppercase tracking-wider text-zinc-500">${escapeHtml(item.group)}</div>`
+      ? `<div class="px-2.5 pt-2 pb-1 text-[10px] font-mono font-bold uppercase tracking-[0.14em] text-zinc-500">${escapeHtml(item.group)}</div>`
       : '';
     lastGroup = item.group;
+
+    if (item.anime) {
+      const a = item.anime;
+      const safeId = escapeHtml(a.id);
+      const inList = Boolean(state.myList?.[a.id]);
+      const isFav = typeof isAnimeFavorite === 'function' ? isAnimeFavorite(a.id) : false;
+      const statusBadge = a.isOngoing
+        ? `<span class="px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-300 text-[10px] font-bold">Онгоинг</span>`
+        : '';
+      const highlighted = typeof highlightSearchMatch === 'function' && opts.effectiveQ
+        ? highlightSearchMatch(item.title, opts.effectiveQ)
+        : escapeHtml(item.title);
+      return `
+        ${header}
+        <div
+          role="button"
+          tabindex="0"
+          data-cmd-idx="${idx}"
+          data-selected="${idx === 0}"
+          onmouseenter="setCommandPaletteSelected(${idx})"
+          onclick="executeCommandPaletteItem(${idx})"
+          class="cmd-item group w-full flex items-center gap-3.5 px-3 py-2.5 rounded-2xl border border-transparent text-left transition-colors cursor-pointer"
+        >
+          <img src="${escapeHtml(a.poster || POSTER_FALLBACK_SVG)}" onerror="this.src='${POSTER_FALLBACK_SVG}'" alt="" decoding="async" class="w-11 h-[62px] rounded-xl object-cover shrink-0 bg-dark-800 shadow-md" />
+          <div class="min-w-0 flex-1 space-y-1">
+            <div class="flex items-center gap-2 min-w-0">
+              <div class="font-display font-bold text-[13.5px] text-white truncate">${highlighted}</div>
+              ${statusBadge}
+            </div>
+            <div class="text-xs text-zinc-400 tabular-nums truncate">
+              ${a.rating ? `<span class="text-amber-300 font-bold">★ ${escapeHtml(a.rating)}</span> · ` : ''}${a.year || ''}${a.type ? ` · ${escapeHtml(a.type)}` : ''}${a.episodes ? ` · ${a.episodes} эп.` : ''}
+            </div>
+            ${a.genres?.length ? `<div class="text-[11px] text-zinc-500 truncate">${escapeHtml(a.genres.slice(0, 3).join(' · '))}</div>` : ''}
+          </div>
+          <div class="hidden sm:flex items-center gap-1.5 shrink-0">
+            <button type="button" onclick="spotlightToggleQuickList(event, '${safeId}')" class="${inList ? 'px-2.5 py-1 rounded-lg bg-emerald-500/20 border border-emerald-400/35 text-emerald-200 text-[11px] font-bold' : 'px-2.5 py-1 rounded-lg bg-white/[0.06] hover:bg-white/[0.14] border border-white/10 text-zinc-200 text-[11px] font-semibold'} cursor-pointer shrink-0">${inList ? '✓ В списке' : '+ Список'}</button>
+            <button type="button" data-fav-btn="${safeId}" onclick="toggleFavoriteById(event, '${safeId}')" class="w-7 h-7 rounded-lg ${isFav ? 'bg-rose-600/80 text-white' : 'bg-white/[0.06] hover:bg-white/[0.14] text-zinc-300'} flex items-center justify-center cursor-pointer shrink-0">${isFav ? HEART_SVG_FILLED : HEART_SVG_OUTLINE}</button>
+          </div>
+        </div>
+      `;
+    }
+
     return `
       ${header}
       <button
@@ -2105,11 +2329,9 @@ function renderCommandPaletteList(items) {
         onclick="executeCommandPaletteItem(${idx})"
         class="cmd-item w-full flex items-center gap-3 px-3 py-2 rounded-xl border border-transparent text-left transition-colors cursor-pointer"
       >
-        ${item.poster
-          ? `<img src="${escapeHtml(item.poster)}" onerror="this.src='${POSTER_FALLBACK_SVG}'" alt="" class="w-8 h-11 rounded-md object-cover shrink-0" />`
-          : item.dot
-            ? `<span class="w-3 h-3 rounded-full shrink-0 ml-1" style="background:${escapeHtml(item.dot)}"></span>`
-            : `<span class="w-7 h-7 rounded-lg bg-white/[0.06] flex items-center justify-center text-brand-400 text-xs font-bold shrink-0">→</span>`}
+        ${item.dot
+          ? `<span class="w-3.5 h-3.5 rounded-full shrink-0 ml-1 ring-2 ring-white/10" style="background:${escapeHtml(item.dot)}"></span>`
+          : `<span class="w-7 h-7 rounded-lg bg-white/[0.06] border border-white/[0.08] flex items-center justify-center text-brand-400 text-xs font-bold shrink-0">→</span>`}
         <div class="min-w-0 flex-1">
           <div class="text-xs font-bold text-white truncate">${escapeHtml(item.title)}</div>
           <div class="text-[11px] text-zinc-400 truncate">${escapeHtml(item.sub || '')}</div>
@@ -2117,6 +2339,8 @@ function renderCommandPaletteList(items) {
       </button>
     `;
   }).join('');
+
+  box.innerHTML = layoutBanner + rowsHtml;
 }
 
 function setCommandPaletteSelected(idx) {
@@ -2131,12 +2355,18 @@ function setCommandPaletteSelected(idx) {
 function executeCommandPaletteItem(idx) {
   const item = cmdPaletteItems[idx];
   if (!item) return;
+  if (item.searchTerm) addRecentSearch(item.searchTerm);
   closeCommandPalette();
   item.run();
 }
 
 function handleCommandPaletteKeydown(e) {
-  if (e.key === 'ArrowDown') {
+  if (e.key === 'Tab') {
+    e.preventDefault();
+    const order = ['all', 'anime', 'actions', 'themes'];
+    const next = order[(order.indexOf(cmdPaletteFilter) + 1) % order.length];
+    setCommandPaletteFilter(next);
+  } else if (e.key === 'ArrowDown') {
     e.preventDefault();
     setCommandPaletteSelected((cmdPaletteIdx + 1) % Math.max(1, cmdPaletteItems.length));
   } else if (e.key === 'ArrowUp') {
@@ -2152,49 +2382,102 @@ function handleCommandPaletteKeydown(e) {
 }
 
 function handleCommandPaletteInput(rawQuery) {
-  const q = String(rawQuery || '').trim().toLowerCase();
-  const allActions = getStaticCommandActions();
-  const matchedActions = q
-    ? allActions.filter(a => a.title.toLowerCase().includes(q) || (a.sub || '').toLowerCase().includes(q)).slice(0, 8)
-    : allActions.slice(0, 9);
+  const raw = String(rawQuery || '').trim();
+  const clearBtn = document.getElementById('cmdPaletteClearBtn');
+  if (clearBtn) clearBtn.classList.toggle('hidden', !raw);
 
-  // Instant local anime matches
-  const localAnime = q
+  const allActions = getStaticCommandActions();
+  const filterActionsByTab = (list) => {
+    if (cmdPaletteFilter === 'anime') return [];
+    if (cmdPaletteFilter === 'actions') return list.filter(a => a.kind === 'actions');
+    if (cmdPaletteFilter === 'themes') return list.filter(a => a.kind === 'themes');
+    return list;
+  };
+
+  if (!raw) {
+    clearTimeout(cmdPaletteSearchTimer);
+    const defaultList = cmdPaletteFilter === 'themes'
+      ? filterActionsByTab(allActions).slice(0, 14)
+      : filterActionsByTab(allActions).slice(0, 8);
+    renderSpotlightEmptyHome(defaultList);
+    return;
+  }
+
+  const layoutInfo = typeof getLayoutCorrectedQuery === 'function' ? getLayoutCorrectedQuery(raw) : null;
+  let effectiveQ = (layoutInfo && layoutInfo.looksObviouslyMistyped) ? layoutInfo.converted : raw;
+  let usedLayoutFix = Boolean(layoutInfo && layoutInfo.looksObviouslyMistyped);
+  const qLower = effectiveQ.toLowerCase();
+
+  const matchedActions = filterActionsByTab(allActions)
+    .filter(a => a.title.toLowerCase().includes(qLower) || (a.sub || '').toLowerCase().includes(qLower))
+    .slice(0, cmdPaletteFilter === 'all' ? 5 : 14);
+
+  const toAnimeItem = (a, groupName, term) => {
+    registerAnime(a);
+    return {
+      kind: 'anime',
+      group: groupName,
+      title: getAnimeDisplayTitle(a),
+      anime: a,
+      searchTerm: term,
+      run: () => openAnimePlayer(a)
+    };
+  };
+
+  const allowAnime = cmdPaletteFilter === 'all' || cmdPaletteFilter === 'anime';
+  const localAnime = allowAnime
     ? Array.from(animeRegistry.values())
-        .filter(a => (a.title || '').toLowerCase().includes(q) || (a.altTitle || '').toLowerCase().includes(q))
-        .slice(0, 5)
-        .map(a => ({
-          group: 'Аниме',
-          title: getAnimeDisplayTitle(a),
-          sub: [a.year, a.rating ? '★ ' + a.rating : '', (a.genres || []).slice(0, 2).join(', ')].filter(Boolean).join(' · '),
-          poster: a.poster,
-          run: () => openAnimePlayer(a)
-        }))
+        .filter(a => `${a.title || ''} ${a.altTitle || ''} ${(a.genres || []).join(' ')}`.toLowerCase().includes(qLower))
+        .slice(0, 6)
+        .map(a => toAnimeItem(a, 'Аниме', effectiveQ))
     : [];
 
-  renderCommandPaletteList([...localAnime, ...matchedActions]);
+  renderCommandPaletteList([...localAnime, ...matchedActions], {
+    effectiveQ,
+    layoutFixFrom: usedLayoutFix ? raw : '',
+    loading: allowAnime && raw.length >= 2 && localAnime.length === 0
+  });
 
   clearTimeout(cmdPaletteSearchTimer);
-  if (q.length >= 2) {
+  if (allowAnime && raw.length >= 2) {
     cmdPaletteSearchTimer = setTimeout(async () => {
       const inp = document.getElementById('cmdPaletteInput');
-      if (!inp || inp.value.trim().toLowerCase() !== q) return;
-      const yRaw = await fetchYaniJson(`/anime?q=${encodeURIComponent(q)}&limit=8`, 4500);
-      const found = (Array.isArray(yRaw) ? yRaw : [])
-        .map(normalizeYaniAnime)
-        .filter(Boolean)
-        .slice(0, 6)
-        .map(a => ({
-          group: 'Аниме (Полная база)',
-          title: getAnimeDisplayTitle(a),
-          sub: [a.year, a.rating ? '★ ' + a.rating : '', (a.genres || []).slice(0, 2).join(', ')].filter(Boolean).join(' · '),
-          poster: a.poster,
-          run: () => openAnimePlayer(a)
-        }));
-      if (inp.value.trim().toLowerCase() === q) {
-        renderCommandPaletteList([...found, ...matchedActions]);
+      if (!inp || inp.value.trim() !== raw) return;
+
+      const fetchBoth = async (term) => {
+        const [yRaw, alRaw] = await Promise.all([
+          fetchYaniJson(`/anime?q=${encodeURIComponent(term)}&limit=10`, 5000),
+          fetchAniLibriaJson(`/app/search/releases?query=${encodeURIComponent(term)}`, 4500)
+        ]);
+        const yaniList = Array.isArray(yRaw) ? yRaw.map(normalizeYaniAnime).filter(Boolean) : [];
+        const alList = (Array.isArray(alRaw) ? alRaw : (alRaw?.data || [])).slice(0, 6).map(normalizeRelease).filter(Boolean);
+        const merged = [];
+        const seen = new Set();
+        [...yaniList, ...alList].forEach(item => {
+          if (item && !seen.has(item.id)) {
+            seen.add(item.id);
+            merged.push(item);
+          }
+        });
+        return merged;
+      };
+
+      let merged = await fetchBoth(effectiveQ);
+      if (!merged.length && layoutInfo && !usedLayoutFix && layoutInfo.converted) {
+        effectiveQ = layoutInfo.converted;
+        usedLayoutFix = true;
+        merged = await fetchBoth(effectiveQ);
       }
-    }, 240);
+
+      if (inp.value.trim() !== raw) return;
+      const remoteItems = merged.slice(0, 8).map(a => toAnimeItem(a, 'Аниме · Полная база', effectiveQ));
+      const finalAnime = remoteItems.length ? remoteItems : localAnime;
+      renderCommandPaletteList([...finalAnime, ...matchedActions], {
+        effectiveQ,
+        layoutFixFrom: usedLayoutFix ? raw : '',
+        loading: false
+      });
+    }, 220);
   }
 }
 
@@ -2224,6 +2507,11 @@ document.addEventListener('click', (e) => {
   const setBtn = document.getElementById('hudSettingsBtn');
   if (setPop && !setPop.contains(e.target) && (!setBtn || !setBtn.contains(e.target))) {
     setPop.classList.add('hidden');
+  }
+  const framePop = document.getElementById('avatarFramePopover');
+  const frameBtn = document.getElementById('avatarFrameMenuBtn');
+  if (framePop && !framePop.contains(e.target) && (!frameBtn || !frameBtn.contains(e.target))) {
+    framePop.classList.add('hidden');
   }
 });
 

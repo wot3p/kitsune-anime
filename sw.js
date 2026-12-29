@@ -1,13 +1,13 @@
-const KITSUNE_SHELL_CACHE = 'kitsune-shell-v2026-32';
+const KITSUNE_SHELL_CACHE = 'kitsune-shell-v2026-33';
 const SHELL_ASSETS = [
   './',
   './index.html',
-  './css/styles.css?v=2026.32',
-  './js/themes.js?v=2026.32',
-  './js/app.js?v=2026.32',
-  './js/cinema-pro.js?v=2026.32',
-  './js/upscaler.js?v=2026.32',
-  './js/player-pro.js?v=2026.32',
+  './css/styles.css?v=2026.33',
+  './js/themes.js?v=2026.33',
+  './js/app.js?v=2026.33',
+  './js/cinema-pro.js?v=2026.33',
+  './js/upscaler.js?v=2026.33',
+  './js/player-pro.js?v=2026.33',
   './assets/kitsune-kamon.png?v=2026.8',
   './assets/favicon-64.png?v=2026.8',
   './assets/icon-192.png',

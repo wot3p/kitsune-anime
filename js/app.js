@@ -4572,8 +4572,7 @@ window.addEventListener('keydown', (e) => {
   if (!playerOpen) {
     if (e.key === '/') {
       e.preventDefault();
-      const inp = document.getElementById('searchInput');
-      if (inp) { unlockSearchInput(inp); inp.focus(); inp.select(); }
+      if (typeof openCommandPalette === 'function') openCommandPalette();
     }
     return;
   }
@@ -5146,10 +5145,8 @@ async function openAnimeBySearchQuery(query) {
   } else {
     closePlayerModal();
     navigateTo('home');
-    const inp = document.getElementById('searchInput');
-    if (inp) {
-      inp.value = query;
-      handleSearchInput(query);
+    if (typeof openCommandPalette === 'function') {
+      openCommandPalette(query);
     }
     showToast(`Тайтл «${query}» не найден`);
   }
@@ -7983,6 +7980,30 @@ function quickSwitchAccount(email) {
   showToast(`Активный профиль: ${acc.name}`);
 }
 
+function toggleAvatarFramePopover(e) {
+  if (e) e.stopPropagation();
+  const pop = document.getElementById('avatarFramePopover');
+  if (!pop) return;
+  syncAvatarFrameMenuUI();
+  pop.classList.toggle('hidden');
+}
+
+function syncAvatarFrameMenuUI() {
+  const cur = state.siteSettings.avatarFrame || '';
+  const dotColors = {
+    '': 'bg-zinc-500',
+    'frame-kitsune': 'bg-rose-500',
+    'frame-crown': 'bg-amber-400',
+    'frame-ice': 'bg-sky-400',
+    'frame-cyber': 'bg-purple-400'
+  };
+  const dot = document.getElementById('avatarFrameActiveDot');
+  if (dot) dot.className = `w-2 h-2 rounded-full ${dotColors[cur] || 'bg-zinc-500'}`;
+  document.querySelectorAll('#avatarFramePopover [data-frame-opt]').forEach(btn => {
+    btn.classList.toggle('is-active', btn.dataset.frameOpt === cur);
+  });
+}
+
 function setAvatarFrame(frameClass) {
   state.siteSettings.avatarFrame = frameClass;
   persistSiteSettings();
@@ -7990,6 +8011,8 @@ function setAvatarFrame(frameClass) {
     state.accountsDb[state.user.email].frame = frameClass;
     localStorage.setItem('kitsune_accounts_db', JSON.stringify(state.accountsDb));
   }
+  syncAvatarFrameMenuUI();
+  document.getElementById('avatarFramePopover')?.classList.add('hidden');
   syncProfileUI();
   showToast('Рамка аватара обновлена');
 }
@@ -8117,6 +8140,7 @@ function syncProfileUI() {
     }).join('');
   }
   updateProfileStatsUI();
+  if (typeof syncAvatarFrameMenuUI === 'function') syncAvatarFrameMenuUI();
   if (window.KitsuneCloudSync && typeof window.KitsuneCloudSync.refreshUI === 'function') {
     window.KitsuneCloudSync.refreshUI();
   }
@@ -8129,7 +8153,7 @@ function switchProfileTab(tab) {
     if (btn) {
       btn.className = t === tab
         ? 'px-4 py-2 rounded-xl bg-brand-600 text-white text-xs font-bold cursor-pointer'
-        : 'px-4 py-2 rounded-xl bg-white/5 text-zinc-300 text-xs font-semibold cursor-pointer';
+        : 'px-4 py-2 rounded-xl bg-white/[0.04] hover:bg-white/[0.08] text-zinc-300 text-xs font-semibold cursor-pointer';
     }
   });
   if (tab === 'collection') renderUserCollection();

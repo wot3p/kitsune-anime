@@ -2980,10 +2980,85 @@ input[type="search"]::-webkit-search-results-decoration {
   display: none;
 }
 
-/* Command palette active row */
+/* Spotlight Search & Command Palette (Apple TV / Raycast style, 60fps zero-blur) */
+.spotlight-panel {
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.14),
+    0 36px 100px rgba(0, 0, 0, 0.96);
+}
+.spotlight-filter-pill {
+  padding: 0.3rem 0.72rem;
+  border-radius: 9999px;
+  font-size: 11px;
+  font-weight: 600;
+  color: rgba(161, 161, 170, 0.95);
+  background: transparent;
+  border: 1px solid transparent;
+  transition: background-color 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.spotlight-filter-pill:hover {
+  color: #fff;
+  background: rgba(255, 255, 255, 0.06);
+}
+.spotlight-filter-pill.is-active {
+  color: #fff;
+  background: rgba(255, 255, 255, 0.11);
+  border-color: rgba(255, 255, 255, 0.16);
+}
+.cmd-item {
+  position: relative;
+}
 .cmd-item[data-selected="true"] {
-  background: rgba(255, 255, 255, 0.08);
-  border-color: rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.075);
+  border-color: rgba(255, 255, 255, 0.13);
+}
+.cmd-item[data-selected="true"]::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 20%;
+  bottom: 20%;
+  width: 3px;
+  border-radius: 999px;
+  background: var(--brand-500, #c83e36);
+}
+.spotlight-trending-card {
+  position: relative;
+  border-radius: 0.95rem;
+  overflow: hidden;
+  background: #14141b;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  transition: transform 0.18s ease, border-color 0.18s ease;
+  cursor: pointer;
+}
+.spotlight-trending-card:hover {
+  transform: translateY(-2px);
+  border-color: rgba(255, 255, 255, 0.22);
+}
+
+/* Profile Unified HUD Stats Ribbon & Advanced Tools Accordion */
+.profile-stats-ribbon .profile-stat-cell {
+  border-right: 1px solid rgba(255, 255, 255, 0.06);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+}
+@media (min-width: 640px) {
+  .profile-stats-ribbon .profile-stat-cell {
+    border-bottom: 0;
+  }
+  .profile-stats-ribbon .profile-stat-cell:last-child {
+    border-right: 0;
+  }
+}
+.profile-advanced-details > summary::-webkit-details-marker {
+  display: none;
+}
+.profile-advanced-details[open] .profile-adv-chevron svg {
+  transform: rotate(180deg);
+}
+.avatar-frame-opt.is-active {
+  background: rgba(255, 255, 255, 0.1);
 }
 
 /* Adaptive restrained anime color tint & Velvet-Dark Cinema Curtain backdrop (zero backdrop-blur jank) */

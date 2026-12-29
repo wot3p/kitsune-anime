@@ -8,7 +8,7 @@
   <link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32.png?v=2026.8" />
   <link rel="shortcut icon" href="favicon.ico?v=2026.8" />
   <link rel="apple-touch-icon" sizes="180x180" href="assets/apple-touch-icon.png?v=2026.8" />
-  <link rel="manifest" href="manifest.webmanifest?v=2026.32" />
+  <link rel="manifest" href="manifest.webmanifest?v=2026.33" />
   <meta name="theme-color" content="#09090b" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
@@ -58,7 +58,7 @@
     };
   </script>
 
-  <link rel="stylesheet" href="css/styles.css?v=2026.32" />
+  <link rel="stylesheet" href="css/styles.css?v=2026.33" />
 </head>
 <body class="min-h-screen flex flex-col font-sans selection:bg-brand-500 selection:text-white anim-60fps pb-20 lg:pb-0">
 
@@ -214,12 +214,10 @@
             data-1p-ignore="true"
             data-bwignore="true"
             data-form-type="other"
-            onpointerdown="unlockSearchInput(this)"
-            onfocus="unlockSearchInput(this); if(typeof handleSearchFocus==='function') handleSearchFocus(this.value);"
-            oninput="this.dataset.userTyped='1'; handleSearchInput(this.value);"
-            onkeydown="if(event.key === 'Enter') { event.preventDefault(); if(typeof addRecentSearch==='function') addRecentSearch(this.value); handleSearchInput(this.value); } else if(event.key === 'Escape') { clearSearch(); this.blur(); }"
-            placeholder="Поиск по всей базе аниме (Наруто, Фрирен, Блич...)"
-            class="flex-1 min-w-0 h-full bg-transparent text-[13px] font-medium text-white placeholder-zinc-400 outline-none"
+            onclick="event.preventDefault(); openCommandPalette(this.value);"
+            onfocus="this.blur(); openCommandPalette(this.value);"
+            placeholder="Поиск по всей базе аниме..."
+            class="flex-1 min-w-0 h-full bg-transparent text-[13px] font-medium text-white placeholder-zinc-400 outline-none cursor-pointer"
           />
 
           <div class="flex items-center gap-1 shrink-0">
@@ -751,7 +749,7 @@
           <button type="button" data-list-sub="planned" onclick="setMyListSubfilter('planned')" class="mylist-sub-btn px-3.5 py-1.5 rounded-xl bg-white/5 text-zinc-300 text-xs font-semibold cursor-pointer">В планах</button>
           <button type="button" data-list-sub="completed" onclick="setMyListSubfilter('completed')" class="mylist-sub-btn px-3.5 py-1.5 rounded-xl bg-white/5 text-zinc-300 text-xs font-semibold cursor-pointer">Просмотрено</button>
         </div>
-        <button type="button" onclick="navigateTo('profile'); switchProfileTab('auth');" class="px-3 py-1.5 rounded-xl bg-white/[0.06] hover:bg-brand-500/20 border border-white/10 text-xs font-semibold text-brand-300 cursor-pointer">
+        <button type="button" onclick="navigateTo('profile'); switchProfileTab('auth'); const d=document.getElementById('profileAdvancedToolsDetails'); if(d){ d.open=true; d.scrollIntoView({behavior:'smooth',block:'nearest'}); }" class="px-3 py-1.5 rounded-xl bg-white/[0.06] hover:bg-brand-500/20 border border-white/10 text-xs font-semibold text-brand-300 cursor-pointer">
           Импорт с Shikimori →
         </button>
       </div>
@@ -1383,10 +1381,34 @@
           <div class="space-y-1">
             <h2 id="profileDisplayName" class="font-display font-black text-2xl text-white">Гость KITSUNE</h2>
             <p id="profileDisplayEmail" class="text-xs text-zinc-400">Личный кабинет и коллекция трофеев</p>
-            <div class="flex flex-wrap items-center gap-2 pt-1">
-              <button type="button" onclick="triggerAvatarFilePicker()" class="px-3 py-1 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-xs font-semibold text-zinc-200 transition-colors cursor-pointer">
+            <div class="flex flex-wrap items-center gap-2 pt-1 relative">
+              <button type="button" onclick="triggerAvatarFilePicker()" class="px-3 py-1 rounded-lg bg-white/[0.07] hover:bg-white/[0.13] border border-white/10 text-xs font-semibold text-zinc-200 transition-colors cursor-pointer">
                 Загрузить фото
               </button>
+              <div class="relative">
+                <button type="button" id="avatarFrameMenuBtn" onclick="toggleAvatarFramePopover(event)" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-white/[0.07] hover:bg-white/[0.13] border border-white/10 text-xs font-semibold text-zinc-200 transition-colors cursor-pointer">
+                  <span id="avatarFrameActiveDot" class="w-2 h-2 rounded-full bg-zinc-400"></span>
+                  <span>Рамка</span>
+                </button>
+                <div id="avatarFramePopover" onclick="event.stopPropagation()" class="avatar-frame-popover dropdown-unfold hidden absolute left-0 top-full mt-2 w-52 p-1.5 rounded-2xl bg-[#13131a] border border-white/15 shadow-[0_24px_60px_rgba(0,0,0,0.92)] z-40 space-y-0.5">
+                  <div class="px-2.5 py-1 text-[10px] font-mono uppercase tracking-wider text-zinc-500 font-bold">Рамка аватара</div>
+                  <button type="button" data-frame-opt="" onclick="setAvatarFrame('')" class="avatar-frame-opt w-full flex items-center justify-between px-2.5 py-1.5 rounded-xl hover:bg-white/[0.07] text-xs font-medium text-zinc-200 cursor-pointer">
+                    <span class="inline-flex items-center gap-2"><span class="w-2.5 h-2.5 rounded-full border border-zinc-500"></span>Без рамки</span>
+                  </button>
+                  <button type="button" data-frame-opt="frame-kitsune" onclick="setAvatarFrame('frame-kitsune')" class="avatar-frame-opt w-full flex items-center justify-between px-2.5 py-1.5 rounded-xl hover:bg-white/[0.07] text-xs font-medium text-rose-300 cursor-pointer">
+                    <span class="inline-flex items-center gap-2"><span class="w-2.5 h-2.5 rounded-full bg-rose-500"></span>Пламя Кицунэ</span>
+                  </button>
+                  <button type="button" data-frame-opt="frame-crown" onclick="setAvatarFrame('frame-crown')" class="avatar-frame-opt w-full flex items-center justify-between px-2.5 py-1.5 rounded-xl hover:bg-white/[0.07] text-xs font-medium text-amber-300 cursor-pointer">
+                    <span class="inline-flex items-center gap-2"><span class="w-2.5 h-2.5 rounded-full bg-amber-400"></span>Корона S-ранга</span>
+                  </button>
+                  <button type="button" data-frame-opt="frame-ice" onclick="setAvatarFrame('frame-ice')" class="avatar-frame-opt w-full flex items-center justify-between px-2.5 py-1.5 rounded-xl hover:bg-white/[0.07] text-xs font-medium text-sky-300 cursor-pointer">
+                    <span class="inline-flex items-center gap-2"><span class="w-2.5 h-2.5 rounded-full bg-sky-400"></span>Кристалл</span>
+                  </button>
+                  <button type="button" data-frame-opt="frame-cyber" onclick="setAvatarFrame('frame-cyber')" class="avatar-frame-opt w-full flex items-center justify-between px-2.5 py-1.5 rounded-xl hover:bg-white/[0.07] text-xs font-medium text-purple-300 cursor-pointer">
+                    <span class="inline-flex items-center gap-2"><span class="w-2.5 h-2.5 rounded-full bg-purple-400"></span>Кибер-нимб</span>
+                  </button>
+                </div>
+              </div>
               <button type="button" id="resetAvatarBtn" onclick="removeCustomAvatar()" class="hidden px-3 py-1 rounded-lg bg-white/[0.04] hover:bg-rose-500/20 text-xs font-medium text-zinc-400 hover:text-rose-300 transition-colors cursor-pointer">
                 Сбросить
               </button>
@@ -1396,44 +1418,44 @@
 
         <div class="flex flex-wrap items-center gap-2 self-start sm:self-center">
           <button type="button" onclick="exportCollectionPng()" class="px-4 py-2 rounded-xl bg-brand-600 hover:bg-brand-500 text-white text-xs font-bold transition-colors cursor-pointer">
-            Скачать паспорт PNG
+            Паспорт PNG
           </button>
-          <button type="button" onclick="navigateTo('home')" class="px-4 py-2 rounded-xl bg-[#1c1f2b] hover:bg-[#272b3b] border border-white/20 text-xs font-semibold text-white cursor-pointer">
+          <button type="button" onclick="navigateTo('home')" class="px-4 py-2 rounded-xl bg-white/[0.07] hover:bg-white/[0.13] border border-white/12 text-xs font-semibold text-white transition-colors cursor-pointer">
             В каталог
           </button>
         </div>
         </div>
       </div>
 
-      <div class="p-6 sm:p-8 pt-6 space-y-6">
-
-      <!-- Реальная статистика профиля -->
-      <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 tabular-nums">
-        <div class="p-3.5 rounded-2xl bg-dark-800/75 border border-white/[0.08]">
-          <div class="text-xs text-zinc-400">Просмотрено</div>
-          <div id="statCompletedCount" class="font-display font-black text-xl text-white mt-0.5">0</div>
+      <!-- Единая HUD-полоса статистики профиля (Letterboxd / Steam Pro стиль) -->
+      <div id="profileStatsRibbon" class="profile-stats-ribbon grid grid-cols-3 sm:grid-cols-6 border-b border-white/[0.08] bg-[#0c0c11] tabular-nums">
+        <button type="button" onclick="switchProfileTab('collection')" class="profile-stat-cell text-left px-4 sm:px-5 py-3.5 hover:bg-white/[0.03] transition-colors cursor-pointer">
+          <div class="text-[10px] font-mono uppercase tracking-[0.12em] text-zinc-500">Просмотрено</div>
+          <div id="statCompletedCount" class="font-display font-black text-xl sm:text-2xl text-white mt-0.5 leading-none">0</div>
+        </button>
+        <div class="profile-stat-cell px-4 sm:px-5 py-3.5">
+          <div class="text-[10px] font-mono uppercase tracking-[0.12em] text-zinc-500">Время</div>
+          <div id="statWatchHours" class="font-display font-black text-xl sm:text-2xl text-brand-300 mt-0.5 leading-none">0 ч</div>
         </div>
-        <div class="p-3.5 rounded-2xl bg-dark-800/75 border border-white/[0.08]">
-          <div class="text-xs text-zinc-400">Время просмотра</div>
-          <div id="statWatchHours" class="font-display font-black text-xl text-brand-300 mt-0.5">0 ч</div>
-        </div>
-        <div class="p-3.5 rounded-2xl bg-dark-800/75 border border-white/[0.08]">
-          <div class="text-xs text-zinc-400">Избранное</div>
-          <div id="statFavoritesCount" class="font-display font-black text-xl text-white mt-0.5">0</div>
-        </div>
-        <div class="p-3.5 rounded-2xl bg-dark-800/75 border border-white/[0.08]">
-          <div class="text-xs text-zinc-400">В списке</div>
-          <div id="statMyListCount" class="font-display font-black text-xl text-white mt-0.5">0</div>
-        </div>
-        <div class="p-3.5 rounded-2xl bg-dark-800/75 border border-white/[0.08]">
-          <div class="text-xs text-zinc-400">В тир-листе</div>
-          <div id="statTierCount" class="font-display font-black text-xl text-white mt-0.5">0</div>
-        </div>
-        <div class="p-3.5 rounded-2xl bg-dark-800/75 border border-white/[0.08]">
-          <div class="text-xs text-zinc-400">В истории</div>
-          <div id="statHistoryCount" class="font-display font-black text-xl text-white mt-0.5">0</div>
+        <button type="button" onclick="switchProfileTab('favorites')" class="profile-stat-cell text-left px-4 sm:px-5 py-3.5 hover:bg-white/[0.03] transition-colors cursor-pointer">
+          <div class="text-[10px] font-mono uppercase tracking-[0.12em] text-zinc-500">Избранное</div>
+          <div id="statFavoritesCount" class="font-display font-black text-xl sm:text-2xl text-white mt-0.5 leading-none">0</div>
+        </button>
+        <button type="button" onclick="switchProfileTab('collection')" class="profile-stat-cell text-left px-4 sm:px-5 py-3.5 hover:bg-white/[0.03] transition-colors cursor-pointer">
+          <div class="text-[10px] font-mono uppercase tracking-[0.12em] text-zinc-500">В списке</div>
+          <div id="statMyListCount" class="font-display font-black text-xl sm:text-2xl text-white mt-0.5 leading-none">0</div>
+        </button>
+        <button type="button" onclick="navigateTo('tierlist')" class="profile-stat-cell text-left px-4 sm:px-5 py-3.5 hover:bg-white/[0.03] transition-colors cursor-pointer">
+          <div class="text-[10px] font-mono uppercase tracking-[0.12em] text-zinc-500">Тир-лист</div>
+          <div id="statTierCount" class="font-display font-black text-xl sm:text-2xl text-white mt-0.5 leading-none">0</div>
+        </button>
+        <div class="profile-stat-cell px-4 sm:px-5 py-3.5">
+          <div class="text-[10px] font-mono uppercase tracking-[0.12em] text-zinc-500">История</div>
+          <div id="statHistoryCount" class="font-display font-black text-xl sm:text-2xl text-white mt-0.5 leading-none">0</div>
         </div>
       </div>
+
+      <div class="p-5 sm:p-8 pt-6 space-y-6">
 
       <!-- Аналитика вкусов (в стиле Wrapped, без гачи) -->
       <div id="profileTasteAnalyticsCard" class="hidden p-4 sm:p-5 rounded-2xl bg-[#131318] border border-white/[0.09] space-y-4">
@@ -1466,36 +1488,24 @@
         </div>
       </div>
 
-      <!-- Выбор рамки аватара -->
-      <div class="flex flex-wrap items-center justify-between gap-2 pb-1">
-        <span class="text-xs font-semibold text-zinc-400">Рамка аватара</span>
-        <div class="flex flex-wrap gap-1.5">
-          <button type="button" onclick="setAvatarFrame('')" class="px-3 py-1 rounded-lg bg-dark-800 border border-white/10 text-xs font-medium text-zinc-300 hover:border-brand-500 cursor-pointer">Без рамки</button>
-          <button type="button" onclick="setAvatarFrame('frame-kitsune')" class="px-3 py-1 rounded-lg bg-dark-800 border border-rose-500/40 text-xs font-medium text-rose-300 cursor-pointer">Пламя Кицунэ</button>
-          <button type="button" onclick="setAvatarFrame('frame-crown')" class="px-3 py-1 rounded-lg bg-dark-800 border border-amber-400/40 text-xs font-medium text-amber-300 cursor-pointer">Корона S-ранга</button>
-          <button type="button" onclick="setAvatarFrame('frame-ice')" class="px-3 py-1 rounded-lg bg-dark-800 border border-sky-400/40 text-xs font-medium text-sky-300 cursor-pointer">Кристалл</button>
-          <button type="button" onclick="setAvatarFrame('frame-cyber')" class="px-3 py-1 rounded-lg bg-dark-800 border border-purple-500/40 text-xs font-medium text-purple-300 cursor-pointer">Кибер-нимб</button>
-        </div>
-      </div>
-
       <!-- Вкладки профиля -->
       <div class="space-y-5">
-        <div class="flex flex-wrap items-center gap-2 border-b border-white/10 pb-3">
+        <div id="profileTabsBar" class="flex flex-wrap items-center gap-1.5 border-b border-white/[0.08] pb-3">
           <button type="button" id="profileTab-collection" onclick="switchProfileTab('collection')" class="px-4 py-2 rounded-xl bg-brand-600 text-white text-xs font-bold cursor-pointer">
             Коллекция (<span id="collectionCountBadge" class="tabular-nums">0</span>)
           </button>
-          <button type="button" id="profileTab-favorites" onclick="switchProfileTab('favorites')" class="px-4 py-2 rounded-xl bg-white/5 text-zinc-300 text-xs font-semibold cursor-pointer">
+          <button type="button" id="profileTab-favorites" onclick="switchProfileTab('favorites')" class="px-4 py-2 rounded-xl bg-white/[0.04] hover:bg-white/[0.08] text-zinc-300 text-xs font-semibold cursor-pointer">
             Избранное (<span id="favoritesCountBadge" class="tabular-nums">0</span>)
           </button>
-          <button type="button" id="profileTab-showcase" onclick="switchProfileTab('showcase')" class="px-4 py-2 rounded-xl bg-white/5 text-zinc-300 text-xs font-semibold cursor-pointer">
+          <button type="button" id="profileTab-showcase" onclick="switchProfileTab('showcase')" class="px-4 py-2 rounded-xl bg-white/[0.04] hover:bg-white/[0.08] text-zinc-300 text-xs font-semibold cursor-pointer">
             Витрина Топ-3
           </button>
-          <button type="button" id="profileTab-friends" onclick="switchProfileTab('friends')" class="px-4 py-2 rounded-xl bg-white/5 text-zinc-300 text-xs font-semibold cursor-pointer inline-flex items-center gap-1.5">
+          <button type="button" id="profileTab-friends" onclick="switchProfileTab('friends')" class="px-4 py-2 rounded-xl bg-white/[0.04] hover:bg-white/[0.08] text-zinc-300 text-xs font-semibold cursor-pointer inline-flex items-center gap-1.5">
             <span>Друзья и Чат (<span id="friendsCountBadge" class="tabular-nums">0</span>)</span>
             <span id="friendsUnreadBadge" class="hidden px-1.5 py-0.5 rounded-full bg-brand-600 text-white text-[10px] font-bold tabular-nums">0</span>
           </button>
-          <button type="button" id="profileTab-auth" onclick="switchProfileTab('auth')" class="px-4 py-2 rounded-xl bg-white/5 text-zinc-300 text-xs font-semibold cursor-pointer">
-            Аккаунт и бэкап
+          <button type="button" id="profileTab-auth" onclick="switchProfileTab('auth')" class="px-4 py-2 rounded-xl bg-white/[0.04] hover:bg-white/[0.08] text-zinc-300 text-xs font-semibold cursor-pointer">
+            Аккаунт и облако
           </button>
         </div>
 
@@ -1800,8 +1810,27 @@
             <div id="cloudSyncFeedbackText" class="hidden text-[11px] text-emerald-300/90"></div>
           </div>
 
+          <!-- Дополнительные инструменты: импорт с Shikimori/AniList/MAL, локальный P2P-перенос и JSON (свёрнуто для чистоты) -->
+          <details id="profileAdvancedToolsDetails" class="profile-advanced-details rounded-2xl bg-dark-800/60 border border-white/[0.09] overflow-hidden">
+            <summary class="px-5 py-4 flex flex-wrap items-center justify-between gap-3 cursor-pointer select-none hover:bg-white/[0.03] transition-colors list-none">
+              <div class="flex items-center gap-3 min-w-0">
+                <span class="w-8 h-8 rounded-xl bg-white/[0.06] border border-white/10 flex items-center justify-center text-zinc-300 shrink-0">
+                  <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                </span>
+                <div class="min-w-0">
+                  <div class="text-xs font-bold text-zinc-100">Импорт списков, локальный перенос по коду и JSON-бэкап</div>
+                  <div class="text-[11px] text-zinc-400">Shikimori · AniList · MyAnimeList .XML · P2P-код · резервный файл</div>
+                </div>
+              </div>
+              <span class="profile-adv-chevron inline-flex items-center gap-1.5 text-[11px] font-semibold text-zinc-400 shrink-0">
+                <span>Открыть</span>
+                <svg class="w-3.5 h-3.5 transition-transform duration-200" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+              </span>
+            </summary>
+
+            <div class="px-5 pb-5 pt-3 border-t border-white/[0.08] space-y-4">
           <!-- Мгновенный перенос аккаунта на телефон / PWA / другой ПК (P2P-код или ключ в буфер) -->
-          <div id="accountTransferCard" class="p-5 rounded-2xl bg-dark-800/80 border border-emerald-500/35 space-y-4">
+          <div id="accountTransferCard" class="p-5 rounded-2xl bg-dark-900/75 border border-white/10 space-y-4">
             <div class="flex flex-wrap items-start justify-between gap-2">
               <div>
                 <div class="text-[10px] font-mono uppercase tracking-wider text-emerald-300 font-bold">ПК ↔ Телефон · Браузер ↔ Приложение</div>
@@ -1909,6 +1938,8 @@
               </button>
             </div>
           </div>
+            </div>
+          </details>
         </div>
       </div>
       </div>
@@ -3116,36 +3147,56 @@
     </div>
   </div>
 
-  <!-- КОМАНДНАЯ ПАЛИТРА (CTRL + K) -->
-  <div id="commandPaletteModal" onclick="if(event.target === this) closeCommandPalette()" class="fixed inset-0 z-[70] hidden bg-black/80 backdrop-blur-md p-4 pt-[10vh] flex items-start justify-center">
-    <div class="relative max-w-2xl w-full">
-      <svg class="search-snow-cap search-snow-cap-lg" viewBox="0 0 420 20" preserveAspectRatio="none" aria-hidden="true">
-        <path
-          fill="url(#kitsuneSnowCapGrad)"
-          stroke="rgba(9,9,11,0.38)"
-          stroke-width="0.7"
-          d="M 5 11.4 C 9 6.2, 22 2.4, 42 2.8 C 62 3.1, 74 1.3, 96 2.5 C 118 3.7, 134 2.0, 156 5.0 C 174 7.4, 188 9.2, 212 9.4 C 234 9.5, 248 6.4, 270 4.6 C 292 2.8, 312 1.8, 336 3.0 C 356 4.0, 376 2.4, 396 4.6 C 407 5.8, 413 8.2, 415 11.4 C 406 11.8, 395 11.2, 386 12.6 C 378 13.8, 371 11.3, 360 11.5 C 348 11.7, 344 15.8, 338 15.6 C 332 15.4, 330 11.7, 316 11.4 C 296 11.1, 282 13.0, 268 11.8 C 254 10.7, 232 11.4, 212 11.4 C 190 11.4, 174 11.0, 158 12.2 C 145 13.2, 139 11.5, 128 11.6 C 118 11.7, 114 15.4, 108 15.2 C 102 15.0, 100 11.6, 86 11.5 C 70 11.4, 62 14.4, 54 14.1 C 46 13.8, 44 11.4, 30 11.6 C 20 11.8, 12 13.0, 5 11.4 Z"
-        />
-      </svg>
-      <div class="modal-panel w-full bg-[#111115]/95 border border-white/15 rounded-2xl shadow-[0_32px_90px_rgba(0,0,0,0.95)] overflow-hidden">
-      <div class="flex items-center gap-3 px-4 py-3.5 border-b border-white/[0.08]">
-        <svg class="w-4 h-4 text-zinc-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-4.35-4.35M17 11a6 6 0 11-12 0 6 6 0 0112 0z"/></svg>
+  <!-- SPOTLIGHT-ПОИСК И КОМАНДНАЯ ПАЛИТРА (CTRL + K / APPLE TV + RAYCAST СТИЛЬ) -->
+  <div id="commandPaletteModal" onclick="if(event.target === this) closeCommandPalette()" class="fixed inset-0 z-[70] hidden bg-black/82 p-3 sm:p-6 pt-[7vh] sm:pt-[9vh] flex items-start justify-center">
+    <div class="spotlight-panel modal-panel relative max-w-3xl w-full bg-[#101015] border border-white/[0.14] rounded-3xl shadow-[0_36px_100px_rgba(0,0,0,0.96)] overflow-hidden">
+      <!-- Поисковая строка -->
+      <div class="flex items-center gap-3 px-4 sm:px-5 h-14 border-b border-white/[0.08]">
+        <svg class="w-5 h-5 text-brand-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-4.35-4.35M17 11a6 6 0 11-12 0 6 6 0 0112 0z"/></svg>
         <input
           type="text"
           id="cmdPaletteInput"
           autocomplete="off"
+          autocorrect="off"
+          autocapitalize="off"
+          spellcheck="false"
           oninput="handleCommandPaletteInput(this.value)"
           onkeydown="handleCommandPaletteKeydown(event)"
-          placeholder="Искать аниме, темы оформления, разделы или команды..."
-          class="flex-1 bg-transparent text-sm text-white placeholder-zinc-400 outline-none"
+          placeholder="Найти аниме (Наруто, Фрирен, Блич...), раздел или тему..."
+          class="flex-1 min-w-0 bg-transparent text-sm sm:text-[15px] font-medium text-white placeholder-zinc-500 outline-none"
         />
-        <kbd class="px-2 py-0.5 rounded bg-white/[0.07] border border-white/10 text-[10px] font-mono text-zinc-400">Esc</kbd>
+        <button
+          type="button"
+          id="cmdPaletteClearBtn"
+          onclick="const i=document.getElementById('cmdPaletteInput'); if(i){i.value=''; i.focus(); handleCommandPaletteInput('');}"
+          aria-label="Очистить"
+          class="hidden w-7 h-7 rounded-lg bg-white/[0.07] hover:bg-white/[0.14] text-zinc-300 hover:text-white flex items-center justify-center text-xs cursor-pointer shrink-0"
+        >✕</button>
+        <kbd class="hidden sm:inline-flex px-2 py-0.5 rounded-md bg-white/[0.06] border border-white/10 text-[10px] font-mono text-zinc-400 shrink-0">Esc</kbd>
       </div>
-      <div id="cmdPaletteResults" class="max-h-[60vh] overflow-y-auto p-2 space-y-1 no-scrollbar"></div>
-      <div class="px-4 py-2 border-t border-white/[0.07] bg-black/30 flex items-center justify-between text-[11px] text-zinc-500">
-        <span>↑ / ↓ выбор · Enter открыть</span>
-        <span>Ctrl + K · KITSUNE</span>
+
+      <!-- Фильтры Spotlight -->
+      <div class="px-4 sm:px-5 py-2 border-b border-white/[0.06] bg-white/[0.015] flex items-center justify-between gap-2 overflow-x-auto no-scrollbar">
+        <div class="flex items-center gap-1.5">
+          <button type="button" data-spot-filter="all" onclick="setCommandPaletteFilter('all')" class="spotlight-filter-pill is-active">Всё</button>
+          <button type="button" data-spot-filter="anime" onclick="setCommandPaletteFilter('anime')" class="spotlight-filter-pill">Аниме</button>
+          <button type="button" data-spot-filter="actions" onclick="setCommandPaletteFilter('actions')" class="spotlight-filter-pill">Разделы и команды</button>
+          <button type="button" data-spot-filter="themes" onclick="setCommandPaletteFilter('themes')" class="spotlight-filter-pill">Темы</button>
+        </div>
+        <span id="cmdPaletteCountHint" class="hidden sm:inline text-[11px] font-mono text-zinc-500 shrink-0">Полная база · AniLibria + AniDUB</span>
       </div>
+
+      <!-- Результаты -->
+      <div id="cmdPaletteResults" class="max-h-[62vh] overflow-y-auto p-2.5 sm:p-3 space-y-1.5 no-scrollbar"></div>
+
+      <!-- Подвал с хоткеями -->
+      <div class="px-4 sm:px-5 py-2.5 border-t border-white/[0.07] bg-black/35 flex items-center justify-between text-[11px] text-zinc-500">
+        <div class="flex items-center gap-3">
+          <span><b class="text-zinc-300 font-mono">↑↓</b> выбор</span>
+          <span><b class="text-zinc-300 font-mono">Enter</b> открыть</span>
+          <span class="hidden sm:inline"><b class="text-zinc-300 font-mono">Tab</b> фильтр</span>
+        </div>
+        <span class="font-mono text-[10px] tracking-wider uppercase text-zinc-500">KITSUNE Spotlight · Ctrl K</span>
       </div>
     </div>
   </div>
@@ -3205,10 +3256,10 @@
     </defs>
   </svg>
 
-  <script src="js/themes.js?v=2026.32"></script>
-  <script src="js/app.js?v=2026.32"></script>
-  <script src="js/cinema-pro.js?v=2026.32"></script>
-  <script src="js/upscaler.js?v=2026.32"></script>
-  <script src="js/player-pro.js?v=2026.32"></script>
+  <script src="js/themes.js?v=2026.33"></script>
+  <script src="js/app.js?v=2026.33"></script>
+  <script src="js/cinema-pro.js?v=2026.33"></script>
+  <script src="js/upscaler.js?v=2026.33"></script>
+  <script src="js/player-pro.js?v=2026.33"></script>
 </body>
 </html>
