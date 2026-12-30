@@ -592,10 +592,130 @@ function syncTopNavActivePill(pageName) {
   positionTopNavSlider(activeEl);
 }
 
+// =========================================================================
+// BROWSER HISTORY ROUTER (← BACK / → FORWARD FOR PAGES, MY LIST & PLAYER)
+// =========================================================================
+const VALID_HISTORY_PAGES = ['home', 'tierlist', 'calendar', 'seasons', 'ai', 'profile', 'settings'];
+let _lastHistoryPushTs = 0;
+let _suppressNextPopState = false;
+let _suppressPopResetTimer = null;
+let _playerHistoryDepth = 0;
+
+function buildKitsuneHistoryPayload(pageName, feedTab, modal = null, animeId = null, episode = null) {
+  const safePage = VALID_HISTORY_PAGES.includes(pageName) ? pageName : 'home';
+  const safeFeed = feedTab || state.feedTab || 'popular';
+  let hash = `#${safePage}`;
+  if (modal === 'player' && animeId) {
+    hash = `#watch/${encodeURIComponent(animeId)}`;
+  } else if (safePage === 'home' && safeFeed === 'mylist') {
+    hash = '#mylist';
+  }
+  return {
+    state: {
+      kitsune: true,
+      page: safePage,
+      feedTab: safeFeed,
+      modal: modal || null,
+      animeId: animeId || null,
+      episode: episode || null
+    },
+    hash
+  };
+}
+
+function syncKitsuneHistory(entry, mode = 'push') {
+  try {
+    const cur = history.state;
+    const sameEntry = Boolean(
+      cur && cur.kitsune &&
+      cur.page === entry.state.page &&
+      cur.feedTab === entry.state.feedTab &&
+      cur.modal === entry.state.modal &&
+      cur.animeId === entry.state.animeId &&
+      location.hash === entry.hash
+    );
+    if (sameEntry) return;
+    if (mode === 'replace') {
+      history.replaceState(entry.state, '', entry.hash);
+    } else {
+      history.pushState(entry.state, '', entry.hash);
+      _lastHistoryPushTs = Date.now();
+    }
+  } catch (e) {}
+}
+
+function parseKitsuneRouteFromHash(rawHash) {
+  const clean = String(rawHash || '').replace(/^#/, '');
+  if (!clean || clean === 'home') return { page: 'home', feedTab: 'popular', modal: null, animeId: null };
+  if (clean === 'mylist') return { page: 'home', feedTab: 'mylist', modal: null, animeId: null };
+  if (clean.startsWith('watch/')) {
+    let animeId = '';
+    try { animeId = decodeURIComponent(clean.slice(6)); } catch (e) { animeId = clean.slice(6); }
+    return { page: state.activePage || 'home', feedTab: state.feedTab || 'popular', modal: 'player', animeId };
+  }
+  if (VALID_HISTORY_PAGES.includes(clean)) {
+    return { page: clean, feedTab: state.feedTab || 'popular', modal: null, animeId: null };
+  }
+  return { page: 'home', feedTab: 'popular', modal: null, animeId: null };
+}
+
+function applyKitsuneHistoryState(rawState) {
+  const target = (rawState && rawState.kitsune) ? rawState : parseKitsuneRouteFromHash(location.hash);
+  const playerOpen = document.body.classList.contains('player-open');
+
+  if (target.modal === 'player' && target.animeId) {
+    // Ensure underlying page matches before opening player
+    if (target.page && target.page !== state.activePage) {
+      navigateTo(target.page, false);
+    }
+    if (target.page === 'home' && target.feedTab && target.feedTab !== state.feedTab) {
+      switchFeedTab(target.feedTab, false);
+    }
+    const anime = getAnimeById(target.animeId);
+    if (anime) {
+      if (!playerOpen || state.currentAnime?.id !== anime.id) {
+        openAnimePlayer(anime, target.episode || null, 0, true);
+      }
+      return;
+    }
+  }
+
+  // Navigating back/forward to a regular page: close player & transient modals cleanly
+  _playerHistoryDepth = 0;
+  if (playerOpen) {
+    closePlayerModal(true);
+  }
+  document.getElementById('publicProfileModal')?.classList.add('hidden');
+  document.getElementById('commandPaletteModal')?.classList.add('hidden');
+
+  const pageName = VALID_HISTORY_PAGES.includes(target.page) ? target.page : 'home';
+  const prevPage = state.activePage;
+  navigateTo(pageName, false);
+  if (pageName === 'home') {
+    const desiredTab = target.feedTab || (location.hash === '#mylist' ? 'mylist' : 'popular');
+    if (desiredTab !== state.feedTab || prevPage !== 'home') {
+      switchFeedTab(desiredTab, false);
+    }
+  }
+}
+
+window.addEventListener('popstate', (e) => {
+  if (_suppressNextPopState) {
+    _suppressNextPopState = false;
+    clearTimeout(_suppressPopResetTimer);
+    return;
+  }
+  applyKitsuneHistoryState(e.state);
+});
+
 function navigateTo(pageName, pushHash = true) {
   const prevPage = state.activePage;
   state.activePage = pageName;
   if (typeof hideCardQuickPeek === 'function') hideCardQuickPeek(true);
+
+  if (pushHash && document.body.classList.contains('player-open')) {
+    closePlayerModal(true);
+  }
 
   if (prevPage !== pageName) {
     document.querySelectorAll('.page-view').forEach(el => {
@@ -608,8 +728,10 @@ function navigateTo(pageName, pushHash = true) {
 
   syncTopNavActivePill(pageName);
 
-  if (pushHash && location.hash !== `#${pageName}`) {
-    try { history.pushState({ page: pageName }, '', `#${pageName}`); } catch (e) {}
+  if (pushHash) {
+    const feedTabForHistory = pageName === 'home' ? (state.feedTab || 'popular') : (state.feedTab || 'popular');
+    const entry = buildKitsuneHistoryPayload(pageName, feedTabForHistory, null, null, null);
+    syncKitsuneHistory(entry, 'push');
   }
 
   // Stop calendar 1s ticker when away from calendar
@@ -2129,7 +2251,7 @@ async function fetchAniLibriaCatalog(page = 1, append = false) {
   }
 }
 
-function switchFeedTab(tab) {
+function switchFeedTab(tab, pushHistory = true) {
   const prevTab = state.feedTab;
   state.feedTab = tab;
   if (state.activeStudioFilter) {
@@ -2148,6 +2270,17 @@ function switchFeedTab(tab) {
   }
   if (state.activePage === 'home' && typeof syncTopNavActivePill === 'function') {
     syncTopNavActivePill('home');
+  }
+  if (pushHistory && state.activePage === 'home' && !document.body.classList.contains('player-open')) {
+    const entry = buildKitsuneHistoryPayload('home', tab, null, null, null);
+    // If navigateTo('home') ran in the exact same click (<80ms ago), replace its #home entry so Back needs 1 click!
+    const justNavigated = (Date.now() - _lastHistoryPushTs) < 80;
+    const isMajorTabChange = (tab === 'mylist') !== (prevTab === 'mylist');
+    if (justNavigated) {
+      syncKitsuneHistory(entry, 'replace');
+    } else if (isMajorTabChange || tab !== prevTab) {
+      syncKitsuneHistory(entry, isMajorTabChange ? 'push' : 'replace');
+    }
   }
   const subBar = document.getElementById('myListSubfilters');
   if (subBar) subBar.classList.toggle('hidden', tab !== 'mylist');
@@ -2915,9 +3048,17 @@ async function resolveNativeAniLibriaRelease(anime) {
   return null;
 }
 
-async function openAnimePlayer(anime, startEp = null, resumeSec = 0) {
+async function openAnimePlayer(anime, startEp = null, resumeSec = 0, fromHistory = false) {
   if (!anime) return;
   registerAnime(anime);
+  if (!fromHistory) {
+    const entry = buildKitsuneHistoryPayload(state.activePage || 'home', state.feedTab || 'popular', 'player', anime.id, startEp || 1);
+    const prevHash = location.hash;
+    syncKitsuneHistory(entry, 'push');
+    if (location.hash !== prevHash) _playerHistoryDepth = Math.min(20, _playerHistoryDepth + 1);
+  } else {
+    _playerHistoryDepth = Math.max(1, _playerHistoryDepth);
+  }
   state.currentAnime = anime;
   state.currentAnimeAniList = null;
   state.currentAnimeFullApi = null;
@@ -3720,7 +3861,15 @@ function retryCurrentEpisodeStream() {
   }
 }
 
-function closePlayerModal() {
+function closePlayerModal(fromHistory = false) {
+  const stepsBack = _playerHistoryDepth > 0 ? _playerHistoryDepth : 1;
+  _playerHistoryDepth = 0;
+  if (!fromHistory && history.state && history.state.kitsune && history.state.modal === 'player') {
+    _suppressNextPopState = true;
+    clearTimeout(_suppressPopResetTimer);
+    _suppressPopResetTimer = setTimeout(() => { _suppressNextPopState = false; }, 160);
+    try { history.go(-stepsBack); } catch (e) { _suppressNextPopState = false; }
+  }
   saveCurrentWatchProgress(true);
   stopAmbilightLoop();
   if (window.KitsuneUpscaler) window.KitsuneUpscaler.stop();
@@ -10005,9 +10154,19 @@ window.addEventListener('DOMContentLoaded', () => {
   }
   window.addEventListener('resize', syncActiveSlidingPills, { passive: true });
 
-  // Restore hash route if bookmarked
-  const initialHash = (location.hash || '').replace('#', '');
-  if (['tierlist', 'calendar', 'seasons', 'ai', 'settings', 'profile'].includes(initialHash)) {
-    navigateTo(initialHash, false);
+  // Restore initial hash route & seed history.state so browser Back/Forward always works from step 1
+  const initialRoute = parseKitsuneRouteFromHash(location.hash);
+  if (initialRoute.page !== 'home') {
+    navigateTo(initialRoute.page, false);
+  } else if (initialRoute.feedTab === 'mylist') {
+    switchFeedTab('mylist', false);
   }
+  const initialEntry = buildKitsuneHistoryPayload(
+    state.activePage || 'home',
+    state.feedTab || 'popular',
+    null,
+    null,
+    null
+  );
+  syncKitsuneHistory(initialEntry, 'replace');
 });
