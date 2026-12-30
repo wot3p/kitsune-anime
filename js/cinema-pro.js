@@ -1728,6 +1728,196 @@ async function loadHomeStreamingShelves() {
 }
 
 // -------------------------------------------------------------------------
+// LUXURY TACTILE LOGO SIGNATURE + SUBTLE 5-CLICK KITSUNEBI AMBIENT SECRET
+// -------------------------------------------------------------------------
+const kitsuneLogoFxState = {
+  clicks: 0,
+  resetTimer: null,
+  ambientActive: false,
+  audioCtx: null
+};
+
+function playKitsuneLuxuryChime(isAwaken = false) {
+  try {
+    if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx) return;
+    if (!kitsuneLogoFxState.audioCtx) kitsuneLogoFxState.audioCtx = new AudioCtx();
+    const ctx = kitsuneLogoFxState.audioCtx;
+    if (ctx.state === 'suspended') ctx.resume().catch(() => {});
+    const now = ctx.currentTime;
+
+    // Whisper-soft crystalline glass harmonic (Leica / PS5 luxury tactility)
+    const freqs = isAwaken ? [587.33, 880.0, 1174.66] : [987.77, 1479.98];
+    freqs.forEach((f, idx) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      const t0 = now + idx * (isAwaken ? 0.055 : 0.02);
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(f, t0);
+      const peak = isAwaken ? (idx === 0 ? 0.028 : 0.018) : (idx === 0 ? 0.015 : 0.008);
+      const tail = isAwaken ? 0.65 : 0.24;
+      gain.gain.setValueAtTime(0.0001, t0);
+      gain.gain.exponentialRampToValueAtTime(peak, t0 + 0.012);
+      gain.gain.exponentialRampToValueAtTime(0.0001, t0 + tail);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(t0);
+      osc.stop(t0 + tail + 0.03);
+    });
+  } catch (e) {}
+}
+
+function spawnKitsuneLuxuryMotes(originEl, isSecretPulse = false) {
+  if (!originEl) return;
+  if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const rect = originEl.getBoundingClientRect();
+  const cx = rect.left + rect.width / 2;
+  const cy = rect.top + rect.height / 2;
+
+  // Dual concentric hairline moonlight rings
+  const outer = document.createElement('span');
+  outer.className = `kitsune-ripple-ring${isSecretPulse ? ' is-crimson' : ''}`;
+  outer.style.left = `${cx}px`;
+  outer.style.top = `${cy}px`;
+  document.body.appendChild(outer);
+  setTimeout(() => outer.remove(), isSecretPulse ? 880 : 660);
+
+  const inner = document.createElement('span');
+  inner.className = 'kitsune-ripple-ring is-inner';
+  inner.style.left = `${cx}px`;
+  inner.style.top = `${cy}px`;
+  document.body.appendChild(inner);
+  setTimeout(() => inner.remove(), 600);
+
+  // Whisper-fine drifting frost & crimson starlight motes
+  const count = isSecretPulse ? 14 : 6;
+  for (let i = 0; i < count; i++) {
+    const mote = document.createElement('span');
+    const isCrimson = isSecretPulse ? (i % 2 === 0) : (i === 1 || i === 4);
+    mote.className = `kitsune-spark-orb ${isCrimson ? 'is-kitsunebi' : 'is-ice'}`;
+    const angle = (-16 + (i / Math.max(1, count - 1)) * 130 + (Math.random() * 14 - 7)) * (Math.PI / 180);
+    const dist = isSecretPulse ? (48 + Math.random() * 88) : (26 + Math.random() * 38);
+    const size = isSecretPulse ? (3 + Math.round(Math.random() * 2.5)) : (2.5 + Math.round(Math.random() * 1.5));
+    const dur = isSecretPulse ? (760 + Math.round(Math.random() * 260)) : (560 + Math.round(Math.random() * 180));
+
+    mote.style.left = `${cx - size / 2}px`;
+    mote.style.top = `${cy - size / 2}px`;
+    mote.style.setProperty('--kx', `${Math.round(Math.cos(angle) * dist)}px`);
+    mote.style.setProperty('--ky', `${Math.round(Math.sin(angle) * dist)}px`);
+    mote.style.setProperty('--ks', `${size}px`);
+    mote.style.setProperty('--kd', `${dur}ms`);
+    document.body.appendChild(mote);
+    setTimeout(() => mote.remove(), dur + 60);
+  }
+}
+
+function triggerHeaderBeamAndGlint() {
+  const sheen = document.getElementById('headerLogoSheen');
+  const wordmarkSvg = document.getElementById('headerKitsuneWordmarkSvg');
+  const title = document.getElementById('headerBrandTitle');
+  const slash = document.querySelector('.header-brand-slash');
+  const beam = document.getElementById('headerClickBeam');
+
+  if (sheen) {
+    sheen.classList.remove('is-sweeping');
+    void sheen.offsetWidth;
+    sheen.classList.add('is-sweeping');
+  }
+  if (wordmarkSvg && !wordmarkSvg.classList.contains('hidden')) {
+    wordmarkSvg.classList.remove('is-waving');
+    void wordmarkSvg.getBoundingClientRect();
+    wordmarkSvg.classList.add('is-waving');
+  }
+  if (title && !title.classList.contains('hidden')) {
+    title.classList.remove('is-glinting');
+    void title.offsetWidth;
+    title.classList.add('is-glinting');
+  }
+  if (beam) {
+    beam.classList.remove('is-sweeping');
+    void beam.offsetWidth;
+    beam.classList.add('is-sweeping');
+  }
+  if (slash) {
+    slash.classList.add('is-pulsed');
+    setTimeout(() => slash.classList.remove('is-pulsed'), 420);
+  }
+}
+
+function handleHeaderLogoClick(e) {
+  if (e) e.preventDefault();
+  const logoBox = document.getElementById('headerLogoBox');
+
+  if (state.activePage !== 'home') {
+    navigateTo('home');
+  } else if (window.scrollY > 40) {
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  kitsuneLogoFxState.clicks += 1;
+  clearTimeout(kitsuneLogoFxState.resetTimer);
+  kitsuneLogoFxState.resetTimer = setTimeout(() => {
+    kitsuneLogoFxState.clicks = 0;
+  }, 2200);
+
+  const isSecretFifth = kitsuneLogoFxState.clicks >= 5;
+  if (isSecretFifth) {
+    kitsuneLogoFxState.clicks = 0;
+    clearTimeout(kitsuneLogoFxState.resetTimer);
+  }
+
+  if (logoBox) {
+    logoBox.classList.remove('logo-luxury-press', 'logo-luxury-awaken');
+    void logoBox.offsetWidth;
+    logoBox.classList.add(isSecretFifth ? 'logo-luxury-awaken' : 'logo-luxury-press');
+    spawnKitsuneLuxuryMotes(logoBox, isSecretFifth);
+  }
+  triggerHeaderBeamAndGlint();
+  playKitsuneLuxuryChime(isSecretFifth);
+
+  if (isSecretFifth) {
+    // Whisper-luxury full-edge crimson-moonlight wash + subtle Kitsunebi ambient embers toggle (zero popups!)
+    const wash = document.createElement('div');
+    wash.className = 'kitsune-edge-aura-wash';
+    document.body.appendChild(wash);
+    setTimeout(() => wash.remove(), 1000);
+    toggleKitsunebiAmbientMode();
+  }
+}
+
+function toggleKitsunebiAmbientMode() {
+  kitsuneLogoFxState.ambientActive = !kitsuneLogoFxState.ambientActive;
+  let layer = document.getElementById('kitsunebiAmbientLayer');
+  if (kitsuneLogoFxState.ambientActive) {
+    if (!layer) {
+      layer = document.createElement('div');
+      layer.id = 'kitsunebiAmbientLayer';
+      layer.setAttribute('aria-hidden', 'true');
+      const palette = [
+        ['#fb7185', 'rgba(244,63,94,0.75)'],
+        ['#bae6fd', 'rgba(186,230,253,0.72)'],
+        ['#fde68a', 'rgba(251,191,36,0.65)']
+      ];
+      layer.innerHTML = Array.from({ length: 12 }, (_, i) => {
+        const [c1, c2] = palette[i % palette.length];
+        const left = Math.round(5 + (i * 8.1 + Math.random() * 4) % 90);
+        const w = 5 + (i % 3) * 2;
+        const dur = (10 + (i % 5) * 2.4).toFixed(1);
+        const del = (-(i * 1.1)).toFixed(1);
+        const drift = (i % 2 === 0 ? 1 : -1) * (16 + (i % 4) * 8);
+        return `<span class="kitsunebi-ambient-wisp" style="left:${left}%;--kw:${w}px;--kc1:${c1};--kc2:${c2};--kdur:${dur}s;--kdel:${del}s;--kdrift:${drift}px"></span>`;
+      }).join('');
+      document.body.appendChild(layer);
+    }
+    showToast('Огни Кицунэби: Вкл');
+  } else if (layer) {
+    layer.remove();
+    showToast('Огни Кицунэби: Выкл');
+  }
+}
+
+// -------------------------------------------------------------------------
 // 6. SMART EVENING PICKER ("ЧТО ПОСМОТРЕТЬ ВЕЧЕРОМ?")
 // -------------------------------------------------------------------------
 const eveningPickerState = {
@@ -1826,6 +2016,10 @@ function toggleEveningCardBookmark(e, animeId) {
     btn.innerHTML = nowIn
       ? '<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>'
       : '<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>';
+    if (nowIn) {
+      if (typeof triggerElementPulse === 'function') triggerElementPulse(btn, 'anim-tactile-pop');
+      if (typeof spawnLuxuryMicroBurst === 'function') spawnLuxuryMicroBurst(btn, 'emerald');
+    }
   }
 }
 
@@ -2265,6 +2459,10 @@ function spotlightToggleQuickList(e, animeId) {
     btn.className = inList
       ? 'px-2.5 py-1 rounded-lg bg-emerald-500/20 border border-emerald-400/35 text-emerald-200 text-[11px] font-bold cursor-pointer shrink-0'
       : 'px-2.5 py-1 rounded-lg bg-white/[0.06] hover:bg-white/[0.14] border border-white/10 text-zinc-200 text-[11px] font-semibold cursor-pointer shrink-0';
+    if (inList) {
+      if (typeof triggerElementPulse === 'function') triggerElementPulse(btn, 'anim-tactile-pop');
+      if (typeof spawnLuxuryMicroBurst === 'function') spawnLuxuryMicroBurst(btn, 'emerald');
+    }
   }
 }
 

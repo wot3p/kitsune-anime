@@ -8,7 +8,7 @@
   <link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32.png?v=2026.8" />
   <link rel="shortcut icon" href="favicon.ico?v=2026.8" />
   <link rel="apple-touch-icon" sizes="180x180" href="assets/apple-touch-icon.png?v=2026.8" />
-  <link rel="manifest" href="manifest.webmanifest?v=2026.39" />
+  <link rel="manifest" href="manifest.webmanifest?v=2026.40" />
   <meta name="theme-color" content="#09090b" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
@@ -58,7 +58,7 @@
     };
   </script>
 
-  <link rel="stylesheet" href="css/styles.css?v=2026.39" />
+  <link rel="stylesheet" href="css/styles.css?v=2026.40" />
 </head>
 <body data-season-theme="winter_obsidian" data-ui-morph="winter_obsidian" class="min-h-screen flex flex-col font-sans selection:bg-brand-500 selection:text-white anim-60fps pb-20 lg:pb-0">
 
@@ -96,18 +96,78 @@
 
       <!-- Бренд -->
       <div class="flex items-center gap-2.5 sm:gap-3 shrink-0">
-        <a href="#home" onclick="navigateTo('home'); return false;" class="flex items-center gap-2.5 group">
-          <div id="headerLogoBox" class="header-brand-emblem w-8 h-8 sm:w-9 sm:h-9 rounded-xl flex items-center justify-center p-1 overflow-hidden shrink-0">
-            <img id="headerKamonImg" src="assets/kitsune-kamon.png?v=2026.8" alt="KITSUNE" class="w-full h-full object-contain transition-transform duration-300 group-hover:scale-110" />
-            <svg id="headerFoxSvg" class="hidden w-5 h-5 text-brand-500 transition-transform duration-300 group-hover:scale-110" viewBox="0 0 64 64" fill="none">
+        <div id="headerBrandLink" class="flex items-center gap-2.5 select-none">
+          <button
+            type="button"
+            id="headerLogoBox"
+            onclick="handleHeaderLogoClick(event)"
+            title="KITSUNE"
+            aria-label="KITSUNE — эффекты и главная"
+            class="header-brand-emblem relative w-8 h-8 sm:w-9 sm:h-9 rounded-xl flex items-center justify-center p-1 overflow-hidden shrink-0 cursor-pointer group"
+          >
+            <img id="headerKamonImg" src="assets/kitsune-kamon.png?v=2026.8" alt="KITSUNE" class="w-full h-full object-contain transition-transform duration-300 group-hover:scale-105" />
+            <svg id="headerFoxSvg" class="hidden w-5 h-5 text-brand-500 transition-transform duration-300 group-hover:scale-105" viewBox="0 0 64 64" fill="none">
               <path d="M12 12 L24 25 L32 23 L40 25 L52 12 L48 37 L32 54 L16 37 Z" stroke="currentColor" stroke-width="4.5" stroke-linejoin="round" />
             </svg>
-          </div>
-          <div class="leading-none flex items-baseline gap-0.5 sm:gap-1">
-            <span id="headerBrandTitle" class="font-display font-black text-base sm:text-[19px] tracking-[-0.03em] text-white">KITSUNE</span>
-            <span class="header-brand-slash font-display font-black text-base sm:text-[19px]">//</span>
-          </div>
-        </a>
+            <span id="headerLogoSheen" class="header-logo-sheen pointer-events-none" aria-hidden="true"></span>
+          </button>
+          <a href="#home" onclick="navigateTo('home'); return false;" class="leading-none flex items-center gap-1.5 cursor-pointer">
+            <!-- Авторский посимвольный SVG-логотип KITSUNE (уникальная геометрия каждой буквы) -->
+            <svg id="headerKitsuneWordmarkSvg" class="kitsune-custom-wordmark h-[16px] sm:h-[19px] w-auto block shrink-0" viewBox="0 0 131 22" fill="none" aria-label="KITSUNE">
+              <defs>
+                <linearGradient id="kitsuneGlyphGrad" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stop-color="#ffffff"/>
+                  <stop offset="68%" stop-color="#e5e9f2"/>
+                  <stop offset="100%" stop-color="#b8c1d1"/>
+                </linearGradient>
+                <linearGradient id="kitsuneEyeGrad" x1="0" y1="0" x2="1" y2="1">
+                  <stop offset="0%" stop-color="#fda4af"/>
+                  <stop offset="50%" stop-color="#f43f5e"/>
+                  <stop offset="100%" stop-color="#be123c"/>
+                </linearGradient>
+              </defs>
+              <!-- K: клинковый срез + трафаретные диагонали -->
+              <g class="k-glyph" style="--gi:0" fill="url(#kitsuneGlyphGrad)">
+                <path d="M2 3.8 L5.6 2 V20 H2 Z"/>
+                <path d="M6.8 10.6 L14.4 2 H18.5 L10.7 11.1 Z"/>
+                <path d="M9.5 11.5 L12.9 10.3 L18.7 20 H14.4 Z"/>
+              </g>
+              <!-- I: колонна-клинок + алый ромб-глаз лисы -->
+              <g class="k-glyph" style="--gi:1">
+                <path class="k-glyph-eye" d="M24.5 1.1 L27.0 3.6 L24.5 6.1 L22.0 3.6 Z" fill="url(#kitsuneEyeGrad)"/>
+                <path d="M22.7 8.4 L26.3 7.1 V20 H22.7 Z" fill="url(#kitsuneGlyphGrad)"/>
+              </g>
+              <!-- T: верхняя перекладина в стиле японских ворот тории -->
+              <g class="k-glyph" style="--gi:2" fill="url(#kitsuneGlyphGrad)">
+                <path d="M30.0 2.0 Q39.0 4.0 48.0 2.0 L47.0 5.4 Q39.0 6.8 31.0 5.4 Z"/>
+                <path d="M37.2 7.2 H40.8 V20 H37.2 Z"/>
+              </g>
+              <!-- S: плавный изгиб лисьего хвоста с острыми скосами катаны -->
+              <g class="k-glyph" style="--gi:3" fill="url(#kitsuneGlyphGrad)">
+                <path d="M66.2 2.2 L64.9 5.5 H57.2 C55.5 5.5 55.0 6.3 55.0 7.2 C55.0 8.1 55.6 8.7 57.3 9.0 L61.8 9.8 C65.2 10.4 66.8 12.1 66.8 14.8 C66.8 18.0 64.4 20.0 60.4 20.0 H51.5 L52.8 16.7 H60.3 C62.2 16.7 63.1 15.9 63.1 14.7 C63.1 13.6 62.3 13.0 60.5 12.7 L56.1 11.9 C52.8 11.3 51.4 9.6 51.4 7.1 C51.4 4.0 53.7 2.2 57.5 2.2 Z"/>
+              </g>
+              <!-- U: симметричные скосы-ушки сверху и плавная дуга -->
+              <g class="k-glyph" style="--gi:4" fill="url(#kitsuneGlyphGrad)">
+                <path d="M71.2 3.6 L74.8 2.0 V13.2 C74.8 15.6 76.2 16.8 78.9 16.8 C81.6 16.8 83.0 15.6 83.0 13.2 V2.0 L86.6 3.6 V13.3 C86.6 17.7 83.6 20.1 78.9 20.1 C74.2 20.1 71.2 17.7 71.2 13.3 Z"/>
+              </g>
+              <!-- N: парящий трафаретный диагональный разрез -->
+              <g class="k-glyph" style="--gi:5" fill="url(#kitsuneGlyphGrad)">
+                <path d="M91.5 2.0 H95.0 V20.0 H91.5 Z"/>
+                <path d="M95.9 2.0 L103.6 13.6 V19.6 L95.9 8.0 Z"/>
+                <path d="M104.5 3.6 L108.0 2.0 V20.0 H104.5 Z"/>
+              </g>
+              <!-- E: разделённый клинковый стержень и скошенные лезвия -->
+              <g class="k-glyph" style="--gi:6" fill="url(#kitsuneGlyphGrad)">
+                <path d="M113.0 3.6 L116.5 2.0 V20.0 H113.0 Z"/>
+                <path d="M117.7 2.0 H128.8 L127.4 5.2 H117.7 Z"/>
+                <path d="M117.7 9.4 H126.2 L124.8 12.5 H117.7 Z"/>
+                <path d="M117.7 16.8 H127.4 L128.8 20.0 H117.7 Z"/>
+              </g>
+            </svg>
+            <span id="headerBrandTitle" class="hidden header-brand-wordmark font-display font-black text-base sm:text-[19px] tracking-[-0.03em] text-white">KITSUNE</span>
+            <span class="header-brand-slash font-display font-black text-base sm:text-[18px]">//</span>
+          </a>
+        </div>
 
         <!-- Индикатор активного радио (появляется когда поток играет) -->
         <button type="button" id="headerRadioEq" onclick="toggleLofiRadio()" title="Остановить радио" class="hidden items-center gap-2 h-8 px-2.5 rounded-lg bg-brand-500/15 border border-brand-500/35 text-[11px] font-semibold text-brand-300 cursor-pointer">
@@ -474,6 +534,7 @@
       </div>
     </div>
     <div id="headerScrollProgress" aria-hidden="true"></div>
+    <div id="headerClickBeam" class="header-click-beam pointer-events-none" aria-hidden="true"></div>
   </header>
 
   <!-- МОБИЛЬНЫЙ ДОК -->
@@ -981,70 +1042,100 @@
     <div id="seasonGuideGrid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4 sm:gap-5"></div>
   </section>
 
-  <!-- СТРАНИЦА 4: РЕАЛЬНЫЙ ИИ-ПОДБОР (ANILIST GRAPHQL + DIRECT GEMINI 2.5 FLASH + ANILIBRIA) -->
-  <section id="page-ai" class="page-view hidden relative z-10 flex-1 max-w-5xl w-full mx-auto px-4 sm:px-6 py-6 space-y-6">
-    <div class="bg-dark-900 border border-white/10 rounded-3xl p-6 sm:p-8 space-y-6">
-      <div class="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
-        <div class="space-y-1">
+  <!-- СТРАНИЦА 4: OBSIDIAN STUDIO — НЕЙРОКУРАТОР ИИ (ANILIST GRAPHQL + GEMINI 2.5 FLASH + ANILIBRIA) -->
+  <section id="page-ai" class="page-view hidden relative z-10 flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-6 space-y-6">
+    <div class="bg-dark-900 border border-white/[0.08] rounded-3xl p-5 sm:p-7 space-y-5 specular-top-edge">
+      <div class="flex flex-col lg:flex-row lg:items-start justify-between gap-4">
+        <div class="space-y-1.5">
           <div class="flex flex-wrap items-center gap-2.5">
-            <h2 class="font-display font-black text-2xl text-white tracking-[-0.02em]">Подбор по вайбу и нарративным тропам</h2>
-            <span id="aiBackendStatusBadge" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-500/15 border border-emerald-500/35 text-xs font-semibold text-emerald-300">
+            <span class="text-[11px] font-mono uppercase tracking-[0.16em] text-brand-400 font-bold">Нейрокуратор · AniList + Gemini</span>
+            <span id="aiBackendStatusBadge" class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-500/12 border border-emerald-500/30 text-[11px] font-semibold text-emerald-300">
               <span id="aiBackendStatusDot" class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
               <span id="aiBackendStatusText">AniList GraphQL + AniLibria · Онлайн</span>
             </span>
           </div>
-          <p class="text-sm text-zinc-400">Ищет по реальной базе 20 000+ аниме AniList с учётом жанров, тегов и строгих исключений («без меха», «без гарема»), и сразу находит озвучку AniLibria.</p>
+          <h2 class="font-display font-black text-2xl sm:text-3xl text-white tracking-[-0.025em]">Подбор по атмосфере и вкусу</h2>
+          <p class="text-xs sm:text-sm text-zinc-400 max-w-2xl">Ищет по базе 20 000+ аниме с учётом настроения, жанров и строгих фильтров исключения — и сразу открывает озвучку на AniLibria.</p>
         </div>
+
+        <button type="button" onclick="renderAiTasteStarterFeed(true)" title="Обновить подборку под твой вкус" class="self-start inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white/[0.05] hover:bg-white/[0.11] border border-white/[0.09] text-xs font-semibold text-zinc-200 hover:text-white transition-colors cursor-pointer shrink-0">
+          <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg>
+          <span>Под мой вкус</span>
+        </button>
       </div>
 
-      <div class="flex flex-wrap gap-2">
-        <button type="button" onclick="runAiMoodPick('Мрачный экшен с сильным героем и отличной боёвкой')" class="px-3.5 py-1.5 rounded-xl bg-white/[0.05] hover:bg-brand-500/20 border border-white/10 text-xs font-semibold text-zinc-200 transition-colors cursor-pointer">Мрачный экшен</button>
-        <button type="button" onclick="runAiMoodPick('Уютное фэнтези и путешествия для спокойного вечера')" class="px-3.5 py-1.5 rounded-xl bg-white/[0.05] hover:bg-brand-500/20 border border-white/10 text-xs font-semibold text-zinc-200 transition-colors cursor-pointer">Уютное фэнтези</button>
-        <button type="button" onclick="runAiMoodPick('Психологический триллер с интригой и детективом, без меха и гарема')" class="px-3.5 py-1.5 rounded-xl bg-white/[0.05] hover:bg-brand-500/20 border border-white/10 text-xs font-semibold text-zinc-200 transition-colors cursor-pointer">Психологический триллер без меха</button>
-        <button type="button" onclick="runAiMoodPick('Временные петли, саспенс и сильная драма без фансервиса')" class="px-3.5 py-1.5 rounded-xl bg-white/[0.05] hover:bg-brand-500/20 border border-white/10 text-xs font-semibold text-zinc-200 transition-colors cursor-pointer">Временные петли и драма</button>
-        <button type="button" onclick="runAiMoodPick('Трогательная романтика и школа без гарема')" class="px-3.5 py-1.5 rounded-xl bg-white/[0.05] hover:bg-brand-500/20 border border-white/10 text-xs font-semibold text-zinc-200 transition-colors cursor-pointer">Романтика без гарема</button>
-        <button type="button" onclick="runAiMoodPick('Киберпанк, мрачный мегаполис и философия')" class="px-3.5 py-1.5 rounded-xl bg-white/[0.05] hover:bg-brand-500/20 border border-white/10 text-xs font-semibold text-zinc-200 transition-colors cursor-pointer">Киберпанк</button>
-      </div>
-
-      <div class="flex flex-col sm:flex-row gap-2.5">
-        <input type="text" id="aiMoodInput" onkeydown="if(event.key==='Enter') runAiMoodPick()" placeholder="Опиши атмосферу, жанры и что исключить (например: «мрачный детектив без роботов и гарема»)..." class="flex-1 bg-dark-800 border border-white/10 focus:border-brand-500 rounded-xl px-4 py-3 text-sm text-white placeholder-zinc-400 outline-none" />
-        <button type="button" onclick="runAiMoodPick()" class="px-6 py-3 rounded-xl bg-brand-600 hover:bg-brand-500 text-white text-sm font-bold transition-colors cursor-pointer shrink-0">Подобрать</button>
-      </div>
-
-      <!-- Опциональный прямой ключ Gemini API -->
-      <details class="rounded-2xl bg-dark-800/70 border border-white/10 p-4">
-        <summary class="text-xs font-semibold text-zinc-300 cursor-pointer select-none flex items-center justify-between">
-          <span>Подключить свой ключ Gemini API (опционально — для глубокого нейросетевого разбора и ИИ-выжимок отзывов)</span>
-          <span class="text-brand-400">Настроить</span>
-        </summary>
-        <div class="pt-3 mt-3 border-t border-white/10 flex flex-col sm:flex-row sm:items-center gap-2.5">
+      <!-- Recessed Obsidian Prompt Capsule -->
+      <div class="ai-prompt-capsule flex flex-col sm:flex-row items-stretch sm:items-center gap-2 p-1.5 rounded-2xl">
+        <div class="flex items-center gap-2.5 flex-1 px-3 py-1.5">
+          <svg class="w-4 h-4 text-brand-400 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3z"/></svg>
           <input
-            type="password"
-            id="directGeminiKeyInput"
-            name="kitsune_gemini_api_key"
-            readonly
-            autocomplete="new-password"
-            data-lpignore="true"
-            data-1p-ignore="true"
-            onfocus="this.removeAttribute('readonly')"
-            placeholder="AIzaSy... (ключ из Google AI Studio)"
-            class="flex-1 bg-dark-900 border border-white/15 focus:border-brand-500 rounded-xl px-3.5 py-2 text-xs font-mono text-white outline-none"
+            type="text"
+            id="aiMoodInput"
+            onkeydown="if(event.key==='Enter') runAiMoodPick()"
+            placeholder="Опиши вайб: например «мрачный детектив с сильной драмой и без лишней воды»..."
+            class="flex-1 bg-transparent text-sm text-white placeholder-zinc-500 outline-none"
           />
-          <label class="inline-flex items-center gap-1.5 text-xs text-zinc-300 cursor-pointer shrink-0">
-            <input type="checkbox" id="geminiSessionOnlyChk" checked class="accent-rose-500 cursor-pointer" />
-            <span>Хранить только в сессии</span>
-          </label>
-          <button
-            type="button"
-            onclick="saveDirectGeminiApiKey()"
-            class="px-4 py-2 rounded-xl bg-brand-600 hover:bg-brand-500 text-white text-xs font-bold cursor-pointer shrink-0"
-          >Сохранить ключ</button>
         </div>
-      </details>
+        <button type="button" onclick="runAiMoodPick()" class="luxury-cta-btn px-6 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-500 text-white text-sm font-bold transition-all cursor-pointer shrink-0">Подобрать</button>
+      </div>
 
-      <div id="aiCuratorSummary" class="hidden text-xs sm:text-sm text-zinc-200 bg-brand-500/10 border border-brand-500/30 rounded-2xl px-4 py-3 leading-relaxed"></div>
-      <div id="aiRecommendationsResult" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 pt-1"></div>
+      <!-- Быстрые настроения + интерактивные чипсы исключений -->
+      <div class="space-y-3 pt-1">
+        <div class="flex flex-wrap items-center gap-1.5">
+          <span class="text-[10px] font-mono uppercase tracking-[0.14em] text-zinc-500 mr-1">Вайб:</span>
+          <button type="button" onclick="runAiMoodPick('Мрачный экшен с сильным героем и отличной боёвкой')" class="ai-mood-pill">Мрачный экшен</button>
+          <button type="button" onclick="runAiMoodPick('Уютное фэнтези и путешествия для спокойного вечера')" class="ai-mood-pill">Уютное фэнтези</button>
+          <button type="button" onclick="runAiMoodPick('Психологический триллер с интригой и детективом')" class="ai-mood-pill">Психологический триллер</button>
+          <button type="button" onclick="runAiMoodPick('Временные петли, саспенс и сильная драма')" class="ai-mood-pill">Временные петли</button>
+          <button type="button" onclick="runAiMoodPick('Трогательная романтика и школа с красивой рисовкой')" class="ai-mood-pill">Трогательная романтика</button>
+          <button type="button" onclick="runAiMoodPick('Киберпанк, ночной мегаполис и философия')" class="ai-mood-pill">Киберпанк</button>
+        </div>
+
+        <div class="flex flex-wrap items-center justify-between gap-3 pt-2.5 border-t border-white/[0.06]">
+          <div class="flex flex-wrap items-center gap-1.5">
+            <span class="text-[10px] font-mono uppercase tracking-[0.14em] text-zinc-500 mr-1">Фильтры:</span>
+            <button type="button" data-ai-excl="no_mecha" onclick="toggleAiExclusionChip('no_mecha')" class="ai-excl-chip" aria-pressed="false">Без меха</button>
+            <button type="button" data-ai-excl="no_harem" onclick="toggleAiExclusionChip('no_harem')" class="ai-excl-chip" aria-pressed="false">Без гарема</button>
+            <button type="button" data-ai-excl="no_ecchi" onclick="toggleAiExclusionChip('no_ecchi')" class="ai-excl-chip" aria-pressed="false">Без этти</button>
+            <button type="button" data-ai-excl="short_12" onclick="toggleAiExclusionChip('short_12')" class="ai-excl-chip" aria-pressed="false">До 12 серий</button>
+          </div>
+
+          <details class="group/gkey">
+            <summary class="text-[11px] font-semibold text-zinc-400 hover:text-white cursor-pointer select-none inline-flex items-center gap-1.5 list-none">
+              <span class="w-1.5 h-1.5 rounded-full bg-brand-400/75"></span>
+              <span>Свой ключ Gemini API</span>
+            </summary>
+            <div class="mt-2.5 p-3 rounded-2xl bg-[#0b0c12] border border-white/[0.09] flex flex-col sm:flex-row sm:items-center gap-2">
+              <input
+                type="password"
+                id="directGeminiKeyInput"
+                name="kitsune_gemini_api_key"
+                readonly
+                autocomplete="new-password"
+                data-lpignore="true"
+                data-1p-ignore="true"
+                onfocus="this.removeAttribute('readonly')"
+                placeholder="AIzaSy... (ключ из Google AI Studio)"
+                class="flex-1 min-w-[200px] bg-dark-900 border border-white/12 focus:border-brand-500 rounded-xl px-3 py-1.5 text-xs font-mono text-white outline-none"
+              />
+              <label class="inline-flex items-center gap-1.5 text-[11px] text-zinc-300 cursor-pointer shrink-0">
+                <input type="checkbox" id="geminiSessionOnlyChk" checked class="accent-rose-500 cursor-pointer" />
+                <span>Только сессия</span>
+              </label>
+              <button
+                type="button"
+                onclick="saveDirectGeminiApiKey()"
+                class="px-3.5 py-1.5 rounded-xl bg-brand-600 hover:bg-brand-500 text-white text-xs font-bold cursor-pointer shrink-0"
+              >Сохранить</button>
+            </div>
+          </details>
+        </div>
+      </div>
     </div>
+
+    <!-- Заголовок активной выдачи + статус -->
+    <div id="aiCuratorSummary" class="hidden text-xs sm:text-sm text-zinc-200 bg-dark-900/90 border border-white/[0.08] border-l-2 border-l-brand-500 rounded-2xl px-4 py-3 leading-relaxed"></div>
+    <div id="aiRecommendationsResult" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5"></div>
   </section>
 
   <!-- СТРАНИЦА 5: СТУДИЯ ДИЗАЙНА, ПЛЕЕРА И АТМОСФЕРЫ -->
@@ -1235,9 +1326,9 @@
                   <div class="text-[11px] text-zinc-400">Поток AniLibria HLS и GPU-режимы</div>
                 </div>
                 <select id="settingDefaultQuality" onchange="updatePlayerPreference('defaultQuality', this.value)" class="bg-[#161720] hover:bg-[#1d1f2b] border border-white/12 rounded-xl px-3 py-1.5 text-xs font-semibold text-white outline-none cursor-pointer shrink-0">
-                  <option value="4k_hdr">1080p · HDR Кино (GPU)</option>
-                  <option value="4k_ai">1080p · Сглаживание+ (GPU)</option>
-                  <option value="1440_ai">1080p · Чёткий (GPU)</option>
+                  <option value="4k_hdr">4K · Anime4K AI + HDR (CNN)</option>
+                  <option value="4k_ai">4K · Anime4K AI (CNN)</option>
+                  <option value="1440_ai">2K · Anime4K AI Soft (CNN)</option>
                   <option value="1080">1080p (Full HD)</option>
                   <option value="720">720p (HD)</option>
                   <option value="480">480p (SD)</option>
@@ -2074,9 +2165,9 @@
 
         <!-- Скрытые синхронизируемые селекты для обратной совместимости со скриптами (основной выбор внутри меню качества плеера) -->
         <select id="hlsQualitySelect" onchange="selectPlayerQualityTier(this.value); this.blur();" aria-label="Качество видео" class="hidden">
-          <option value="4k_hdr">HDR Кино</option>
-          <option value="4k_ai">Smooth+</option>
-          <option value="1440_ai">1080p+</option>
+          <option value="4k_hdr">4K HDR</option>
+          <option value="4k_ai">4K AI</option>
+          <option value="1440_ai">2K AI</option>
           <option value="1080">1080p</option>
           <option value="720" selected>720p</option>
           <option value="480">480p</option>
@@ -2173,9 +2264,14 @@
           class="w-full h-full object-contain bg-black cursor-pointer outline-none"
         ></video>
 
-        <!-- GPU WEBGL2 ANIME4K / AMD CAS РЕАЛ-ТАЙМ АПСКЕЙЛЕР (слой поверх видео, клики проходят насквозь) -->
+        <!-- GPU WEBGL2 FALLBACK CANVAS + WEBGPU ANIME4K CNN NEURAL UPSCALER CANVAS -->
         <canvas
           id="upscalerCanvas"
+          class="hidden pointer-events-none absolute inset-0 w-full h-full z-[2]"
+          aria-hidden="true"
+        ></canvas>
+        <canvas
+          id="upscalerWebGpuCanvas"
           class="hidden pointer-events-none absolute inset-0 w-full h-full z-[2]"
           aria-hidden="true"
         ></canvas>
@@ -2381,9 +2477,9 @@
                       <button type="button" data-quality-pill="480" onclick="selectCinemaQualityPill('480')" class="cinema-seg-pill">480p</button>
                       <button type="button" data-quality-pill="720" onclick="selectCinemaQualityPill('720')" class="cinema-seg-pill">720p</button>
                       <button type="button" data-quality-pill="1080" onclick="selectCinemaQualityPill('1080')" class="cinema-seg-pill">1080p</button>
-                      <button type="button" data-quality-pill="1440_ai" onclick="selectCinemaQualityPill('1440_ai')" class="cinema-seg-pill cinema-seg-ai">1080p+</button>
-                      <button type="button" data-quality-pill="4k_ai" onclick="selectCinemaQualityPill('4k_ai')" class="cinema-seg-pill cinema-seg-ai">Smooth+</button>
-                      <button type="button" data-quality-pill="4k_hdr" onclick="selectCinemaQualityPill('4k_hdr')" class="cinema-seg-pill cinema-seg-hdr">HDR Кино</button>
+                      <button type="button" data-quality-pill="1440_ai" onclick="selectCinemaQualityPill('1440_ai')" class="cinema-seg-pill cinema-seg-ai">2K AI</button>
+                      <button type="button" data-quality-pill="4k_ai" onclick="selectCinemaQualityPill('4k_ai')" class="cinema-seg-pill cinema-seg-ai">4K AI</button>
+                      <button type="button" data-quality-pill="4k_hdr" onclick="selectCinemaQualityPill('4k_hdr')" class="cinema-seg-pill cinema-seg-hdr">4K HDR</button>
                     </div>
                   </div>
 
@@ -2590,28 +2686,28 @@
             </div>
           </div>
 
-          <!-- Единый список качеств: GPU-улучшения картинки + нативные потоки HLS -->
+          <!-- Единый список качеств: реальная нейросеть Anime4K CNN (WebGPU) + нативные потоки HLS -->
           <div class="grid grid-cols-1 gap-1">
             <button type="button" data-quality-option="4k_hdr" onclick="selectPlayerQualityTier('4k_hdr')" class="upscale-preset-card">
               <div class="flex items-center justify-between gap-2">
-                <span class="font-semibold text-xs text-white">1080p · HDR Кино</span>
-                <span class="px-1.5 py-0.5 rounded bg-rose-500/20 text-rose-300 text-[9px] font-mono font-bold uppercase tracking-wider">OLED HDR</span>
+                <span class="font-semibold text-xs text-white">4K · Anime4K AI + HDR</span>
+                <span class="px-1.5 py-0.5 rounded bg-rose-500/20 text-rose-300 text-[9px] font-mono font-bold uppercase tracking-wider">CNN + HDR</span>
               </div>
-              <span class="text-[10px] text-zinc-400">Сглаживание линий + шумодав + глубокий HDR-контраст</span>
+              <span class="text-[10px] text-zinc-400">Нейросеть Anime4K CNN×2 на WebGPU + глубокий OLED HDR</span>
             </button>
             <button type="button" data-quality-option="4k_ai" onclick="selectPlayerQualityTier('4k_ai')" class="upscale-preset-card">
               <div class="flex items-center justify-between gap-2">
-                <span class="font-semibold text-xs text-white">1080p · Сглаживание+</span>
-                <span class="px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 text-[9px] font-mono font-bold uppercase tracking-wider">Smooth+</span>
+                <span class="font-semibold text-xs text-white">4K · Anime4K AI (CNN)</span>
+                <span class="px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 text-[9px] font-mono font-bold uppercase tracking-wider">WebGPU AI</span>
               </div>
-              <span class="text-[10px] text-zinc-400">Шумодав H.264 + сглаживание лесенок (FXAA) + чистые контуры</span>
+              <span class="text-[10px] text-zinc-400">Нейросеть Anime4K Mode C (DenoiseCNN×2VL) + RGSS-сглаживание</span>
             </button>
             <button type="button" data-quality-option="1440_ai" onclick="selectPlayerQualityTier('1440_ai')" class="upscale-preset-card">
               <div class="flex items-center justify-between gap-2">
-                <span class="font-semibold text-xs text-white">1080p · Чёткий</span>
-                <span class="px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 text-[9px] font-bold uppercase tracking-wider">Мягкий GPU</span>
+                <span class="font-semibold text-xs text-white">2K · Anime4K AI Soft</span>
+                <span class="px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 text-[9px] font-mono font-bold uppercase tracking-wider">CNN Soft</span>
               </div>
-              <span class="text-[10px] text-zinc-400">Деликатное сглаживание контуров без пикселей и ореолов</span>
+              <span class="text-[10px] text-zinc-400">Чистая нейросеть CNN×2M без ореолов — плавные линии 60 fps</span>
             </button>
 
             <div class="my-1 border-t border-white/[0.07]"></div>
@@ -3335,10 +3431,11 @@
     <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 15l-6-6-6 6"/></svg>
   </button>
 
-  <!-- Уведомление -->
-  <div id="toast" class="fixed bottom-32 lg:bottom-20 right-6 z-50 translate-y-12 opacity-0 pointer-events-none transition-[transform,opacity] duration-200 ease-out bg-[#111115] border border-white/15 text-white px-4 py-3 rounded-2xl shadow-2xl flex items-center gap-2.5 text-xs sm:text-sm font-semibold">
-    <span class="w-2 h-2 rounded-full bg-brand-500 shrink-0"></span>
-    <span id="toastMessage">Готово</span>
+  <!-- Обсидиановая капсула уведомлений с прогресс-линией (v2026.40) -->
+  <div id="toast" class="kitsune-toast-capsule fixed bottom-32 lg:bottom-20 right-6 z-50 translate-y-12 opacity-0 pointer-events-none transition-[transform,opacity] duration-250 ease-out text-white px-4 py-3 rounded-2xl flex items-center gap-2.5 text-xs sm:text-sm font-semibold overflow-hidden max-w-[min(380px,calc(100vw-2rem))]">
+    <span id="toastStatusDot" class="kitsune-toast-dot w-2 h-2 rounded-full bg-brand-500 shrink-0"></span>
+    <span id="toastMessage" class="leading-snug">Готово</span>
+    <span id="toastProgressLine" class="kitsune-toast-progress" aria-hidden="true"></span>
   </div>
 
   <!-- Студийный кино-подвал -->
@@ -3380,10 +3477,10 @@
     </defs>
   </svg>
 
-  <script src="js/themes.js?v=2026.39"></script>
-  <script src="js/app.js?v=2026.39"></script>
-  <script src="js/cinema-pro.js?v=2026.39"></script>
-  <script src="js/upscaler.js?v=2026.39"></script>
-  <script src="js/player-pro.js?v=2026.39"></script>
+  <script src="js/themes.js?v=2026.40"></script>
+  <script src="js/app.js?v=2026.40"></script>
+  <script src="js/cinema-pro.js?v=2026.40"></script>
+  <script src="js/upscaler.js?v=2026.41"></script>
+  <script src="js/player-pro.js?v=2026.40"></script>
 </body>
 </html>

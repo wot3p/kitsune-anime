@@ -470,17 +470,61 @@ function saveUserScopedData() {
 }
 
 // =========================================================================
-// TOAST, NAVIGATION & LANGUAGE
+// TOAST (OBSIDIAN CAPSULE), LUXURY MICRO-BURST, NAVIGATION & LANGUAGE
 // =========================================================================
+function spawnLuxuryMicroBurst(el, tone = 'crimson') {
+  if (!el || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+  try {
+    const rect = el.getBoundingClientRect();
+    if (!rect.width && !rect.height) return;
+    const cx = rect.left + rect.width * 0.5;
+    const cy = rect.top + rect.height * 0.5;
+    const angles = [-2.35, -0.78, 0.78, 2.35];
+    const cls = tone === 'emerald' ? 'is-emerald' : 'is-crimson';
+    angles.forEach((baseAngle, idx) => {
+      const m = document.createElement('span');
+      m.className = `kitsune-micro-mote ${cls}`;
+      const angle = baseAngle + (Math.random() - 0.5) * 0.42;
+      const dist = 16 + idx * 2 + Math.random() * 10;
+      m.style.left = `${cx - 2}px`;
+      m.style.top = `${cy - 2}px`;
+      m.style.setProperty('--mx', `${(Math.cos(angle) * dist).toFixed(1)}px`);
+      m.style.setProperty('--my', `${(Math.sin(angle) * dist).toFixed(1)}px`);
+      document.body.appendChild(m);
+      setTimeout(() => m.remove(), 500);
+    });
+  } catch (e) {}
+}
+
 function showToast(msg) {
   const toast = document.getElementById('toast');
   const text = document.getElementById('toastMessage');
+  const dot = document.getElementById('toastStatusDot');
+  const prog = document.getElementById('toastProgressLine');
   if (!toast || !text) return;
-  text.textContent = msg;
+
+  const str = String(msg || '');
+  const isPositive = /добавлен|сохранен|скопирован|включ|перенес|готово|успешно|синхрониз|активир/i.test(str);
+  const isWarn = /удален|убрано|ошибк|не удалось|не найден|выключ/i.test(str);
+  const tone = isPositive ? 'is-emerald' : (isWarn ? 'is-amber' : 'is-crimson');
+
+  text.textContent = str;
+  if (dot) {
+    dot.classList.remove('is-emerald', 'is-amber', 'is-crimson');
+    dot.classList.add(tone);
+  }
+  if (prog) {
+    prog.classList.remove('is-running', 'is-emerald', 'is-amber', 'is-crimson');
+    prog.classList.add(tone);
+    void prog.offsetWidth;
+    prog.classList.add('is-running');
+  }
+
   toast.classList.remove('translate-y-12', 'opacity-0', 'pointer-events-none');
   clearTimeout(window._kitsuneToastTimer);
   window._kitsuneToastTimer = setTimeout(() => {
     toast.classList.add('translate-y-12', 'opacity-0', 'pointer-events-none');
+    if (prog) prog.classList.remove('is-running');
   }, 2900);
 }
 
@@ -530,6 +574,9 @@ function positionTopNavSlider(activePill) {
   slider.style.width = `${w}px`;
   slider.style.transform = `translate3d(${x}px, 0, 0)`;
   slider.style.opacity = '1';
+  slider.classList.add('is-gliding');
+  clearTimeout(slider._glideTimer);
+  slider._glideTimer = setTimeout(() => slider.classList.remove('is-gliding'), 290);
 }
 
 function syncTopNavActivePill(pageName) {
@@ -609,7 +656,10 @@ function navigateTo(pageName, pushHash = true) {
     const activeStudioBtn = document.querySelector('#studioTabsTrack .studio-tab-btn[data-active="true"]');
     if (activeStudioBtn) requestAnimationFrame(() => positionSlidingTabPill('studioTabsTrack', 'studioTabSlider', activeStudioBtn));
   }
-  if (pageName === 'ai') syncAiEngineStatusUI();
+  if (pageName === 'ai') {
+    syncAiEngineStatusUI();
+    if (typeof ensureAiStarterFeedLoaded === 'function') ensureAiStarterFeedLoaded();
+  }
   if (window.scrollY > 0) window.scrollTo(0, 0);
 }
 
@@ -1579,10 +1629,15 @@ function syncHeroBookmarkButton() {
 
 function toggleHeroBookmark() {
   if (!state.heroAnime) return;
+  const btn = document.getElementById('heroBookmarkBtn');
   const cur = state.myList[state.heroAnime.id]?.userStatus || '';
   if (!cur) {
     state.myList[state.heroAnime.id] = { ...state.heroAnime, userStatus: 'planned', addedAt: Date.now() };
     showToast(`Добавлено в «В планах»: ${getAnimeDisplayTitle(state.heroAnime)}`);
+    if (btn) {
+      triggerElementPulse(btn, 'anim-tactile-pop');
+      spawnLuxuryMicroBurst(btn, 'emerald');
+    }
   } else {
     delete state.myList[state.heroAnime.id];
     showToast('Удалено из списка');
@@ -6290,8 +6345,304 @@ function renderCalendarPage() {
 }
 
 // =========================================================================
-// REAL AI & TROPE CURATOR (ANILIST GRAPHQL + OPTIONAL DIRECT GEMINI 2.5)
+// REAL AI & TROPE CURATOR (OBSIDIAN STUDIO · ANILIST + GEMINI 2.5 FLASH)
 // =========================================================================
+const aiExclusionState = {
+  no_mecha: false,
+  no_harem: false,
+  no_ecchi: false,
+  short_12: false
+};
+let aiStarterFeedPopulated = false;
+let aiCuratorCardsCache = [];
+
+const RU_TO_ANILIST_GENRE_MAP = {
+  'экшен': 'Action',
+  'приключения': 'Adventure',
+  'комедия': 'Comedy',
+  'драма': 'Drama',
+  'фэнтези': 'Fantasy',
+  'ужасы': 'Horror',
+  'детектив': 'Mystery',
+  'психологическое': 'Psychological',
+  'психология': 'Psychological',
+  'романтика': 'Romance',
+  'фантастика': 'Sci-Fi',
+  'повседневность': 'Slice of Life',
+  'спорт': 'Sports',
+  'сверхъестественное': 'Supernatural',
+  'триллер': 'Thriller',
+  'мистика': 'Mystery',
+  'сёнен': 'Action',
+  'сэйнэн': 'Drama'
+};
+
+function translateCuratorGenre(g) {
+  if (typeof translateAniListGenreRu === 'function') return translateAniListGenreRu(g);
+  return String(g || '');
+}
+
+function toggleAiExclusionChip(key) {
+  if (!(key in aiExclusionState)) return;
+  aiExclusionState[key] = !aiExclusionState[key];
+  const btn = document.querySelector(`[data-ai-excl="${key}"]`);
+  if (btn) {
+    btn.setAttribute('aria-pressed', aiExclusionState[key] ? 'true' : 'false');
+    triggerElementPulse(btn, 'anim-tactile-pop');
+  }
+  const inp = document.getElementById('aiMoodInput');
+  if (inp && inp.value.trim()) {
+    runAiMoodPick();
+  } else if (aiStarterFeedPopulated) {
+    renderAiTasteStarterFeed(true);
+  }
+}
+
+function buildActiveExclusionLabels() {
+  const labels = [];
+  if (aiExclusionState.no_mecha) labels.push('без меха');
+  if (aiExclusionState.no_harem) labels.push('без гарема');
+  if (aiExclusionState.no_ecchi) labels.push('без этти');
+  if (aiExclusionState.short_12) labels.push('до 12 серий');
+  return labels;
+}
+
+function applyAiExclusionChipsToFilters(filters) {
+  const gNot = new Set(filters.genre_not_in || []);
+  const tNot = new Set(filters.tag_not_in || []);
+  if (aiExclusionState.no_mecha) gNot.add('Mecha');
+  if (aiExclusionState.no_harem) {
+    tNot.add('Male Harem');
+    tNot.add('Female Harem');
+  }
+  if (aiExclusionState.no_ecchi) gNot.add('Ecchi');
+  return {
+    genre_in: (filters.genre_in || []).filter(g => !gNot.has(g)),
+    genre_not_in: Array.from(gNot),
+    tag_in: (filters.tag_in || []).filter(t => !tNot.has(t)),
+    tag_not_in: Array.from(tNot),
+    maxEpisodes: aiExclusionState.short_12 ? 12 : null
+  };
+}
+
+function getUserTopTasteGenres() {
+  const counts = {};
+  const addItems = (list, weight) => {
+    Object.values(list || {}).forEach(item => {
+      (item?.genres || []).forEach(g => {
+        const key = String(g || '').trim().toLowerCase();
+        const mapped = RU_TO_ANILIST_GENRE_MAP[key] || (Object.values(RU_TO_ANILIST_GENRE_MAP).includes(g) ? g : '');
+        if (mapped) counts[mapped] = (counts[mapped] || 0) + weight;
+      });
+    });
+  };
+  addItems(state.favorites, 3);
+  addItems(state.myList, 1.5);
+  return Object.entries(counts)
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 3)
+    .map(e => e[0]);
+}
+
+function ensureAiStarterFeedLoaded() {
+  const resEl = document.getElementById('aiRecommendationsResult');
+  if (!resEl) return;
+  if (!aiStarterFeedPopulated || !resEl.children.length) {
+    renderAiTasteStarterFeed(false);
+  }
+}
+
+async function renderAiTasteStarterFeed(forceRefresh = false) {
+  const resEl = document.getElementById('aiRecommendationsResult');
+  const summaryEl = document.getElementById('aiCuratorSummary');
+  if (!resEl) return;
+  if (aiStarterFeedPopulated && !forceRefresh && resEl.children.length) return;
+
+  const topGenres = getUserTopTasteGenres();
+  const hasPersonalTaste = topGenres.length > 0;
+  const activeExcl = buildActiveExclusionLabels();
+  const ownedIds = new Set([
+    ...Object.keys(state.myList || {}),
+    ...Object.keys(state.favorites || {})
+  ]);
+  const ownedTitles = new Set(
+    [...Object.values(state.myList || {}), ...Object.values(state.favorites || {})]
+      .map(x => String(x?.title || x?.altTitle || '').trim().toLowerCase())
+      .filter(Boolean)
+  );
+
+  // Instant local taste cards first so viewport is NEVER empty!
+  const localPool = (state.catalog || []).filter(a => {
+    if (!a || ownedIds.has(a.id)) return false;
+    if (aiExclusionState.short_12 && a.episodes > 13) return false;
+    return true;
+  });
+
+  if (localPool.length && !forceRefresh) {
+    const scoredLocal = localPool.map(a => {
+      let score = Number(a.rating) || 8.0;
+      const gStr = (a.genres || []).join(' ').toLowerCase();
+      if (hasPersonalTaste) {
+        topGenres.forEach(tg => {
+          const ru = translateCuratorGenre(tg).toLowerCase();
+          if (gStr.includes(ru)) score += 1.4;
+        });
+      }
+      return { anime: a, rankScore: score };
+    }).sort((a, b) => b.rankScore - a.rankScore).slice(0, 6);
+
+    if (scoredLocal.length) {
+      if (summaryEl) {
+        summaryEl.classList.remove('hidden');
+        const ruTop = topGenres.map(translateCuratorGenre);
+        summaryEl.innerHTML = hasPersonalTaste
+          ? `<span class="font-bold text-white">Подобрано под твой вкус:</span> опираемся на любимые жанры <b>${escapeHtml(ruTop.join(', '))}</b>${activeExcl.length ? ` · фильтры: <b>${escapeHtml(activeExcl.join(', '))}</b>` : ''}.`
+          : `<span class="font-bold text-white">Подобрано под твой вкус:</span> лучшие высокооценённые тайтлы каталога${activeExcl.length ? ` · фильтры: <b>${escapeHtml(activeExcl.join(', '))}</b>` : ''}. Добавляй аниме в Избранное — подборка станет персональной.`;
+      }
+      renderCuratorCards(scoredLocal.map((item, idx) => ({
+        localId: item.anime.id,
+        title: getAnimeDisplayTitle(item.anime),
+        altTitle: item.anime.altTitle || item.anime.title,
+        poster: item.anime.poster || POSTER_FALLBACK_SVG,
+        isWidePoster: false,
+        score: item.anime.rating ? Number(item.anime.rating).toFixed(1) : '',
+        matchPct: Math.max(86, 98 - idx * 2),
+        year: item.anime.year || '',
+        episodes: item.anime.episodes || '',
+        studio: item.anime.type || 'TV',
+        tags: (item.anime.genres || []).slice(0, 3),
+        desc: item.anime.description || 'Высокооценённый релиз с полной озвучкой на AniLibria.'
+      })));
+      aiStarterFeedPopulated = true;
+      return;
+    }
+  }
+
+  // Live AniList GraphQL Taste Feed when refreshing or if local catalog is still hydrating
+  resEl.innerHTML = `
+    <div class="col-span-full py-12 flex flex-col items-center justify-center gap-3 text-xs text-zinc-300">
+      <div class="w-7 h-7 rounded-full border-2 border-brand-500 border-t-transparent animate-spin"></div>
+      <span>Собираем персональную витрину под твой вкус...</span>
+    </div>
+  `;
+
+  const filters = applyAiExclusionChipsToFilters({
+    genre_in: hasPersonalTaste ? topGenres.slice(0, 2) : [],
+    genre_not_in: [],
+    tag_in: [],
+    tag_not_in: []
+  });
+  const vars = { perPage: 12, page: forceRefresh ? (1 + Math.floor(Math.random() * 3)) : 1 };
+  const declParts = ['$perPage: Int', '$page: Int'];
+  const argParts = ['type: ANIME', 'sort: [SCORE_DESC, POPULARITY_DESC]', 'averageScore_greater: 78'];
+  if (filters.genre_in.length) { declParts.push('$gin: [String]'); argParts.push('genre_in: $gin'); vars.gin = filters.genre_in; }
+  if (filters.genre_not_in.length) { declParts.push('$gnot: [String]'); argParts.push('genre_not_in: $gnot'); vars.gnot = filters.genre_not_in; }
+  if (filters.tag_not_in.length) { declParts.push('$tnot: [String]'); argParts.push('tag_not_in: $tnot'); vars.tnot = filters.tag_not_in; }
+  if (filters.maxEpisodes) { argParts.push('episodes_lesser: 14'); }
+
+  const gql = `query (${declParts.join(', ')}) {
+    Page(page: $page, perPage: $perPage) {
+      media(${argParts.join(', ')}) {
+        id idMal averageScore startDate { year } episodes
+        title { romaji english }
+        bannerImage
+        coverImage { extraLarge large }
+        genres
+        studios(isMain: true) { nodes { name } }
+        description(asHtml: false)
+      }
+    }
+  }`;
+
+  const data = await fetchAniListGraphQL(gql, vars);
+  const rawList = (data?.Page?.media || []).filter(m => {
+    const t = String(m.title?.english || m.title?.romaji || '').toLowerCase();
+    return !ownedTitles.has(t);
+  });
+
+  if (summaryEl) {
+    summaryEl.classList.remove('hidden');
+    const ruTop = filters.genre_in.map(translateCuratorGenre);
+    summaryEl.innerHTML = hasPersonalTaste
+      ? `<span class="font-bold text-white">Подобрано под твой вкус:</span> свежая выборка по жанрам <b>${escapeHtml(ruTop.join(', '))}</b>${activeExcl.length ? ` · фильтры: <b>${escapeHtml(activeExcl.join(', '))}</b>` : ''}.`
+      : `<span class="font-bold text-white">Подобрано под твой вкус:</span> топовые шедевры AniList с оценкой 8.0+${activeExcl.length ? ` · фильтры: <b>${escapeHtml(activeExcl.join(', '))}</b>` : ''}.`;
+  }
+
+  const cards = rawList.slice(0, 6).map((m, idx) => ({
+    malId: m.idMal || null,
+    title: m.title?.english || m.title?.romaji || 'Anime',
+    altTitle: m.title?.romaji || '',
+    poster: m.bannerImage || m.coverImage?.extraLarge || m.coverImage?.large || POSTER_FALLBACK_SVG,
+    isWidePoster: Boolean(m.bannerImage),
+    score: m.averageScore ? (m.averageScore / 10).toFixed(1) : '',
+    matchPct: Math.max(85, Math.min(99, (m.averageScore || 86) + 6 - idx)),
+    year: m.startDate?.year || '',
+    episodes: m.episodes || '',
+    studio: m.studios?.nodes?.[0]?.name || '',
+    tags: (m.genres || []).slice(0, 3).map(translateCuratorGenre),
+    desc: String(m.description || '').replace(/<[^>]+>/g, '').slice(0, 170)
+  }));
+
+  renderCuratorCards(cards);
+  aiStarterFeedPopulated = true;
+}
+
+function quickAddAiCardToPlans(e, idx) {
+  if (e) e.stopPropagation();
+  const c = aiCuratorCardsCache[idx];
+  if (!c) return;
+  const btn = e?.currentTarget;
+
+  // Try matching an existing catalog item first for instant full metadata
+  let matched = c.localId ? getAnimeById(c.localId) : null;
+  if (!matched && c.malId) {
+    matched = (state.catalog || []).find(a => Number(a.malId) === Number(c.malId));
+  }
+  if (!matched) {
+    const low = String(c.altTitle || c.title || '').toLowerCase();
+    matched = (state.catalog || []).find(a =>
+      String(a.title || '').toLowerCase() === low || String(a.altTitle || '').toLowerCase() === low
+    );
+  }
+
+  const animeObj = matched || {
+    id: `ai_${(c.malId || c.altTitle || c.title).toString().toLowerCase().replace(/[^a-z0-9а-яё]+/gi, '_').slice(0, 42)}`,
+    malId: c.malId || null,
+    title: c.title,
+    altTitle: c.altTitle || c.title,
+    poster: c.poster || POSTER_FALLBACK_SVG,
+    rating: Number(c.score) || 8.0,
+    year: Number(c.year) || 2025,
+    episodes: Number(c.episodes) || 12,
+    genres: c.tags || [],
+    description: c.desc || ''
+  };
+  registerAnime(animeObj);
+
+  const exists = Boolean(state.myList[animeObj.id]?.userStatus);
+  if (exists) {
+    delete state.myList[animeObj.id];
+    showToast(`Убрано из списка: ${getAnimeDisplayTitle(animeObj)}`);
+  } else {
+    state.myList[animeObj.id] = { ...animeObj, userStatus: 'planned', addedAt: Date.now() };
+    showToast(`Добавлено в «В планах»: ${getAnimeDisplayTitle(animeObj)}`);
+    if (btn) {
+      triggerElementPulse(btn, 'anim-tactile-pop');
+      spawnLuxuryMicroBurst(btn, 'emerald');
+    }
+  }
+
+  saveUserScopedData();
+  syncMyListBadge();
+  if (btn) {
+    const nowIn = Boolean(state.myList[animeObj.id]?.userStatus);
+    btn.className = nowIn
+      ? 'px-2.5 py-1 rounded-lg bg-emerald-500/20 border border-emerald-400/50 text-[11px] font-bold text-emerald-200 transition-colors cursor-pointer shrink-0'
+      : 'px-2.5 py-1 rounded-lg bg-white/[0.06] hover:bg-brand-600 border border-white/12 text-[11px] font-semibold text-zinc-200 hover:text-white transition-colors cursor-pointer shrink-0';
+    btn.textContent = nowIn ? '✓ В списке' : '+ В список';
+  }
+}
+
 function syncAiEngineStatusUI() {
   const dot = document.getElementById('aiBackendStatusDot');
   const txt = document.getElementById('aiBackendStatusText');
@@ -6398,14 +6749,17 @@ async function runAiMoodPick(preset) {
   const inp = document.getElementById('aiMoodInput');
   if (preset && inp) inp.value = preset;
   const rawQuery = (inp?.value || preset || '').trim();
+  const activeExcl = buildActiveExclusionLabels();
   const resEl = document.getElementById('aiRecommendationsResult');
   const summaryEl = document.getElementById('aiCuratorSummary');
   if (!resEl) return;
 
   if (!rawQuery) {
-    showToast('Опиши атмосферу, жанры или ограничения для подбора');
+    renderAiTasteStarterFeed(true);
     return;
   }
+
+  const effectivePrompt = activeExcl.length ? `${rawQuery} (${activeExcl.join(', ')})` : rawQuery;
 
   resEl.innerHTML = `
     <div class="col-span-full py-12 flex flex-col items-center justify-center gap-3 text-xs text-zinc-300">
@@ -6417,8 +6771,8 @@ async function runAiMoodPick(preset) {
   // Path 1: Direct Gemini 2.5 Flash + Real AniList Poster/Score Resolution
   if (state.directGeminiKey) {
     try {
-      const prompt = `Ты — опытный аниме-куратор. Подбери 6 реально существующих аниме под запрос пользователя: "${rawQuery}".
-Строго соблюдай все исключения пользователя (например «без меха», «без гарема»).
+      const prompt = `Ты — опытный аниме-куратор. Подбери 6 реально существующих аниме под запрос пользователя: "${effectivePrompt}".
+Строго соблюдай все исключения пользователя (например «без меха», «без гарема», «без этти», «до 12 серий»).
 Верни строго JSON:
 {"analysis":"краткий разбор критериев на русском (1-2 предложения)","picks":[{"title_ru":"русское название","title_en":"точное английское/romaji название для поиска на AniList","vibe_tags":["тег 1","тег 2"],"reason":"почему подходит (1-2 предложения без спойлеров)"}]}`;
 
@@ -6435,23 +6789,25 @@ async function runAiMoodPick(preset) {
         const parsed = JSON.parse(gJson.candidates?.[0]?.content?.parts?.[0]?.text || '{}');
         const picks = Array.isArray(parsed.picks) ? parsed.picks.slice(0, 6) : [];
         if (picks.length) {
-          // Resolve real posters & real scores from AniList in parallel!
-          const enriched = await Promise.all(picks.map(async p => {
+          const enriched = await Promise.all(picks.map(async (p, idx) => {
             const al = await fetchAniListGraphQL(
-              `query ($s: String) { Media(search: $s, type: ANIME) { averageScore startDate { year } episodes bannerImage coverImage { extraLarge large } studios(isMain:true){nodes{name}} } }`,
+              `query ($s: String) { Media(search: $s, type: ANIME) { idMal averageScore startDate { year } episodes bannerImage coverImage { extraLarge large } studios(isMain:true){nodes{name}} } }`,
               { s: p.title_en || p.title_ru },
               `ai_pick_${p.title_en || p.title_ru}`
             );
             const m = al?.Media;
             return {
+              malId: m?.idMal || null,
               title: p.title_ru || p.title_en,
               altTitle: p.title_en || '',
               poster: m?.bannerImage || m?.coverImage?.extraLarge || m?.coverImage?.large || POSTER_FALLBACK_SVG,
               isWidePoster: Boolean(m?.bannerImage),
               score: m?.averageScore ? (m.averageScore / 10).toFixed(1) : '',
+              matchPct: Math.max(88, 98 - idx * 2),
               year: m?.startDate?.year || '',
+              episodes: m?.episodes || '',
               studio: m?.studios?.nodes?.[0]?.name || '',
-              tags: p.vibe_tags || [],
+              tags: (p.vibe_tags || []).map(translateCuratorGenre),
               desc: p.reason || ''
             };
           }));
@@ -6461,14 +6817,15 @@ async function runAiMoodPick(preset) {
             summaryEl.innerHTML = `<span class="font-bold text-white">Gemini 2.5 Flash:</span> ${escapeHtml(parsed.analysis || '')}`;
           }
           renderCuratorCards(enriched);
+          aiStarterFeedPopulated = true;
           return;
         }
       }
     } catch (e) {}
   }
 
-  // Path 2 (Zero-Key): REAL Live AniList GraphQL Query with Genre/Tag/Negation Filters!
-  const filters = extractAniListFiltersFromPrompt(rawQuery);
+  // Path 2 (Zero-Key): REAL Live AniList GraphQL Query with Genre/Tag/Negation Filters + Exclusion Chips!
+  const filters = applyAiExclusionChipsToFilters(extractAniListFiltersFromPrompt(rawQuery));
   const vars = { perPage: 9 };
   const argParts = ['type: ANIME', 'sort: [SCORE_DESC, POPULARITY_DESC]', 'averageScore_greater: 74'];
   const declParts = ['$perPage: Int'];
@@ -6477,6 +6834,7 @@ async function runAiMoodPick(preset) {
   if (filters.genre_not_in.length) { declParts.push('$gnot: [String]'); argParts.push('genre_not_in: $gnot'); vars.gnot = filters.genre_not_in; }
   if (filters.tag_in.length) { declParts.push('$tin: [String]'); argParts.push('tag_in: $tin'); vars.tin = filters.tag_in; }
   if (filters.tag_not_in.length) { declParts.push('$tnot: [String]'); argParts.push('tag_not_in: $tnot'); vars.tnot = filters.tag_not_in; }
+  if (filters.maxEpisodes) { argParts.push('episodes_lesser: 14'); }
 
   const gql = `query (${declParts.join(', ')}) {
     Page(perPage: $perPage) {
@@ -6498,58 +6856,80 @@ async function runAiMoodPick(preset) {
 
   // Broaden if combination was too strict
   if (!mediaList.length && filters.tag_in.length) {
-    const fallbackGql = `query { Page(perPage: 6) { media(type: ANIME, sort: SCORE_DESC${filters.genre_in.length ? `, genre_in: ${JSON.stringify(filters.genre_in)}` : ''}${filters.genre_not_in.length ? `, genre_not_in: ${JSON.stringify(filters.genre_not_in)}` : ''}) { id idMal averageScore startDate { year } episodes title { romaji english } bannerImage coverImage { extraLarge large } genres studios(isMain: true) { nodes { name } } description(asHtml: false) } } }`;
+    const fallbackGql = `query { Page(perPage: 6) { media(type: ANIME, sort: SCORE_DESC${filters.genre_in.length ? `, genre_in: ${JSON.stringify(filters.genre_in)}` : ''}${filters.genre_not_in.length ? `, genre_not_in: ${JSON.stringify(filters.genre_not_in)}` : ''}${filters.maxEpisodes ? ', episodes_lesser: 14' : ''}) { id idMal averageScore startDate { year } episodes title { romaji english } bannerImage coverImage { extraLarge large } genres studios(isMain: true) { nodes { name } } description(asHtml: false) } } }`;
     const fb = await fetchAniListGraphQL(fallbackGql);
     mediaList = fb?.Page?.media || [];
   }
 
   if (summaryEl) {
     summaryEl.classList.remove('hidden');
-    const inc = [...filters.genre_in, ...filters.tag_in];
-    const exc = [...filters.genre_not_in, ...filters.tag_not_in];
-    summaryEl.innerHTML = `<span class="font-bold text-white">AniList GraphQL подбор:</span> ${inc.length ? `критерии — <b>${escapeHtml(inc.join(', '))}</b>` : 'топ лучших тайтлов'}${exc.length ? ` · исключено: <b>${escapeHtml(exc.join(', '))}</b>` : ''}. Кликни на любую карточку, чтобы найти и запустить её на AniLibria.`;
+    const inc = [...filters.genre_in.map(translateCuratorGenre), ...filters.tag_in];
+    const exc = [...filters.genre_not_in.map(translateCuratorGenre), ...filters.tag_not_in, ...(filters.maxEpisodes ? ['до 12 серий'] : [])];
+    summaryEl.innerHTML = `<span class="font-bold text-white">Нейрокуратор · AniList:</span> ${inc.length ? `критерии — <b>${escapeHtml(inc.join(', '))}</b>` : 'топ лучших тайтлов'}${exc.length ? ` · фильтры: <b>${escapeHtml(exc.join(', '))}</b>` : ''}. Кликни на карточку, чтобы сразу запустить озвучку AniLibria.`;
   }
 
-  const cards = mediaList.slice(0, 6).map(m => ({
+  const cards = mediaList.slice(0, 6).map((m, idx) => ({
+    malId: m.idMal || null,
     title: m.title?.english || m.title?.romaji || 'Anime',
     altTitle: m.title?.romaji || '',
     poster: m.bannerImage || m.coverImage?.extraLarge || m.coverImage?.large || POSTER_FALLBACK_SVG,
     isWidePoster: Boolean(m.bannerImage),
     score: m.averageScore ? (m.averageScore / 10).toFixed(1) : '',
+    matchPct: Math.max(85, Math.min(99, (m.averageScore || 84) + 7 - idx)),
     year: m.startDate?.year || '',
+    episodes: m.episodes || '',
     studio: m.studios?.nodes?.[0]?.name || '',
-    tags: (m.genres || []).slice(0, 3),
-    desc: String(m.description || '').replace(/<[^>]+>/g, '').slice(0, 175)
+    tags: (m.genres || []).slice(0, 3).map(translateCuratorGenre),
+    desc: String(m.description || '').replace(/<[^>]+>/g, '').slice(0, 170)
   }));
 
   renderCuratorCards(cards);
+  aiStarterFeedPopulated = true;
 }
 
 function renderCuratorCards(cards) {
   const resEl = document.getElementById('aiRecommendationsResult');
   if (!resEl) return;
-  if (!cards.length) {
-    resEl.innerHTML = `<div class="col-span-full py-10 text-center text-xs text-zinc-400">Ничего не найдено под такие строгие условия — попробуй сформулировать чуть мягче.</div>`;
+  aiCuratorCardsCache = Array.isArray(cards) ? cards : [];
+  if (!aiCuratorCardsCache.length) {
+    resEl.innerHTML = `<div class="col-span-full py-12 text-center text-xs text-zinc-400 bg-dark-900/70 border border-white/[0.07] rounded-2xl">Ничего не найдено под такие строгие условия — попробуй снять один из фильтров или описать вайб чуть мягче.</div>`;
     return;
   }
-  resEl.innerHTML = cards.map(c => {
+  resEl.innerHTML = aiCuratorCardsCache.map((c, idx) => {
     const searchName = escapeHtml(c.altTitle || c.title).replace(/'/g, "\\'");
+    const low = String(c.altTitle || c.title || '').toLowerCase();
+    const inList = Object.values(state.myList || {}).some(item =>
+      (c.localId && item.id === c.localId) ||
+      (c.malId && Number(item.malId) === Number(c.malId)) ||
+      String(item.title || '').toLowerCase() === low ||
+      String(item.altTitle || '').toLowerCase() === low
+    );
+    const metaParts = [c.year, c.episodes ? `${c.episodes} эп.` : '', c.studio].filter(Boolean);
     return `
-      <div onclick="openAnimeBySearchQuery('${searchName}')" class="bg-dark-800 border border-white/10 hover:border-brand-500/70 rounded-2xl overflow-hidden cursor-pointer transition-colors flex flex-col group shadow-xl">
-        <div class="relative h-56 overflow-hidden bg-dark-900">
+      <div onclick="openAnimeBySearchQuery('${searchName}')" class="ai-curator-card rounded-2xl overflow-hidden cursor-pointer flex flex-col group">
+        <div class="relative h-52 overflow-hidden bg-dark-950">
           <img src="${escapeHtml(c.poster)}" onerror="this.src='${POSTER_FALLBACK_SVG}'" alt="" decoding="async" class="w-full h-full object-cover ${c.isWidePoster ? 'object-center' : 'object-top'} group-hover:scale-105 transition-transform duration-500" />
-          <div class="absolute inset-0 bg-gradient-to-t from-black/90 via-black/25 to-transparent"></div>
-          ${c.score ? `<span class="absolute top-2.5 right-2.5 px-2 py-0.5 rounded-lg bg-black/80 text-amber-300 text-xs font-bold tabular-nums">★ ${escapeHtml(c.score)}</span>` : ''}
-          <div class="absolute bottom-2.5 left-3 right-3 text-[11px] font-semibold text-zinc-200 truncate">
-            ${escapeHtml((c.tags || []).slice(0, 3).join(' · '))}
+          <div class="absolute inset-0 bg-gradient-to-t from-[#0c0d13] via-black/30 to-transparent"></div>
+          ${c.matchPct ? `<span class="absolute top-2.5 left-2.5 px-2 py-0.5 rounded-lg bg-[#090a0e]/90 border border-emerald-400/35 text-emerald-300 text-[10px] font-mono font-bold tabular-nums">${escapeHtml(String(c.matchPct))}% совпадение</span>` : ''}
+          ${c.score ? `<span class="absolute top-2.5 right-2.5 px-2 py-0.5 rounded-lg bg-[#090a0e]/90 border border-white/12 text-amber-300 text-xs font-bold tabular-nums">★ ${escapeHtml(c.score)}</span>` : ''}
+          <div class="absolute bottom-2.5 left-3 right-3 flex flex-wrap items-center gap-1">
+            ${(c.tags || []).slice(0, 3).map(t => `<span class="px-2 py-0.5 rounded-md bg-[#090a0e]/90 border border-white/10 text-[10px] font-semibold text-zinc-200">${escapeHtml(t)}</span>`).join('')}
           </div>
         </div>
-        <div class="p-4 flex-1 flex flex-col justify-between gap-2">
+        <div class="p-4 flex-1 flex flex-col justify-between gap-3">
           <div>
-            <div class="font-display font-bold text-sm text-white group-hover:text-brand-300 line-clamp-1">${escapeHtml(c.title)}</div>
-            <div class="text-xs text-zinc-400 tabular-nums mt-0.5">${escapeHtml([c.year, c.studio].filter(Boolean).join(' · '))}</div>
+            <div class="font-display font-bold text-sm text-white group-hover:text-brand-300 transition-colors line-clamp-1">${escapeHtml(c.title)}</div>
+            <div class="text-[11px] text-zinc-400 tabular-nums mt-0.5 truncate">${escapeHtml(metaParts.join(' · '))}</div>
+            <p class="text-xs text-zinc-300/90 line-clamp-2 leading-relaxed mt-2">${escapeHtml(c.desc)}</p>
           </div>
-          <p class="text-xs text-zinc-300 line-clamp-3 leading-relaxed">${escapeHtml(c.desc)}</p>
+          <div class="pt-2.5 border-t border-white/[0.06] flex items-center justify-between gap-2">
+            <span class="text-[11px] font-semibold text-zinc-400 group-hover:text-white transition-colors">Открыть плеер →</span>
+            <button
+              type="button"
+              onclick="quickAddAiCardToPlans(event, ${idx})"
+              class="${inList ? 'px-2.5 py-1 rounded-lg bg-emerald-500/20 border border-emerald-400/50 text-[11px] font-bold text-emerald-200 transition-colors cursor-pointer shrink-0' : 'px-2.5 py-1 rounded-lg bg-white/[0.06] hover:bg-brand-600 border border-white/12 text-[11px] font-semibold text-zinc-200 hover:text-white transition-colors cursor-pointer shrink-0'}"
+            >${inList ? '✓ В списке' : '+ В список'}</button>
+          </div>
         </div>
       </div>
     `;
@@ -6734,10 +7114,18 @@ function toggleFavoriteAnime(e, anime) {
     btn.innerHTML = nowFav ? HEART_SVG_FILLED : HEART_SVG_OUTLINE;
     btn.classList.toggle('bg-rose-600/95', nowFav);
     btn.classList.toggle('border-rose-400', nowFav);
-    triggerElementPulse(btn, 'anim-heart-pop');
+    triggerElementPulse(btn, 'anim-tactile-pop');
+    if (nowFav && btn.offsetParent !== null) spawnLuxuryMicroBurst(btn, 'crimson');
   });
 
   syncModalFavoriteButton();
+  if (nowFav) {
+    const mBtn = document.getElementById('modalFavoriteBtn');
+    if (mBtn && mBtn.offsetParent !== null) {
+      triggerElementPulse(mBtn, 'anim-tactile-pop');
+      spawnLuxuryMicroBurst(mBtn, 'crimson');
+    }
+  }
   if (state.activePage === 'profile') renderUserFavorites();
 }
 
@@ -9273,17 +9661,20 @@ function applySeasonTheme(season, notify = true) {
   persistSiteSettings();
 
   const brandTitle = document.getElementById('headerBrandTitle');
+  const brandWordmarkSvg = document.getElementById('headerKitsuneWordmarkSvg');
   const headerKamonImg = document.getElementById('headerKamonImg');
   const headerFoxSvg = document.getElementById('headerFoxSvg');
   const headerBadge = document.getElementById('headerThemeBadge');
   const activeDesignBadge = document.getElementById('activeDesignBadge');
   const watermark = document.getElementById('heroThemeWatermark');
 
+  const useCustomThemeSvg = season === 'netflix' || season === 'crunchyroll' || Boolean(theme.isCat);
+  if (brandWordmarkSvg) brandWordmarkSvg.classList.toggle('hidden', useCustomThemeSvg);
   if (brandTitle) {
+    brandTitle.classList.toggle('hidden', !useCustomThemeSvg);
     brandTitle.textContent = season === 'netflix' ? 'NETFLIX' : season === 'crunchyroll' ? 'crunchyroll' : theme.isCat ? 'NEKO' : 'KITSUNE';
   }
   if (watermark) watermark.textContent = theme.watermark || '狐 // KITSUNE';
-  const useCustomThemeSvg = season === 'netflix' || season === 'crunchyroll' || Boolean(theme.isCat);
   if (headerKamonImg) headerKamonImg.classList.toggle('hidden', useCustomThemeSvg);
   if (headerFoxSvg) {
     headerFoxSvg.classList.toggle('hidden', !useCustomThemeSvg);
