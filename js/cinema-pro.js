@@ -1807,31 +1807,21 @@ function setEveningFilter(type, value) {
 
 function toggleEveningCardBookmark(e, animeId) {
   if (e) e.stopPropagation();
-  const anime = getAnimeById(animeId);
+  const anime = typeof resolveAnimeObjectSafe === 'function' ? resolveAnimeObjectSafe(animeId) : getAnimeById(animeId);
   if (!anime) return;
-  const cur = state.myList[anime.id]?.userStatus || '';
-  if (!cur) {
-    state.myList[anime.id] = { ...anime, userStatus: 'planned', addedAt: Date.now() };
-    showToast(`Добавлено в «В планах»: ${getAnimeDisplayTitle(anime)}`);
-  } else {
-    delete state.myList[anime.id];
-    showToast('Удалено из списка');
-  }
-  saveUserScopedData();
-  syncMyListBadge();
-  syncEveningPresetUI();
+  const cur = typeof getAnimeMyListStatus === 'function' ? getAnimeMyListStatus(anime) : (state.myList[anime.id]?.userStatus || '');
   const btn = e?.currentTarget;
+  if (typeof setAnimeListStatusUnified === 'function') {
+    setAnimeListStatusUnified(anime, cur ? '' : 'planned', { sourceEl: btn });
+  }
+  syncEveningPresetUI();
   if (btn) {
-    const nowIn = Boolean(state.myList[anime.id]);
+    const nowIn = typeof getAnimeMyListStatus === 'function' ? Boolean(getAnimeMyListStatus(anime)) : Boolean(state.myList[anime.id]);
     btn.title = nowIn ? 'Убрать из списка' : 'В «В планах»';
     btn.className = `shrink-0 w-7 h-7 rounded-lg inline-flex items-center justify-center border transition-colors cursor-pointer ${nowIn ? 'bg-emerald-500/20 border-emerald-400/40 text-emerald-300' : 'bg-white/[0.05] hover:bg-white/[0.14] border-white/[0.10] text-zinc-300 hover:text-white'}`;
     btn.innerHTML = nowIn
       ? '<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>'
       : '<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>';
-    if (nowIn) {
-      if (typeof triggerElementPulse === 'function') triggerElementPulse(btn, 'anim-tactile-pop');
-      if (typeof spawnLuxuryMicroBurst === 'function') spawnLuxuryMicroBurst(btn, 'emerald');
-    }
   }
 }
 
@@ -2252,29 +2242,19 @@ function getStaticCommandActions() {
 
 function spotlightToggleQuickList(e, animeId) {
   if (e) e.stopPropagation();
-  const anime = animeRegistry.get(animeId);
+  const anime = typeof resolveAnimeObjectSafe === 'function' ? resolveAnimeObjectSafe(animeId) : animeRegistry.get(animeId);
   if (!anime) return;
-  const cur = state.myList?.[animeId];
-  if (cur) {
-    delete state.myList[animeId];
-    showToast(`Убрано из списка: ${getAnimeDisplayTitle(anime)}`);
-  } else {
-    state.myList[animeId] = { ...anime, userStatus: 'planned', addedAt: Date.now() };
-    showToast(`В планах: ${getAnimeDisplayTitle(anime)}`);
-  }
-  saveUserScopedData();
-  syncMyListBadge();
+  const cur = typeof getAnimeMyListStatus === 'function' ? getAnimeMyListStatus(anime) : (state.myList?.[animeId]?.userStatus || '');
   const btn = e?.currentTarget;
+  if (typeof setAnimeListStatusUnified === 'function') {
+    setAnimeListStatusUnified(anime, cur ? '' : 'planned', { sourceEl: btn });
+  }
   if (btn) {
-    const inList = Boolean(state.myList?.[animeId]);
+    const inList = typeof getAnimeMyListStatus === 'function' ? Boolean(getAnimeMyListStatus(anime)) : Boolean(state.myList?.[animeId]);
     btn.textContent = inList ? '✓ В списке' : '+ Список';
     btn.className = inList
       ? 'px-2.5 py-1 rounded-lg bg-emerald-500/20 border border-emerald-400/35 text-emerald-200 text-[11px] font-bold cursor-pointer shrink-0'
       : 'px-2.5 py-1 rounded-lg bg-white/[0.06] hover:bg-white/[0.14] border border-white/10 text-zinc-200 text-[11px] font-semibold cursor-pointer shrink-0';
-    if (inList) {
-      if (typeof triggerElementPulse === 'function') triggerElementPulse(btn, 'anim-tactile-pop');
-      if (typeof spawnLuxuryMicroBurst === 'function') spawnLuxuryMicroBurst(btn, 'emerald');
-    }
   }
 }
 
@@ -3532,6 +3512,39 @@ async function loadSeasonGuidePage() {
   renderSeasonGuideGrid();
 }
 
+function toggleSeasonGuideList(e, animeId) {
+  if (e) e.stopPropagation();
+  const item = (state.seasonGuide?.items || []).find(x => x && String(x.id) === String(animeId))
+    || (typeof resolveAnimeObjectSafe === 'function' ? resolveAnimeObjectSafe(animeId) : getAnimeById(animeId));
+  if (!item) return;
+  const localRu = item.malId ? findLocalRussianTitleByMalId(item.malId) : null;
+  const payload = Object.assign({}, item, {
+    title: localRu?.title || item.title,
+    genres: (item.genres || []).map(translateAniListGenreRu)
+  });
+  registerAnime(payload);
+  const cur = typeof getAnimeMyListStatus === 'function' ? getAnimeMyListStatus(payload) : '';
+  if (typeof setAnimeListStatusUnified === 'function') {
+    setAnimeListStatusUnified(payload, cur ? '' : 'planned', { sourceEl: e?.currentTarget });
+  }
+}
+
+function toggleSeasonGuideFavorite(e, animeId) {
+  if (e) e.stopPropagation();
+  const item = (state.seasonGuide?.items || []).find(x => x && String(x.id) === String(animeId))
+    || (typeof resolveAnimeObjectSafe === 'function' ? resolveAnimeObjectSafe(animeId) : getAnimeById(animeId));
+  if (!item) return;
+  const localRu = item.malId ? findLocalRussianTitleByMalId(item.malId) : null;
+  const payload = Object.assign({}, item, {
+    title: localRu?.title || item.title,
+    genres: (item.genres || []).map(translateAniListGenreRu)
+  });
+  registerAnime(payload);
+  if (typeof toggleFavoriteAnime === 'function') {
+    toggleFavoriteAnime(e, payload);
+  }
+}
+
 function renderSeasonGuideGrid() {
   syncSeasonGuideControls();
   const grid = document.getElementById('seasonGuideGrid');
@@ -3548,11 +3561,19 @@ function renderSeasonGuideGrid() {
     return;
   }
 
+  const statusShortMap = { watching: '● Смотрю', planned: '✓ В планах', completed: '✓ Просмотрено' };
+
   grid.innerHTML = items.map(a => {
     const localRu = a.malId ? findLocalRussianTitleByMalId(a.malId) : null;
     const displayTitle = localRu?.title || a.title;
     const ruGenres = (a.genres || []).slice(0, 2).map(translateAniListGenreRu);
+    const enrichedRef = Object.assign({}, a, { title: displayTitle, genres: (a.genres || []).map(translateAniListGenreRu) });
+    registerAnime(enrichedRef);
+
+    const safeId = escapeHtml(a.id);
     const safeTitle = escapeHtml(a.altTitle || a.titleEn || displayTitle).replace(/'/g, "\\'");
+    const listStatus = typeof getAnimeMyListStatus === 'function' ? getAnimeMyListStatus(enrichedRef) : '';
+    const isFav = typeof isAnimeFavorite === 'function' ? isAnimeFavorite(enrichedRef) : false;
     const kindLabel = a.seasonKind === 'movie' ? 'Фильм' : a.seasonKind === 'sequel' ? 'Продолжение' : 'Новинка';
     const kindCls = a.seasonKind === 'sequel'
       ? 'bg-[#090a0e]/90 border-amber-400/55 text-amber-300 shadow-[0_2px_10px_rgba(0,0,0,0.65)]'
@@ -3561,12 +3582,12 @@ function renderSeasonGuideGrid() {
       : 'bg-[#090a0e]/90 border-emerald-400/55 text-emerald-300 shadow-[0_2px_10px_rgba(0,0,0,0.65)]';
     return `
       <article
-        onclick="openSeasonGuideAnime('${escapeHtml(a.id)}', '${safeTitle}')"
-        onmouseenter="scheduleCardQuickPeek(event, '${escapeHtml(a.id)}')"
+        onclick="openSeasonGuideAnime('${safeId}', '${safeTitle}')"
+        onmouseenter="scheduleCardQuickPeek(event, '${safeId}')"
         onmouseleave="cancelCardQuickPeek()"
-        class="anime-card group cursor-pointer"
+        class="anime-card group cursor-pointer flex flex-col"
       >
-        <div class="card-surface">
+        <div class="card-surface flex-1 flex flex-col">
           <div class="card-poster-wrap relative aspect-[2/3] bg-dark-800 overflow-hidden">
             <img src="${escapeHtml(a.poster)}" onerror="this.src='${POSTER_FALLBACK_SVG}'" alt="${escapeHtml(displayTitle)}" loading="lazy" decoding="async" class="card-poster-img w-full h-full object-cover" />
             <div class="pointer-events-none absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-black/90 via-black/35 to-transparent"></div>
@@ -3577,9 +3598,32 @@ function renderSeasonGuideGrid() {
               ${a.isOngoing && a.malId ? `<span data-airing-mal="${a.malId}" class="airing-countdown-inline inline-flex items-center gap-1 text-emerald-300 font-bold shrink-0"><span class="airing-pulse-dot w-1.5 h-1.5 rounded-full bg-emerald-400"></span><span class="airing-countdown-text">${escapeHtml(formatAiringCountdown(getCachedAiringEntry(a.malId), false))}</span></span>` : (a.episodes ? `<span>${a.episodes} эп.</span>` : '')}
             </div>
           </div>
-          <div class="p-3.5 space-y-1">
-            <h3 class="font-display font-bold text-[13px] text-white line-clamp-2 group-hover:text-brand-300 transition-colors leading-snug">${escapeHtml(displayTitle)}</h3>
-            <div class="text-[11px] text-zinc-400 truncate">${escapeHtml(ruGenres.join(' · '))}</div>
+          <div class="p-3.5 flex-1 flex flex-col justify-between gap-2.5">
+            <div class="space-y-1">
+              <h3 class="font-display font-bold text-[13px] text-white line-clamp-2 group-hover:text-brand-300 transition-colors leading-snug">${escapeHtml(displayTitle)}</h3>
+              <div class="text-[11px] text-zinc-400 truncate">${escapeHtml(ruGenres.join(' · '))}</div>
+            </div>
+            <div class="flex items-center gap-1.5 pt-2 border-t border-white/[0.06]">
+              <button
+                type="button"
+                data-season-list-btn="${safeId}"
+                data-anime-ref="${safeId}"
+                ${a.malId ? `data-anime-mal="${Number(a.malId)}"` : ''}
+                onclick="toggleSeasonGuideList(event, '${safeId}')"
+                class="${listStatus ? 'flex-1 h-8 px-2.5 rounded-xl bg-emerald-500/18 hover:bg-emerald-500/28 border border-emerald-400/45 text-[11px] font-bold text-emerald-200 transition-colors cursor-pointer truncate' : 'flex-1 h-8 px-2.5 rounded-xl bg-white/[0.06] hover:bg-brand-600 border border-white/10 hover:border-brand-400/60 text-[11px] font-semibold text-zinc-200 hover:text-white transition-colors cursor-pointer truncate'}"
+              >${listStatus ? (statusShortMap[listStatus] || '✓ В списке') : '+ В список'}</button>
+              <button
+                type="button"
+                data-season-fav-btn="1"
+                data-fav-btn="${safeId}"
+                data-anime-ref="${safeId}"
+                ${a.malId ? `data-anime-mal="${Number(a.malId)}"` : ''}
+                title="${isFav ? 'Убрать из избранного' : 'В избранное'}"
+                aria-label="В избранное"
+                onclick="toggleSeasonGuideFavorite(event, '${safeId}')"
+                class="${isFav ? 'w-8 h-8 rounded-xl bg-rose-600/90 border border-rose-400/70 text-white flex items-center justify-center transition-colors cursor-pointer shrink-0' : 'w-8 h-8 rounded-xl bg-white/[0.06] hover:bg-rose-600/80 border border-white/10 hover:border-rose-400/50 text-zinc-300 hover:text-white flex items-center justify-center transition-colors cursor-pointer shrink-0'}"
+              >${isFav ? HEART_SVG_FILLED : HEART_SVG_OUTLINE}</button>
+            </div>
           </div>
         </div>
       </article>

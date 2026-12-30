@@ -445,28 +445,257 @@ function loadUserScopedData() {
   (state.collectionShowcase || []).forEach(item => { if (item && typeof item === 'object') registerAnime(healLegacyAnimeRecord(item)); });
 }
 
+function safeLocalStorageSet(key, val) {
+  try {
+    localStorage.setItem(key, val);
+    return true;
+  } catch (e) {
+    // Recover cleanly from QuotaExceededError by pruning non-essential caches
+    try {
+      const toPurge = [];
+      for (let i = 0; i < localStorage.length; i++) {
+        const k = localStorage.key(i);
+        if (k && (/^kitsune_cache_|^kitsune_al_cache_|^kitsune_hero_cache/.test(k))) toPurge.push(k);
+      }
+      toPurge.forEach(k => localStorage.removeItem(k));
+      localStorage.setItem(key, val);
+      return true;
+    } catch (err) {
+      console.warn('[KitsuneStorage] Failed to save key:', key, err?.message || err);
+      return false;
+    }
+  }
+}
+
 function saveUserScopedData() {
   const prefix = getStoragePrefix();
-  localStorage.setItem(`${prefix}_mylist`, JSON.stringify(state.myList));
-  localStorage.setItem(`${prefix}_favorites`, JSON.stringify(state.favorites));
-  localStorage.setItem(`${prefix}_history`, JSON.stringify(state.watchHistory));
-  localStorage.setItem(`${prefix}_watched_eps`, JSON.stringify(state.watchedEpisodes || {}));
-  localStorage.setItem(`${prefix}_tierlist`, JSON.stringify(state.tierList));
-  localStorage.setItem(`${prefix}_collection_notes`, JSON.stringify(state.collectionNotes));
-  localStorage.setItem(`${prefix}_collection_showcase`, JSON.stringify(state.collectionShowcase));
-  localStorage.setItem(`${prefix}_friends`, JSON.stringify(state.friendsList));
-  localStorage.setItem(`${prefix}_anime_dub_memory`, JSON.stringify(state.animeDubMemory || {}));
-  localStorage.setItem(`${prefix}_moment_bookmarks`, JSON.stringify(state.momentBookmarks || {}));
-  localStorage.setItem(`${prefix}_episode_comments`, JSON.stringify(state.episodeComments || {}));
+  safeLocalStorageSet(`${prefix}_mylist`, JSON.stringify(state.myList || {}));
+  safeLocalStorageSet(`${prefix}_favorites`, JSON.stringify(state.favorites || {}));
+  safeLocalStorageSet(`${prefix}_history`, JSON.stringify(state.watchHistory || {}));
+  safeLocalStorageSet(`${prefix}_watched_eps`, JSON.stringify(state.watchedEpisodes || {}));
+  safeLocalStorageSet(`${prefix}_tierlist`, JSON.stringify(state.tierList || {}));
+  safeLocalStorageSet(`${prefix}_collection_notes`, JSON.stringify(state.collectionNotes || {}));
+  safeLocalStorageSet(`${prefix}_collection_showcase`, JSON.stringify(state.collectionShowcase || []));
+  safeLocalStorageSet(`${prefix}_friends`, JSON.stringify(state.friendsList || []));
+  safeLocalStorageSet(`${prefix}_anime_dub_memory`, JSON.stringify(state.animeDubMemory || {}));
+  safeLocalStorageSet(`${prefix}_moment_bookmarks`, JSON.stringify(state.momentBookmarks || {}));
+  safeLocalStorageSet(`${prefix}_episode_comments`, JSON.stringify(state.episodeComments || {}));
   if (state.customAvatar) {
-    localStorage.setItem(`${prefix}_avatar`, state.customAvatar);
+    safeLocalStorageSet(`${prefix}_avatar`, state.customAvatar);
   } else {
-    localStorage.removeItem(`${prefix}_avatar`);
+    try { localStorage.removeItem(`${prefix}_avatar`); } catch (e) {}
   }
   updateProfileStatsUI();
   state.tierListDirty = true;
   if (typeof syncNewEpisodesHeaderBadge === 'function') syncNewEpisodesHeaderBadge();
   if (window.KitsuneCloudSync) window.KitsuneCloudSync.schedulePush();
+}
+
+// =========================================================================
+// UNIFIED RELIABLE LIST & FAVORITES ENGINE (ID / MAL / RELEASE / TITLE MATCH)
+// =========================================================================
+function resolveAnimeObjectSafe(animeOrId) {
+  if (!animeOrId) return null;
+  if (typeof animeOrId === 'object' && animeOrId.id) {
+    registerAnime(animeOrId);
+    return animeOrId;
+  }
+  const idStr = String(animeOrId);
+  let found = getAnimeById(idStr);
+  if (!found && state.seasonGuide?.items) {
+    found = state.seasonGuide.items.find(x => x && String(x.id) === idStr) || null;
+  }
+  if (!found && state.myList?.[idStr]) found = state.myList[idStr];
+  if (!found && state.favorites?.[idStr]) found = state.favorites[idStr];
+  if (found) registerAnime(found);
+  return found;
+}
+
+function compactAnimeRecordForStorage(anime, existing = null) {
+  const base = Object.assign({}, existing || {}, anime || {});
+  return {
+    id: base.id || existing?.id,
+    releaseId: base.releaseId || existing?.releaseId || null,
+    anilibriaId: base.anilibriaId || existing?.anilibriaId || null,
+    yaniId: base.yaniId || existing?.yaniId || null,
+    malId: Number(base.malId || existing?.malId) || null,
+    alias: base.alias || existing?.alias || '',
+    title: base.title || existing?.title || 'Без названия',
+    altTitle: base.altTitle || existing?.altTitle || '',
+    poster: (base.poster && base.poster !== POSTER_FALLBACK_SVG) ? base.poster : (existing?.poster || POSTER_FALLBACK_SVG),
+    posterFull: base.posterFull || existing?.posterFull || '',
+    backgroundCover: base.backgroundCover || existing?.backgroundCover || '',
+    rating: base.rating || existing?.rating || '',
+    year: base.year || existing?.year || '',
+    episodes: Number(base.episodes || existing?.episodes) || 0,
+    type: base.type || existing?.type || 'TV',
+    isOngoing: Boolean(base.isOngoing),
+    studio: base.studio || base.studioName || existing?.studio || '',
+    genres: Array.isArray(base.genres) && base.genres.length ? base.genres.slice(0, 6) : (existing?.genres || []),
+    desc: String(base.desc || base.description || existing?.desc || '').slice(0, 420)
+  };
+}
+
+function findAllCollectionEntryKeys(mapObj, animeOrId) {
+  if (!mapObj || typeof mapObj !== 'object' || !animeOrId) return [];
+  const keys = [];
+  const pushKey = (k) => { if (k && Object.prototype.hasOwnProperty.call(mapObj, k) && !keys.includes(k)) keys.push(k); };
+
+  const idStr = typeof animeOrId === 'string' ? animeOrId : (animeOrId.id ? String(animeOrId.id) : '');
+  if (idStr) pushKey(idStr);
+
+  const anime = typeof animeOrId === 'object' ? animeOrId : resolveAnimeObjectSafe(idStr);
+  if (!anime) return keys;
+
+  const mal = Number(anime.malId) || 0;
+  const relId = anime.releaseId || anime.anilibriaId || null;
+  const yId = anime.yaniId || null;
+  const yr = Number(anime.year) || 0;
+  const tRu = normalizeTitleForMatch(anime.title);
+  const tEn = normalizeTitleForMatch(anime.altTitle);
+
+  Object.entries(mapObj).forEach(([k, item]) => {
+    if (!item || typeof item !== 'object') return;
+    if (idStr && (k === idStr || item.id === idStr)) { pushKey(k); return; }
+    if (mal > 0 && Number(item.malId) === mal) { pushKey(k); return; }
+    if (relId && (String(item.releaseId || '') === String(relId) || String(item.anilibriaId || '') === String(relId))) { pushKey(k); return; }
+    if (yId && String(item.yaniId || '') === String(yId)) { pushKey(k); return; }
+    const sameYr = !yr || !item.year || Math.abs(Number(item.year) - yr) <= 1;
+    if (sameYr) {
+      const iRu = normalizeTitleForMatch(item.title);
+      const iEn = normalizeTitleForMatch(item.altTitle);
+      if ((tRu && tRu.length >= 4 && iRu === tRu) || (tEn && tEn.length >= 4 && iEn === tEn)) {
+        pushKey(k);
+      }
+    }
+  });
+  return keys;
+}
+
+function findCollectionEntryKey(mapObj, animeOrId) {
+  const keys = findAllCollectionEntryKeys(mapObj, animeOrId);
+  return keys.length ? keys[0] : null;
+}
+
+function getAnimeMyListEntry(animeOrId) {
+  const key = findCollectionEntryKey(state.myList, animeOrId);
+  return key ? state.myList[key] : null;
+}
+
+function getAnimeMyListStatus(animeOrId) {
+  return getAnimeMyListEntry(animeOrId)?.userStatus || '';
+}
+
+function syncModalStatusSelect() {
+  const sel = document.getElementById('modalStatusSelect');
+  if (!sel || !state.currentAnime) return;
+  const st = getAnimeMyListStatus(state.currentAnime);
+  sel.value = st || '';
+  sel.classList.toggle('border-emerald-400/50', Boolean(st));
+  sel.classList.toggle('bg-emerald-500/15', Boolean(st));
+}
+
+function syncAllVisibleListAndFavControls(anime) {
+  if (!anime) return;
+  const st = getAnimeMyListStatus(anime);
+  const isFav = isAnimeFavorite(anime);
+  const mal = Number(anime.malId) || 0;
+
+  const matchesAttr = (el) => {
+    const bid = el.getAttribute('data-anime-ref') || el.getAttribute('data-fav-btn') || el.getAttribute('data-bookmark-btn') || '';
+    const bmal = Number(el.getAttribute('data-anime-mal')) || 0;
+    return (bid && bid === String(anime.id)) || (mal > 0 && bmal === mal);
+  };
+
+  // Sync catalog card bookmark icons & status pills
+  document.querySelectorAll('[data-bookmark-btn]').forEach(btn => {
+    if (!matchesAttr(btn)) return;
+    btn.innerHTML = BOOKMARK_STATUS_SVGS[st] || BOOKMARK_STATUS_SVGS[''];
+    btn.closest('.card-hover-actions')?.classList.toggle('has-active-state', Boolean(st || isFav));
+    const slot = btn.closest('.anime-card')?.querySelector('[data-card-status-slot]');
+    if (slot) slot.innerHTML = renderCardStatusPillHtml(st);
+  });
+
+  // Sync Season Guide list buttons
+  const statusShortMap = { watching: '● Смотрю', planned: '✓ В планах', completed: '✓ Просмотрено' };
+  document.querySelectorAll('[data-season-list-btn]').forEach(btn => {
+    if (!matchesAttr(btn)) return;
+    btn.textContent = st ? (statusShortMap[st] || '✓ В списке') : '+ В список';
+    btn.className = st
+      ? 'flex-1 h-8 px-2.5 rounded-xl bg-emerald-500/18 hover:bg-emerald-500/28 border border-emerald-400/45 text-[11px] font-bold text-emerald-200 transition-colors cursor-pointer truncate'
+      : 'flex-1 h-8 px-2.5 rounded-xl bg-white/[0.06] hover:bg-brand-600 border border-white/10 hover:border-brand-400/60 text-[11px] font-semibold text-zinc-200 hover:text-white transition-colors cursor-pointer truncate';
+  });
+
+  // Sync all favorite heart buttons (Catalog, Seasons, etc.)
+  document.querySelectorAll('[data-fav-btn]').forEach(btn => {
+    if (!matchesAttr(btn)) return;
+    const isSeasonFav = btn.hasAttribute('data-season-fav-btn');
+    btn.innerHTML = isFav ? HEART_SVG_FILLED : HEART_SVG_OUTLINE;
+    if (isSeasonFav) {
+      btn.className = isFav
+        ? 'w-8 h-8 rounded-xl bg-rose-600/90 border border-rose-400/70 text-white flex items-center justify-center transition-colors cursor-pointer shrink-0'
+        : 'w-8 h-8 rounded-xl bg-white/[0.06] hover:bg-rose-600/80 border border-white/10 hover:border-rose-400/50 text-zinc-300 hover:text-white flex items-center justify-center transition-colors cursor-pointer shrink-0';
+    } else {
+      btn.classList.toggle('bg-rose-600/95', isFav);
+      btn.classList.toggle('border-rose-400', isFav);
+      btn.closest('.card-hover-actions')?.classList.toggle('has-active-state', Boolean(st || isFav));
+    }
+  });
+}
+
+function setAnimeListStatusUnified(animeOrId, status, opts = {}) {
+  const anime = resolveAnimeObjectSafe(animeOrId);
+  if (!anime || !anime.id) {
+    if (opts.notify !== false) showToast('Не удалось определить аниме для добавления');
+    return '';
+  }
+  const existingKeys = findAllCollectionEntryKeys(state.myList, anime);
+  const existingEntry = existingKeys.length ? state.myList[existingKeys[0]] : null;
+  const keepKey = existingKeys.length ? existingKeys[0] : anime.id;
+
+  // Deduplicate any stale keys pointing to the same anime
+  existingKeys.forEach(k => { delete state.myList[k]; });
+
+  const cleanStatus = ['watching', 'planned', 'completed'].includes(status) ? status : '';
+  if (cleanStatus) {
+    const compact = compactAnimeRecordForStorage(anime, existingEntry);
+    compact.id = keepKey;
+    compact.userStatus = cleanStatus;
+    compact.addedAt = existingEntry?.addedAt || Date.now();
+    compact.updatedAt = Date.now();
+    state.myList[keepKey] = compact;
+    registerAnime(compact);
+  }
+
+  saveUserScopedData();
+  syncMyListBadge();
+  syncHeroBookmarkButton();
+  syncModalStatusSelect();
+  syncAllVisibleListAndFavControls(anime);
+
+  if (opts.sourceEl && cleanStatus) {
+    triggerElementPulse(opts.sourceEl, 'anim-tactile-pop');
+    spawnLuxuryMicroBurst(opts.sourceEl, 'emerald');
+  }
+
+  if (state.activePage === 'home' && state.feedTab === 'mylist') {
+    renderCatalogGrid();
+  }
+  if (state.activePage === 'profile') {
+    renderUserCollection();
+  }
+
+  if (opts.notify !== false) {
+    const title = getAnimeDisplayTitle(anime);
+    const msgs = {
+      '': `Удалено из списка: ${title}`,
+      watching: `В «Смотрю»: ${title}`,
+      planned: `Добавлено в «В планах»: ${title}`,
+      completed: `Добавлено в «Просмотрено»: ${title}`
+    };
+    showToast(opts.customToast || msgs[cleanStatus]);
+  }
+  return cleanStatus;
 }
 
 // =========================================================================
@@ -1742,7 +1971,7 @@ function syncHeroBookmarkButton() {
   const lbl = document.getElementById('heroBookmarkLabel');
   const btn = document.getElementById('heroBookmarkBtn');
   if (!lbl || !btn || !state.heroAnime) return;
-  const st = state.myList[state.heroAnime.id]?.userStatus || '';
+  const st = getAnimeMyListStatus(state.heroAnime);
   const map = { watching: 'Смотрю', planned: 'В планах', completed: 'Просмотрено' };
   lbl.textContent = map[st] || 'В список';
   btn.classList.toggle('border-brand-500/60', Boolean(st));
@@ -1752,22 +1981,8 @@ function syncHeroBookmarkButton() {
 function toggleHeroBookmark() {
   if (!state.heroAnime) return;
   const btn = document.getElementById('heroBookmarkBtn');
-  const cur = state.myList[state.heroAnime.id]?.userStatus || '';
-  if (!cur) {
-    state.myList[state.heroAnime.id] = { ...state.heroAnime, userStatus: 'planned', addedAt: Date.now() };
-    showToast(`Добавлено в «В планах»: ${getAnimeDisplayTitle(state.heroAnime)}`);
-    if (btn) {
-      triggerElementPulse(btn, 'anim-tactile-pop');
-      spawnLuxuryMicroBurst(btn, 'emerald');
-    }
-  } else {
-    delete state.myList[state.heroAnime.id];
-    showToast('Удалено из списка');
-  }
-  saveUserScopedData();
-  syncMyListBadge();
-  syncHeroBookmarkButton();
-  renderCatalogGrid();
+  const cur = getAnimeMyListStatus(state.heroAnime);
+  setAnimeListStatusUnified(state.heroAnime, cur ? '' : 'planned', { sourceEl: btn });
 }
 
 function openHeroAnime() {
@@ -2449,42 +2664,21 @@ function renderCardStatusPillHtml(status) {
 
 function cycleCardBookmarkById(e, animeId) {
   if (e) e.stopPropagation();
-  const anime = getAnimeById(animeId);
+  const anime = resolveAnimeObjectSafe(animeId);
   if (!anime) return;
-  const order = ['', 'watching', 'planned', 'completed'];
-  const labels = {
-    '': 'Удалено из списка',
-    watching: 'Статус: Смотрю',
-    planned: 'Статус: В планах',
-    completed: 'Отмечено как «Просмотрено» (в коллекции)'
-  };
-  const cur = state.myList[anime.id]?.userStatus || '';
+  const order = ['', 'planned', 'watching', 'completed'];
+  const cur = getAnimeMyListStatus(anime);
   const next = order[(order.indexOf(cur) + 1) % order.length];
-  if (!next) delete state.myList[anime.id];
-  else state.myList[anime.id] = { ...anime, userStatus: next, addedAt: Date.now() };
-  saveUserScopedData();
-  syncMyListBadge();
-  syncHeroBookmarkButton();
-
-  if (state.feedTab === 'mylist') {
-    renderCatalogGrid();
-  } else if (e?.currentTarget) {
-    e.currentTarget.innerHTML = BOOKMARK_STATUS_SVGS[next] || BOOKMARK_STATUS_SVGS[''];
-    triggerElementPulse(e.currentTarget, 'anim-bookmark-pop');
-    e.currentTarget.closest('.card-hover-actions')?.classList.toggle('has-active-state', Boolean(next || isAnimeFavorite(anime.id)));
-    const slot = e.currentTarget.closest('.anime-card')?.querySelector('[data-card-status-slot]');
-    if (slot) slot.innerHTML = renderCardStatusPillHtml(next);
-  }
-  showToast(labels[next]);
+  setAnimeListStatusUnified(anime, next, { sourceEl: e?.currentTarget });
 }
 
 function buildAnimeCardHtml(anime, idx, sTierIds) {
   registerAnime(anime);
   const safeId = escapeHtml(anime.id);
   const titleText = escapeHtml(getAnimeDisplayTitle(anime));
-  const savedStatus = state.myList[anime.id]?.userStatus || '';
+  const savedStatus = getAnimeMyListStatus(anime);
   const statusIcon = BOOKMARK_STATUS_SVGS[savedStatus] || BOOKMARK_STATUS_SVGS[''];
-  const isFav = isAnimeFavorite(anime.id);
+  const isFav = isAnimeFavorite(anime);
   const hist = state.watchHistory[anime.id];
   const progressPct = hist ? Math.min(100, Math.round(((hist.time || 0) / (hist.duration || 1440)) * 100)) : 0;
   const isCompleted = savedStatus === 'completed';
@@ -2529,6 +2723,8 @@ function buildAnimeCardHtml(anime, idx, sTierIds) {
           <div class="card-hover-actions ${hasActiveControls ? 'has-active-state' : ''} absolute top-2.5 left-2.5 flex items-center gap-1.5 z-10">
             <button
               type="button"
+              data-bookmark-btn="${safeId}"
+              ${anime.malId ? `data-anime-mal="${Number(anime.malId)}"` : ''}
               title="Статус в списке"
               onclick="cycleCardBookmarkById(event, '${safeId}')"
               class="w-7 h-7 rounded-full bg-black/70 hover:bg-brand-600 border border-white/18 text-white flex items-center justify-center transition-colors cursor-pointer"
@@ -2536,6 +2732,7 @@ function buildAnimeCardHtml(anime, idx, sTierIds) {
             <button
               type="button"
               data-fav-btn="${safeId}"
+              ${anime.malId ? `data-anime-mal="${Number(anime.malId)}"` : ''}
               title="В избранное"
               onclick="toggleFavoriteById(event, '${safeId}')"
               class="w-7 h-7 rounded-full ${isFav ? 'bg-rose-600/95 border-rose-400' : 'bg-black/70 hover:bg-rose-600/85 border-white/18'} border text-white flex items-center justify-center transition-colors cursor-pointer"
@@ -2613,32 +2810,32 @@ function renderCatalogGrid() {
   } else if (state.feedTab === 'mylist' && state.myListSubfilter !== 'all') {
     list = list.filter(a => a.userStatus === state.myListSubfilter);
   }
-  if (state.feedTab === 'mylist' && state.selectedGenreName) {
-    list = list.filter(a => (a.genres || []).includes(state.selectedGenreName));
-  }
-  if (state.feedTab === 'mylist' && state.selectedYear) {
-    if (state.selectedYear === '2020-2021') list = list.filter(a => a.year >= 2020 && a.year <= 2021);
-    else if (state.selectedYear === 'classic') list = list.filter(a => a.year && a.year < 2020);
-    else list = list.filter(a => String(a.year) === String(state.selectedYear));
-  }
-  if (state.selectedStatus === 'completed') {
-    list = list.filter(a => !a.isOngoing);
-  } else if (state.selectedStatus === 'ongoing') {
-    list = list.filter(a => a.isOngoing);
-  }
-  if (state.selectedLength === 'short') {
-    list = list.filter(a => { const e = Number(a.episodes) || 0; return e > 0 && e <= 13; });
-  } else if (state.selectedLength === 'mid') {
-    list = list.filter(a => { const e = Number(a.episodes) || 0; return e >= 14 && e <= 26; });
-  } else if (state.selectedLength === 'long') {
-    list = list.filter(a => (Number(a.episodes) || 0) >= 27);
+  if (state.feedTab !== 'mylist') {
+    if (state.selectedStatus === 'completed') {
+      list = list.filter(a => !a.isOngoing);
+    } else if (state.selectedStatus === 'ongoing') {
+      list = list.filter(a => a.isOngoing);
+    }
+    if (state.selectedLength === 'short') {
+      list = list.filter(a => { const e = Number(a.episodes) || 0; return e > 0 && e <= 13; });
+    } else if (state.selectedLength === 'mid') {
+      list = list.filter(a => { const e = Number(a.episodes) || 0; return e >= 14 && e <= 26; });
+    } else if (state.selectedLength === 'long') {
+      list = list.filter(a => (Number(a.episodes) || 0) >= 27);
+    }
+  } else {
+    // Sort My List newest-added first so newly added anime are always visible immediately at the top!
+    list.sort((a, b) => (Number(b.updatedAt || b.addedAt) || 0) - (Number(a.updatedAt || a.addedAt) || 0));
   }
 
   if (!list.length) {
+    const totalInMyList = Object.keys(state.myList || {}).length;
+    const isSubEmpty = state.feedTab === 'mylist' && totalInMyList > 0 && state.myListSubfilter !== 'all';
     grid.innerHTML = `
-      <div class="col-span-full py-14 px-6 text-center space-y-2 bg-dark-900 rounded-3xl border border-white/10">
-        <div class="text-sm font-bold text-white">${state.feedTab === 'mylist' ? 'Твой список пока пуст' : 'По выбранным фильтрам ничего не найдено'}</div>
-        <p class="text-xs text-zinc-400 max-w-md mx-auto">${state.feedTab === 'mylist' ? 'Нажми «+» на любой карточке в каталоге или выбери статус внутри плеера.' : 'Попробуй сбросить фильтр по жанру или году.'}</p>
+      <div class="col-span-full py-14 px-6 text-center space-y-2.5 bg-dark-900 rounded-3xl border border-white/10">
+        <div class="text-sm font-bold text-white">${state.feedTab === 'mylist' ? (isSubEmpty ? 'В этой вкладке пока пусто' : 'Твой список пока пуст') : 'По выбранным фильтрам ничего не найдено'}</div>
+        <p class="text-xs text-zinc-400 max-w-md mx-auto">${state.feedTab === 'mylist' ? (isSubEmpty ? `Всего в твоём списке ${totalInMyList} тайтл(ов) в других статусах.` : 'Нажми «+ В список» на любой карточке или выбери статус внутри плеера.') : 'Попробуй сбросить фильтр по жанру или году.'}</p>
+        ${isSubEmpty ? `<button type="button" onclick="setMyListSubfilter('all')" class="mt-1 px-4 py-2 rounded-xl bg-brand-600 hover:bg-brand-500 text-white text-xs font-bold cursor-pointer">Показать весь список (${totalInMyList})</button>` : ''}
       </div>
     `;
     return;
@@ -3203,7 +3400,7 @@ async function openAnimePlayer(anime, startEp = null, resumeSec = 0, fromHistory
 
   document.getElementById('modalAnimeTitle').textContent = getAnimeDisplayTitle(anime);
   document.getElementById('modalAnimeDesc').textContent = anime.desc || 'Загрузка описания...';
-  document.getElementById('modalStatusSelect').value = state.myList[anime.id]?.userStatus || '';
+  syncModalStatusSelect();
   document.getElementById('modalTrailerBtn')?.classList.add('hidden');
 
   syncModalFavoriteButton();
@@ -3260,8 +3457,11 @@ async function openAnimePlayer(anime, startEp = null, resumeSec = 0, fromHistory
       if (!yFull || state.currentAnime?.id !== anime.id) return;
       const yNorm = normalizeYaniAnime(yFull);
       if (yNorm) {
-        state.currentAnime = Object.assign({}, state.currentAnime, yNorm);
+        const origId = state.currentAnime.id;
+        state.currentAnime = Object.assign({}, state.currentAnime, yNorm, { id: origId });
         registerAnime(state.currentAnime);
+        syncModalStatusSelect();
+        syncModalFavoriteButton();
       }
       if (yFull.description && !state.currentAnimeFullApi?.description) {
         document.getElementById('modalAnimeDesc').textContent = String(yFull.description).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
@@ -3296,12 +3496,16 @@ async function openAnimePlayer(anime, startEp = null, resumeSec = 0, fromHistory
   state.currentAnimeFullApi = full;
   const enriched = normalizeRelease(full);
   if (enriched) {
+    const origId = state.currentAnime.id;
     state.currentAnime = Object.assign({}, state.currentAnime, enriched, {
+      id: origId,
       yaniId: anime.yaniId || state.currentAnime.yaniId,
       poster: state.currentAnime.poster && state.currentAnime.poster !== POSTER_FALLBACK_SVG ? state.currentAnime.poster : enriched.poster,
       posterFull: state.currentAnime.posterFull || enriched.posterFull
     });
     registerAnime(state.currentAnime);
+    syncModalStatusSelect();
+    syncModalFavoriteButton();
   }
 
   // Sort AniLibria episodes strictly by integer ordinal & drop fractional recap entries (e.g. 12.5)
@@ -6202,18 +6406,10 @@ function selectCalendarDay(dayVal) {
 
 function toggleCalendarQuickBookmark(e, animeId) {
   if (e) e.stopPropagation();
-  const anime = getAnimeById(animeId);
+  const anime = resolveAnimeObjectSafe(animeId);
   if (!anime) return;
-  const cur = state.myList[anime.id]?.userStatus || '';
-  if (!cur) {
-    state.myList[anime.id] = { ...anime, userStatus: 'planned', addedAt: Date.now() };
-    showToast(`Добавлено в «В планах»: ${getAnimeDisplayTitle(anime)}`);
-  } else {
-    delete state.myList[anime.id];
-    showToast('Удалено из списка');
-  }
-  saveUserScopedData();
-  syncMyListBadge();
+  const cur = getAnimeMyListStatus(anime);
+  setAnimeListStatusUnified(anime, cur ? '' : 'planned', { sourceEl: e?.currentTarget });
   renderCalendarPage();
 }
 
@@ -6866,23 +7062,10 @@ function quickAddAiCardToPlans(e, idx) {
   };
   registerAnime(animeObj);
 
-  const exists = Boolean(state.myList[animeObj.id]?.userStatus);
-  if (exists) {
-    delete state.myList[animeObj.id];
-    showToast(`Убрано из списка: ${getAnimeDisplayTitle(animeObj)}`);
-  } else {
-    state.myList[animeObj.id] = { ...animeObj, userStatus: 'planned', addedAt: Date.now() };
-    showToast(`Добавлено в «В планах»: ${getAnimeDisplayTitle(animeObj)}`);
-    if (btn) {
-      triggerElementPulse(btn, 'anim-tactile-pop');
-      spawnLuxuryMicroBurst(btn, 'emerald');
-    }
-  }
-
-  saveUserScopedData();
-  syncMyListBadge();
+  const exists = Boolean(getAnimeMyListStatus(animeObj));
+  setAnimeListStatusUnified(animeObj, exists ? '' : 'planned', { sourceEl: btn });
   if (btn) {
-    const nowIn = Boolean(state.myList[animeObj.id]?.userStatus);
+    const nowIn = Boolean(getAnimeMyListStatus(animeObj));
     btn.className = nowIn
       ? 'px-2.5 py-1 rounded-lg bg-emerald-500/20 border border-emerald-400/50 text-[11px] font-bold text-emerald-200 transition-colors cursor-pointer shrink-0'
       : 'px-2.5 py-1 rounded-lg bg-white/[0.06] hover:bg-brand-600 border border-white/12 text-[11px] font-semibold text-zinc-200 hover:text-white transition-colors cursor-pointer shrink-0';
@@ -7327,8 +7510,8 @@ function toggleCozyAmbience(type) {
 // =========================================================================
 // FAVORITES, COLLECTION, SHOWCASE, HISTORY & NOTES (100% HONEST DATA)
 // =========================================================================
-function isAnimeFavorite(id) {
-  return Boolean(state.favorites && state.favorites[id]);
+function isAnimeFavorite(animeOrId) {
+  return Boolean(findCollectionEntryKey(state.favorites, animeOrId));
 }
 
 function syncFavoritesCountBadge() {
@@ -7338,37 +7521,41 @@ function syncFavoritesCountBadge() {
 
 function toggleFavoriteById(e, id) {
   if (e) e.stopPropagation();
-  const anime = getAnimeById(id);
-  if (anime) toggleFavoriteAnime(null, anime);
+  const anime = resolveAnimeObjectSafe(id);
+  if (anime) toggleFavoriteAnime(e, anime);
 }
 
 function toggleFavoriteAnime(e, anime) {
   if (e) e.stopPropagation();
-  if (!anime || !anime.id) return;
-  registerAnime(anime);
-  if (isAnimeFavorite(anime.id)) {
-    delete state.favorites[anime.id];
-    showToast(`Убрано из Избранного: ${getAnimeDisplayTitle(anime)}`);
+  const resolved = resolveAnimeObjectSafe(anime);
+  if (!resolved || !resolved.id) return;
+
+  const existingKeys = findAllCollectionEntryKeys(state.favorites, resolved);
+  const wasFav = existingKeys.length > 0;
+  existingKeys.forEach(k => { delete state.favorites[k]; });
+
+  if (wasFav) {
+    showToast(`Убрано из Избранного: ${getAnimeDisplayTitle(resolved)}`);
   } else {
-    state.favorites[anime.id] = { ...anime, favAddedAt: Date.now() };
-    showToast(`Добавлено в Избранное: ${getAnimeDisplayTitle(anime)}`);
+    const compact = compactAnimeRecordForStorage(resolved);
+    compact.favAddedAt = Date.now();
+    state.favorites[resolved.id] = compact;
+    showToast(`Добавлено в Избранное: ${getAnimeDisplayTitle(resolved)}`);
   }
   saveUserScopedData();
   syncFavoritesCountBadge();
 
-  const nowFav = isAnimeFavorite(anime.id);
-  document.querySelectorAll(`[data-fav-btn="${CSS.escape(anime.id)}"]`).forEach(btn => {
-    btn.innerHTML = nowFav ? HEART_SVG_FILLED : HEART_SVG_OUTLINE;
-    btn.classList.toggle('bg-rose-600/95', nowFav);
-    btn.classList.toggle('border-rose-400', nowFav);
-    triggerElementPulse(btn, 'anim-tactile-pop');
-    if (nowFav && btn.offsetParent !== null) spawnLuxuryMicroBurst(btn, 'crimson');
-  });
+  const nowFav = !wasFav;
+  syncAllVisibleListAndFavControls(resolved);
+  if (e?.currentTarget) {
+    triggerElementPulse(e.currentTarget, 'anim-tactile-pop');
+    if (nowFav) spawnLuxuryMicroBurst(e.currentTarget, 'crimson');
+  }
 
   syncModalFavoriteButton();
   if (nowFav) {
     const mBtn = document.getElementById('modalFavoriteBtn');
-    if (mBtn && mBtn.offsetParent !== null) {
+    if (mBtn && mBtn.offsetParent !== null && mBtn !== e?.currentTarget) {
       triggerElementPulse(mBtn, 'anim-tactile-pop');
       spawnLuxuryMicroBurst(mBtn, 'crimson');
     }
@@ -7381,7 +7568,7 @@ function syncModalFavoriteButton() {
   const icon = document.getElementById('modalFavoriteIcon');
   const txt = document.getElementById('modalFavoriteText');
   if (!btn || !state.currentAnime) return;
-  const fav = isAnimeFavorite(state.currentAnime.id);
+  const fav = isAnimeFavorite(state.currentAnime);
   if (icon) icon.innerHTML = fav ? HEART_SVG_FILLED : HEART_SVG_OUTLINE;
   if (txt) txt.textContent = fav ? 'В избранном' : 'В избранное';
   btn.className = fav
@@ -7396,18 +7583,15 @@ function toggleModalFavorite() {
 function setAnimeUserStatus(status) {
   if (!state.currentAnime) return;
   const title = getAnimeDisplayTitle(state.currentAnime);
-  if (!status) {
-    delete state.myList[state.currentAnime.id];
-    showToast('Удалено из списка');
-  } else {
-    state.myList[state.currentAnime.id] = { ...state.currentAnime, userStatus: status, addedAt: Date.now() };
-    showToast(status === 'completed' ? 'Добавлено в коллекцию просмотренных!' : 'Статус в списке обновлён');
-    broadcastSquadEvent(status === 'completed' ? `добавил в коллекцию «${title}»` : `изменил статус «${title}»`);
+  const res = setAnimeListStatusUnified(state.currentAnime, status, {
+    sourceEl: document.getElementById('modalStatusSelect'),
+    customToast: !status
+      ? `Удалено из списка: ${title}`
+      : (status === 'completed' ? `Добавлено в «Просмотрено»: ${title}` : (status === 'watching' ? `В «Смотрю»: ${title}` : `Добавлено в «В планах»: ${title}`))
+  });
+  if (res) {
+    broadcastSquadEvent(res === 'completed' ? `добавил в коллекцию «${title}»` : `изменил статус «${title}»`);
   }
-  saveUserScopedData();
-  syncMyListBadge();
-  syncHeroBookmarkButton();
-  renderCatalogGrid();
 }
 
 function syncMyListBadge() {
