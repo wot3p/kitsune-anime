@@ -4936,8 +4936,8 @@ window.addEventListener('keydown', (e) => {
 
   if (e.code === 'Space') {
     e.preventDefault();
-    if (video.paused) { video.play().catch(() => {}); triggerPlayerHud('Воспроизведение'); }
-    else { video.pause(); triggerPlayerHud('Пауза'); }
+    if (video.paused) { video.play().catch(() => {}); }
+    else { video.pause(); }
   } else if (e.code === 'ArrowRight') {
     e.preventDefault();
     video.currentTime = Math.min(video.duration || 9999, video.currentTime + step);

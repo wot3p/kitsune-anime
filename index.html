@@ -58,7 +58,7 @@
     };
   </script>
 
-  <link rel="stylesheet" href="css/styles.css?v=2026.42" />
+  <link rel="stylesheet" href="css/styles.css?v=2026.44" />
 </head>
 <body data-season-theme="winter_obsidian" data-ui-morph="winter_obsidian" class="min-h-screen flex flex-col font-sans selection:bg-brand-500 selection:text-white anim-60fps pb-20 lg:pb-0">
 
@@ -2299,6 +2299,8 @@
       <!-- Видео-контейнер -->
       <div
         id="playerVideoContainer"
+        onclick="handleCustomVideoSurfaceClick(event)"
+        ondblclick="handleCustomVideoDoubleClick(event)"
         onmousemove="revealFullscreenOverlay()"
         ontouchstart="revealFullscreenOverlay()"
         class="cinema-stage-viewport relative aspect-video bg-black group select-none overflow-hidden"
@@ -2307,8 +2309,6 @@
           id="animeVideoElement"
           playsinline
           crossorigin="anonymous"
-          onclick="handleCustomVideoSurfaceClick(event)"
-          ondblclick="handleCustomVideoDoubleClick(event)"
           ontimeupdate="handlePlayerTimeUpdate(); syncCustomHudProgress();"
           onprogress="syncCustomHudBuffered()"
           onplay="syncCustomHudPlayState()"
@@ -2714,9 +2714,9 @@
           </div>
         </div>
 
-        <!-- Центральный HUD -->
-        <div id="playerHudFeedback" class="hidden pointer-events-none absolute inset-0 flex items-center justify-center z-30">
-          <div id="playerHudText" class="px-5 py-2.5 rounded-full bg-[#0c0e16]/92 border border-white/18 text-white font-display font-bold text-sm sm:text-base shadow-[0_18px_46px_rgba(0,0,0,0.85)]"></div>
+        <!-- Верхне-центральный HUD (не перекрывает центральную кнопку Play на паузе) -->
+        <div id="playerHudFeedback" class="hidden pointer-events-none absolute inset-0 flex items-start justify-center pt-14 sm:pt-16 z-30">
+          <div id="playerHudText" class="px-4 py-2 rounded-full bg-[#0c0e16]/92 border border-white/18 text-white font-display font-bold text-xs sm:text-sm shadow-[0_18px_46px_rgba(0,0,0,0.85)]"></div>
         </div>
 
         <!-- Плавающие реакции Watch Party поверх видео (не мешают просмотру) -->
@@ -3534,8 +3534,8 @@
   </svg>
 
   <script src="js/themes.js?v=2026.40"></script>
-  <script src="js/app.js?v=2026.40"></script>
-  <script src="js/cinema-pro.js?v=2026.42"></script>
+  <script src="js/app.js?v=2026.43"></script>
+  <script src="js/cinema-pro.js?v=2026.44"></script>
   <script src="js/upscaler.js?v=2026.41"></script>
   <script src="js/player-pro.js?v=2026.40"></script>
 </body>

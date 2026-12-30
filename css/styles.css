@@ -3728,7 +3728,7 @@ body.hero-halo-ready:not(.player-open) #heroAmbientHalo {
 }
 .upscaler-compare-knob {
   position: absolute;
-  top: 50%;
+  top: 28%;
   left: 50%;
   transform: translate(-50%, -50%);
   width: 38px;
@@ -3758,7 +3758,8 @@ body.hero-halo-ready:not(.player-open) #heroAmbientHalo {
   top: 50%;
   left: 50%;
   transform: translate(-50%, -50%) scale(1);
-  z-index: 16;
+  z-index: 24;
+  pointer-events: auto;
   width: 68px;
   height: 68px;
   border-radius: 9999px;
@@ -3779,6 +3780,9 @@ body.hero-halo-ready:not(.player-open) #heroAmbientHalo {
 }
 .cinema-center-play:active {
   transform: translate(-50%, -50%) scale(0.95);
+}
+.cinema-center-play svg {
+  pointer-events: none;
 }
 .cinema-center-play.hidden {
   display: none !important;

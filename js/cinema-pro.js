@@ -455,10 +455,8 @@ function toggleCustomVideoPlay() {
   if (!video || !isNativeVideoVoiceSource()) return;
   if (video.paused) {
     video.play().catch(() => {});
-    triggerPlayerHud('Воспроизведение');
   } else {
     video.pause();
-    triggerPlayerHud('Пауза');
   }
 }
 
@@ -476,8 +474,9 @@ function seekCustomVideoBy(deltaSec) {
 function handleCustomVideoSurfaceClick(e) {
   const video = document.getElementById('animeVideoElement');
   if (!video || !isNativeVideoVoiceSource()) return;
-  const hud = document.getElementById('customVideoControls');
-  if (hud && hud.contains(e.target)) return;
+  if (e && e.target && e.target.closest('button, a, input, select, #customVideoControls, #fullscreenEpisodeBar, #upscalerPopover, #cinemaSettingsPopover, #sleepTimerMenu, #skipOpeningOverlayBox, #nextEpCinemaCard, #upscalerCompareLine, #playerErrorOverlay, #externalDubIframe')) {
+    return;
+  }
   revealFullscreenOverlay();
   revealCustomHudControls();
   toggleCustomVideoPlay();
@@ -486,6 +485,9 @@ function handleCustomVideoSurfaceClick(e) {
 function handleCustomVideoDoubleClick(e) {
   const video = document.getElementById('animeVideoElement');
   if (!video || !isNativeVideoVoiceSource()) return;
+  if (e && e.target && e.target.closest('button, a, input, select, #customVideoControls, #fullscreenEpisodeBar, #upscalerPopover, #cinemaSettingsPopover, #sleepTimerMenu, #skipOpeningOverlayBox, #nextEpCinemaCard, #upscalerCompareLine, #playerErrorOverlay, #externalDubIframe')) {
+    return;
+  }
   const rect = video.getBoundingClientRect();
   const relX = (e.clientX - rect.left) / (rect.width || 1);
   if (relX < 0.34) {
