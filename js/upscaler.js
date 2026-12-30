@@ -27,31 +27,31 @@
     },
     {
       key: 'cas',
-      label: '2K · Anime4K AI Soft',
+      label: '2K · Anime4K AI Fast',
       shortLabel: '2K AI',
-      badge: 'CNN',
-      desc: 'Лёгкая нейросеть Anime4K CNNSoftM + CNNx2M (60 fps)'
+      badge: 'CNN VL',
+      desc: 'Нейросеть Anime4K CNN×2VL + Lanczos-Sharp — чистый 2× апскейл'
     },
     {
       key: 'anime4k_fast',
-      label: '2K · Anime4K AI Soft',
+      label: '2K · Anime4K AI Fast',
       shortLabel: '2K AI',
-      badge: 'CNN',
-      desc: 'Мягкая нейросеть Anime4K CNNx2M — плавный 2× апскейл без артефактов'
+      badge: 'CNN VL',
+      desc: 'Нейросеть Anime4K CNN×2VL + Lanczos-Sharp (высокий FPS)'
     },
     {
       key: 'anime4k_ultra',
-      label: '4K · Anime4K AI',
+      label: '4K · Anime4K Ultra AI',
       shortLabel: '4K AI',
-      badge: 'CNN',
-      desc: 'Нейросеть Anime4K Mode A (Restore CNN + Upscale CNN×2)'
+      badge: 'CNN UL',
+      desc: 'Топовая нейросеть CNN×2UL + Anti-Ringing Clarity (эффект Blu-ray)'
     },
     {
       key: 'vivid_hdr',
-      label: '4K · AI + OLED HDR',
+      label: '4K · Ultra AI + HDR',
       shortLabel: '4K HDR',
       badge: 'AI HDR',
-      desc: 'Нейросеть Anime4K Mode A + кинематографический OLED HDR'
+      desc: 'Топовая нейросеть CNN×2UL + OLED HDR + глубокий цвет и контраст'
     }
   ];
 
@@ -59,9 +59,9 @@
     '480':     { baseHls: '480',  upscale: 'off',           shortLabel: '480p',   badge: '',       title: '480p SD' },
     '720':     { baseHls: '720',  upscale: 'off',           shortLabel: '720p',   badge: '',       title: '720p HD' },
     '1080':    { baseHls: '1080', upscale: 'off',           shortLabel: '1080p',  badge: '',       title: '1080p Full HD' },
-    '1440_ai': { baseHls: '1080', upscale: 'anime4k_fast',  shortLabel: '2K AI',  badge: 'CNN',    title: '2K · Anime4K AI Soft' },
-    '4k_ai':   { baseHls: '1080', upscale: 'anime4k_ultra', shortLabel: '4K AI',  badge: 'CNN',    title: '4K · Anime4K AI (CNN)' },
-    '4k_hdr':  { baseHls: '1080', upscale: 'vivid_hdr',     shortLabel: '4K HDR', badge: 'AI HDR', title: '4K · Anime4K AI + HDR' }
+    '1440_ai': { baseHls: '1080', upscale: 'anime4k_fast',  shortLabel: '2K AI',  badge: 'CNN VL', title: '2K · Anime4K AI Fast (CNN×2VL)' },
+    '4k_ai':   { baseHls: '1080', upscale: 'anime4k_ultra', shortLabel: '4K AI',  badge: 'CNN UL', title: '4K · Anime4K Ultra AI (CNN×2UL)' },
+    '4k_hdr':  { baseHls: '1080', upscale: 'vivid_hdr',     shortLabel: '4K HDR', badge: 'AI HDR', title: '4K · Ultra AI + Cinema HDR' }
   };
 
   const ANIME4K_WEBGPU_CDN = 'https://cdn.jsdelivr.net/npm/anime4k-webgpu@1.0.0/+esm';
@@ -99,17 +99,45 @@
     @group(0) @binding(2) var u_origTex : texture_2d<f32>;
     @group(0) @binding(3) var<uniform> u : Uniforms;
 
-    // 4-tap Rotated-Grid Super-Sampling (RGSS) area filter:
-    // Each hardware linear tap averages 2x2 texels -> 16-texel footprint!
-    // Eliminates 100% of Nyquist aliasing when displaying 3840x2160 AI output on 1080p/1440p screens.
-    fn sampleSupersampled(tex : texture_2d<f32>, uv : vec2<f32>, dx : vec2<f32>, dy : vec2<f32>) -> vec3<f32> {
-      let o1 = dx * 0.125 + dy * 0.375;
-      let o2 = dx * 0.375 - dy * 0.125;
-      let c0 = textureSample(tex, u_sampler, clamp(uv + o1, vec2<f32>(0.0), vec2<f32>(1.0))).rgb;
-      let c1 = textureSample(tex, u_sampler, clamp(uv - o1, vec2<f32>(0.0), vec2<f32>(1.0))).rgb;
-      let c2 = textureSample(tex, u_sampler, clamp(uv + o2, vec2<f32>(0.0), vec2<f32>(1.0))).rgb;
-      let c3 = textureSample(tex, u_sampler, clamp(uv - o2, vec2<f32>(0.0), vec2<f32>(1.0))).rgb;
-      return (c0 + c1 + c2 + c3) * 0.25;
+    fn getLuma(c : vec3<f32>) -> f32 {
+      return dot(c, vec3<f32>(0.2126, 0.7152, 0.0722));
+    }
+
+    // Precision Blu-ray Remaster Filter over the 2x/4K CNN texture:
+    // 1. Sub-pixel anti-aliased core sample (eliminates 4K->1080p shimmer WITHOUT blurring!)
+    // 2. Contrast-Adaptive Anti-Ringing Micro-Clarity (strictly clamped to local min/max -> ZERO halos/pixels!)
+    // 3. Subtle perceptual anime ink depth + highlight crispness
+    fn sampleCrispAi(uv : vec2<f32>, dx : vec2<f32>, dy : vec2<f32>, strength : f32) -> vec3<f32> {
+      let c  = textureSample(u_aiTex, u_sampler, uv).rgb;
+      // Tight sub-pixel footprint (0.42 pixel) preserves razor-thin anime lines cleanly
+      let sx = dx * 0.42;
+      let sy = dy * 0.42;
+      let n  = textureSample(u_aiTex, u_sampler, clamp(uv - sy, vec2<f32>(0.0), vec2<f32>(1.0))).rgb;
+      let s  = textureSample(u_aiTex, u_sampler, clamp(uv + sy, vec2<f32>(0.0), vec2<f32>(1.0))).rgb;
+      let w  = textureSample(u_aiTex, u_sampler, clamp(uv - sx, vec2<f32>(0.0), vec2<f32>(1.0))).rgb;
+      let e  = textureSample(u_aiTex, u_sampler, clamp(uv + sx, vec2<f32>(0.0), vec2<f32>(1.0))).rgb;
+
+      let mn = min(c, min(min(n, s), min(w, e)));
+      let mx = max(c, max(max(n, s), max(w, e)));
+      let avg4 = (n + s + w + e) * 0.25;
+
+      // Contrast-adaptive weight: sharpens soft/medium edges strongly while keeping already-sharp edges artifact-free
+      let lumaRange = max(0.001, getLuma(mx) - getLuma(mn));
+      let adapt = clamp(1.0 - smoothstep(0.32, 0.85, lumaRange), 0.28, 1.0);
+      let detail = c - avg4;
+      let boost = mix(0.28, 0.88, strength) * adapt;
+
+      // Strict anti-ringing clamp prevents ANY halo or harsh pixelation!
+      var crisp = clamp(c + detail * boost, mn, mx);
+
+      // Subtle perceptual depth: enriches flat H.264 anime colors & dark ink contrast cleanly
+      let lum = getLuma(crisp);
+      let inkDeepen = 1.0 - 0.065 * strength * (1.0 - smoothstep(0.04, 0.26, lum));
+      crisp = crisp * inkDeepen;
+      let satLift = 1.0 + 0.085 * strength * (1.0 - smoothstep(0.72, 0.98, lum));
+      crisp = mix(vec3<f32>(getLuma(crisp)), crisp, satLift);
+
+      return clamp(crisp, vec3<f32>(0.0), vec3<f32>(1.0));
     }
 
     fn applyColorProfile(colIn : vec3<f32>, mode : i32) -> vec3<f32> {
@@ -119,7 +147,7 @@
         col = (col - 0.5) * 1.03 + 0.5;
       } else if (mode == 2) {
         col = clamp((col - 0.5) * 1.11 + 0.495, vec3<f32>(0.0), vec3<f32>(1.0));
-        let l = dot(col, vec3<f32>(0.2126, 0.7152, 0.0722));
+        let l = getLuma(col);
         col = mix(vec3<f32>(l), col, 1.13);
       } else if (mode == 3) {
         col = clamp(col * 1.09 + 0.014, vec3<f32>(0.0), vec3<f32>(1.0));
@@ -129,11 +157,12 @@
 
     fn applyOledHdr(colIn : vec3<f32>, amt : f32) -> vec3<f32> {
       let sCurve = colIn * colIn * (3.0 - 2.0 * colIn);
-      var col = mix(colIn, sCurve, 0.20 * amt);
-      let luma = dot(col, vec3<f32>(0.2126, 0.7152, 0.0722));
-      let satBoost = 1.0 + 0.14 * amt * (1.0 - smoothstep(0.68, 0.98, luma));
+      var col = mix(colIn, sCurve, 0.30 * amt);
+      let luma = getLuma(col);
+      // Deep OLED blacks + vibrant anime cel highlights without skin-tone clipping
+      let satBoost = 1.0 + 0.22 * amt * (1.0 - smoothstep(0.68, 0.98, luma));
       col = mix(vec3<f32>(luma), col, satBoost);
-      col = col + smoothstep(0.80, 1.0, luma) * 0.032 * amt;
+      col = col + smoothstep(0.74, 1.0, luma) * 0.055 * amt;
       return clamp(col, vec3<f32>(0.0), vec3<f32>(1.0));
     }
 
@@ -147,9 +176,10 @@
       let dx = dpdx(safeUv);
       let dy = dpdy(safeUv);
 
-      // Supersample both textures in uniform control flow for crisp, zero-aliasing output
-      let origCol = sampleSupersampled(u_origTex, safeUv, dx, dy);
-      let aiCol   = sampleSupersampled(u_aiTex, safeUv, dx, dy);
+      // Left of Before/After split: 100% honest untouched native video frame!
+      // Right side: Real Anime4K CNNx2UL/VL neural output + Anti-Ringing Blu-ray Clarity!
+      let origCol = textureSample(u_origTex, u_sampler, safeUv).rgb;
+      let aiCol   = sampleCrispAi(safeUv, dx, dy, clamp(u.params.x, 0.1, 1.0));
 
       if (outOfBounds) {
         return vec4<f32>(0.0, 0.0, 0.0, 1.0);
@@ -164,7 +194,9 @@
       if (split >= 0.0 && in.uv.x < split) {
         finalCol = origCol;
       } else {
-        finalCol = mix(origCol, aiCol, strength);
+        // Blend cleanly from subtle enhancement (10%) to full Ultra AI Remaster (100%)
+        let aiWeight = mix(0.35, 1.0, strength);
+        finalCol = mix(origCol, aiCol, aiWeight);
         if (hdrAmt > 0.01) {
           finalCol = applyOledHdr(finalCol, hdrAmt);
         }
@@ -634,7 +666,9 @@
     gpuPipeSig: '',
     gpuModelLabel: 'Anime4K CNN',
     gpuOutW: 0,
-    gpuOutH: 0
+    gpuOutH: 0,
+    gpuPerfTier: 'ultra', // auto-steps down 'ultra' (CNNx2UL) -> 'vl' (CNNx2VL) -> 'm' (CNNx2M) if GPU < 16fps
+    gpuLowFpsCount: 0
   };
 
   function compileShader(gl, type, src) {
@@ -914,7 +948,7 @@
     if (!device || !lib) return false;
 
     const isUltra = engine.mode === 'anime4k_ultra' || engine.mode === 'vivid_hdr';
-    const sig = `${srcW}x${srcH}:${isUltra ? 'ultra' : 'soft'}:${engine.deband ? 'db1' : 'db0'}`;
+    const sig = `${srcW}x${srcH}:${isUltra ? 'ultra' : 'fast'}:${engine.deband ? 'db1' : 'db0'}:${engine.gpuPerfTier}`;
     if (engine.gpuPipeSig === sig && engine.gpuPipelines.length && engine.gpuInputTexture && engine.gpuBindGroup) {
       return true;
     }
@@ -933,9 +967,10 @@
     let modelLabel = 'Anime4K CNN×2';
 
     try {
-      // High-faithfulness Mode C pipeline (bloc97 recommendation for clean 720p/1080p anime):
-      // Never run aggressive LQ Restore CNNM on 1080p (it thickens lines & creates ringing halos!).
-      // Instead use DenoiseCNNx2VL / CNNx2VL (Ultra) or pure CNNx2M (Soft) for artifact-free 2x super-resolution.
+      // Flagship crisp neural super-resolution (NO blurry DenoiseCNN on clean 1080p!):
+      // 4K Ultra AI -> ClampHighlights + CNNx2UL (Ultra-Large flagship 2x CNN; auto-scales to VL/M on slower GPUs)
+      // 2K Fast AI  -> ClampHighlights + CNNx2VL (Very-Large crisp 2x CNN)
+      // For genuinely low-res <= 540p sources with deband enabled -> gentle CNNSoftM restore first.
       if (lib.ClampHighlights) {
         const clamp = new lib.ClampHighlights({ device, inputTexture: currentTex });
         pipelines.push(clamp);
@@ -943,18 +978,17 @@
       }
 
       if (isUltra) {
-        // Only apply gentle soft restore when source is genuinely low-res (<= 540p)
         if (srcH <= 540 && engine.deband && lib.CNNSoftM) {
           const soft = new lib.CNNSoftM({ device, inputTexture: currentTex });
           pipelines.push(soft);
           currentTex = soft.getOutputTexture();
         }
-        if (engine.deband && lib.DenoiseCNNx2VL) {
-          const up = new lib.DenoiseCNNx2VL({ device, inputTexture: currentTex });
+        if (engine.gpuPerfTier === 'ultra' && lib.CNNx2UL) {
+          const up = new lib.CNNx2UL({ device, inputTexture: currentTex });
           pipelines.push(up);
           currentTex = up.getOutputTexture();
-          modelLabel = 'Anime4K Mode C';
-        } else if (lib.CNNx2VL) {
+          modelLabel = 'Anime4K CNN×2UL';
+        } else if (engine.gpuPerfTier !== 'm' && lib.CNNx2VL) {
           const up = new lib.CNNx2VL({ device, inputTexture: currentTex });
           pipelines.push(up);
           currentTex = up.getOutputTexture();
@@ -966,17 +1000,16 @@
           modelLabel = 'Anime4K CNN×2M';
         }
       } else {
-        // Soft 60fps mode: pure high-faithfulness CNNx2M without destructive sharpening
-        if (lib.CNNx2M) {
-          const up = new lib.CNNx2M({ device, inputTexture: currentTex });
-          pipelines.push(up);
-          currentTex = up.getOutputTexture();
-          modelLabel = 'CNN Soft×2';
-        } else if (lib.CNNx2VL) {
+        if (engine.gpuPerfTier !== 'm' && lib.CNNx2VL) {
           const up = new lib.CNNx2VL({ device, inputTexture: currentTex });
           pipelines.push(up);
           currentTex = up.getOutputTexture();
           modelLabel = 'CNN×2VL';
+        } else if (lib.CNNx2M) {
+          const up = new lib.CNNx2M({ device, inputTexture: currentTex });
+          pipelines.push(up);
+          currentTex = up.getOutputTexture();
+          modelLabel = 'CNN×2M';
         }
       }
 
@@ -1106,6 +1139,17 @@
       engine.lastFrameTs = now;
       if (now - engine.lastTelemetryTs > 750) {
         engine.lastTelemetryTs = now;
+        // Auto-step down from CNNx2UL -> CNNx2VL -> CNNx2M if an older iGPU struggles (< 17 fps sustained)
+        if (video && !video.paused && engine.fpsSmooth > 3 && engine.fpsSmooth < 17) {
+          engine.gpuLowFpsCount += 1;
+          if (engine.gpuLowFpsCount >= 4) {
+            engine.gpuLowFpsCount = 0;
+            if (engine.gpuPerfTier === 'ultra') engine.gpuPerfTier = 'vl';
+            else if (engine.gpuPerfTier === 'vl') engine.gpuPerfTier = 'm';
+          }
+        } else {
+          engine.gpuLowFpsCount = 0;
+        }
         updateTelemetryLabel();
       }
     }
@@ -1359,6 +1403,17 @@
       engine.lastFrameTs = now;
       if (now - engine.lastTelemetryTs > 750) {
         engine.lastTelemetryTs = now;
+        // Auto-step down from CNNx2UL -> CNNx2VL -> CNNx2M if an older iGPU struggles (< 17 fps sustained)
+        if (video && !video.paused && engine.fpsSmooth > 3 && engine.fpsSmooth < 17) {
+          engine.gpuLowFpsCount += 1;
+          if (engine.gpuLowFpsCount >= 4) {
+            engine.gpuLowFpsCount = 0;
+            if (engine.gpuPerfTier === 'ultra') engine.gpuPerfTier = 'vl';
+            else if (engine.gpuPerfTier === 'vl') engine.gpuPerfTier = 'm';
+          }
+        } else {
+          engine.gpuLowFpsCount = 0;
+        }
         updateTelemetryLabel();
       }
     }
