@@ -4248,41 +4248,87 @@ body.hero-halo-ready:not(.player-open) #heroAmbientHalo {
   transform: rotate(180deg);
 }
 
-/* Luxury Tactile Logo Press, Specular Sheen, Header Light Filament & Subtle Kitsunebi Aura (v2026.40) */
-@keyframes kitsuneLuxuryPress {
-  0% { transform: scale(1); }
-  28% { transform: scale(0.90); }
-  66% { transform: scale(1.045); }
-  100% { transform: scale(1); }
+/* Living Animated Kitsune Fox Kamon Logo (ear twitch, sly crimson blink, gentle tail sway — pure 60fps CSS) */
+.kitsune-living-fox {
+  overflow: visible;
+  filter: drop-shadow(0 1px 4px rgba(0, 0, 0, 0.55));
 }
-@keyframes kitsuneLuxuryAwaken {
-  0% { transform: scale(1); box-shadow: inset 0 1px 0 rgba(255,255,255,0.22), 0 0 0 0 rgba(226,232,240,0.75); }
-  38% { transform: scale(1.08); box-shadow: inset 0 1px 0 rgba(255,255,255,0.45), 0 0 26px 4px rgba(244,63,94,0.65), 0 0 14px rgba(226,232,240,0.55); }
-  100% { transform: scale(1); box-shadow: inset 0 1px 0 rgba(255,255,255,0.16), 0 6px 18px -6px rgba(244,63,94,0.35); }
+.kitsune-living-fox .fox-kamon-ear-front {
+  transform-origin: 43px 24px;
+  animation: kitsuneFoxEarTwitch 7.5s cubic-bezier(0.22, 1, 0.36, 1) infinite;
 }
-.logo-luxury-press {
-  animation: kitsuneLuxuryPress 0.42s cubic-bezier(0.22, 1, 0.36, 1);
+.kitsune-living-fox .fox-kamon-ear-back {
+  transform-origin: 35px 23.5px;
+  animation: kitsuneFoxEarBackTwitch 7.5s cubic-bezier(0.22, 1, 0.36, 1) infinite;
 }
-.logo-luxury-awaken {
-  animation: kitsuneLuxuryAwaken 0.72s cubic-bezier(0.22, 1, 0.36, 1);
+.kitsune-living-fox .fox-kamon-eye {
+  transform-origin: 35.6px 29.6px;
+  filter: drop-shadow(0 0 4px rgba(244, 63, 94, 0.72));
+  animation: kitsuneFoxBlink 7.5s ease-in-out infinite;
 }
-.header-logo-sheen {
-  position: absolute;
-  inset: -40%;
-  background: linear-gradient(115deg, transparent 34%, rgba(255, 255, 255, 0.65) 50%, transparent 66%);
-  transform: translate3d(-130%, 0, 0);
-  opacity: 0;
-}
-@keyframes kitsuneEmblemSheen {
-  0% { transform: translate3d(-130%, 0, 0); opacity: 0; }
-  20% { opacity: 0.95; }
-  100% { transform: translate3d(135%, 0, 0); opacity: 0; }
-}
-.header-logo-sheen.is-sweeping {
-  animation: kitsuneEmblemSheen 0.56s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+.kitsune-living-fox .fox-kamon-tail {
+  transform-origin: 38px 46px;
+  animation: kitsuneFoxTailSway 7.5s cubic-bezier(0.22, 1, 0.36, 1) infinite;
 }
 
-/* Bespoke Per-Letter SVG Wordmark KITSUNE + staggered wave shimmer on click */
+@keyframes kitsuneFoxEarTwitch {
+  0%, 66%, 82%, 100% { transform: rotate(0deg); }
+  69% { transform: rotate(-11deg); }
+  72% { transform: rotate(3.5deg); }
+  75% { transform: rotate(-6.5deg); }
+  78.5% { transform: rotate(1.5deg); }
+}
+@keyframes kitsuneFoxEarBackTwitch {
+  0%, 67%, 81%, 100% { transform: rotate(0deg); }
+  70.5% { transform: rotate(-6deg); }
+  74% { transform: rotate(2deg); }
+  77% { transform: rotate(-3deg); }
+}
+@keyframes kitsuneFoxBlink {
+  0%, 62%, 71%, 100% { transform: scaleY(1); filter: drop-shadow(0 0 4px rgba(244, 63, 94, 0.72)); }
+  65% { transform: scaleY(0.08); filter: drop-shadow(0 0 2px rgba(244, 63, 94, 0.45)); }
+  68% { transform: scaleY(1.06); filter: drop-shadow(0 0 9px rgba(251, 113, 133, 0.98)); }
+}
+@keyframes kitsuneFoxTailSway {
+  0%, 64%, 86%, 100% { transform: rotate(0deg); }
+  71% { transform: rotate(-5.5deg); }
+  78% { transform: rotate(2.8deg); }
+}
+
+/* Instant playful reaction when hovering the brand logo */
+#headerBrandLink:hover .kitsune-living-fox .fox-kamon-ear-front {
+  animation: kitsuneFoxHoverEar 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+}
+#headerBrandLink:hover .kitsune-living-fox .fox-kamon-eye {
+  animation: kitsuneFoxHoverBlink 0.48s ease-in-out;
+  filter: drop-shadow(0 0 10px rgba(251, 113, 133, 0.98));
+}
+#headerBrandLink:hover .kitsune-living-fox .fox-kamon-tail {
+  animation: kitsuneFoxHoverTail 0.65s cubic-bezier(0.22, 1, 0.36, 1);
+}
+@keyframes kitsuneFoxHoverEar {
+  0%, 100% { transform: rotate(0deg); }
+  30% { transform: rotate(-12deg); }
+  62% { transform: rotate(4deg); }
+}
+@keyframes kitsuneFoxHoverBlink {
+  0%, 100% { transform: scaleY(1); }
+  42% { transform: scaleY(0.1); }
+  74% { transform: scaleY(1.08); }
+}
+@keyframes kitsuneFoxHoverTail {
+  0%, 100% { transform: rotate(0deg); }
+  40% { transform: rotate(-6deg); }
+  75% { transform: rotate(2.5deg); }
+}
+
+/* Pause idle logo animation during video playback or hidden tab */
+body.player-open .kitsune-living-fox *,
+body.tab-hidden .kitsune-living-fox * {
+  animation-play-state: paused !important;
+}
+
+/* Bespoke Per-Letter SVG Wordmark KITSUNE */
 .kitsune-custom-wordmark {
   overflow: visible;
   filter: drop-shadow(0 1px 10px rgba(0, 0, 0, 0.55));
@@ -4291,178 +4337,17 @@ body.hero-halo-ready:not(.player-open) #heroAmbientHalo {
 #headerBrandLink:hover .kitsune-custom-wordmark {
   filter: drop-shadow(0 0 12px rgba(226, 232, 240, 0.28));
 }
-.kitsune-custom-wordmark .k-glyph {
-  transform-box: fill-box;
-  transform-origin: center bottom;
-  transition: transform 0.26s cubic-bezier(0.22, 1, 0.36, 1), filter 0.24s ease;
-}
 .kitsune-custom-wordmark .k-glyph-eye {
   filter: drop-shadow(0 0 5px rgba(244, 63, 94, 0.72));
+  animation: kitsuneWordmarkEyeGlow 7.5s ease-in-out infinite;
   transition: filter 0.24s ease;
+}
+@keyframes kitsuneWordmarkEyeGlow {
+  0%, 64%, 74%, 100% { filter: drop-shadow(0 0 5px rgba(244, 63, 94, 0.72)); }
+  68% { filter: drop-shadow(0 0 11px rgba(251, 113, 133, 0.98)); }
 }
 #headerBrandLink:hover .kitsune-custom-wordmark .k-glyph-eye {
   filter: drop-shadow(0 0 10px rgba(251, 113, 133, 0.95));
-}
-@keyframes kitsuneGlyphWave {
-  0% { transform: translateY(0); filter: brightness(1); }
-  38% { transform: translateY(-2.4px); filter: brightness(1.38) drop-shadow(0 0 10px rgba(226, 232, 240, 0.55)); }
-  100% { transform: translateY(0); filter: brightness(1); }
-}
-.kitsune-custom-wordmark.is-waving .k-glyph {
-  animation: kitsuneGlyphWave 0.48s cubic-bezier(0.22, 1, 0.36, 1) calc(var(--gi, 0) * 34ms) both;
-}
-
-/* Specular silver glint sweeping across fallback text wordmark */
-@keyframes kitsuneWordmarkGlint {
-  0% { background-position: 140% 0; }
-  100% { background-position: -60% 0; }
-}
-.header-brand-wordmark.is-glinting {
-  background: linear-gradient(108deg, #ffffff 30%, #e2e8f0 44%, #ffffff 50%, #fda4af 54%, #ffffff 68%);
-  background-size: 240% 100%;
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent !important;
-  animation: kitsuneWordmarkGlint 0.62s cubic-bezier(0.22, 1, 0.36, 1) forwards;
-}
-.header-brand-slash {
-  transition: text-shadow 0.28s ease, transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), color 0.2s ease;
-}
-.header-brand-slash.is-pulsed {
-  color: #fda4af;
-  text-shadow: 0 0 22px rgba(244, 63, 94, 0.95), 0 0 8px rgba(255, 255, 255, 0.65);
-  transform: translateX(1.5px);
-}
-
-/* Razor-thin moonlight-crimson light filament racing across the bottom edge of the header */
-.header-click-beam {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: -1px;
-  height: 1.5px;
-  overflow: hidden;
-}
-.header-click-beam::after {
-  content: "";
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: 34%;
-  height: 100%;
-  background: linear-gradient(90deg, transparent 0%, rgba(244, 63, 94, 0.7) 26%, #ffffff 58%, rgba(186, 230, 253, 0.85) 82%, transparent 100%);
-  box-shadow: 0 0 14px rgba(226, 232, 240, 0.65), 0 0 22px rgba(244, 63, 94, 0.45);
-  transform: translate3d(-120%, 0, 0);
-  opacity: 0;
-}
-@keyframes kitsuneHeaderBeamSweep {
-  0% { transform: translate3d(-110%, 0, 0); opacity: 0; }
-  12% { opacity: 1; }
-  85% { opacity: 0.9; }
-  100% { transform: translate3d(340%, 0, 0); opacity: 0; }
-}
-.header-click-beam.is-sweeping::after {
-  animation: kitsuneHeaderBeamSweep 0.74s cubic-bezier(0.16, 1, 0.3, 1) forwards;
-}
-
-/* Delicate concentric dual moonlight rings + whisper-fine starlight dust */
-@keyframes kitsuneFineRing {
-  0% { transform: translate(-50%, -50%) scale(0.55); opacity: 0.78; }
-  100% { transform: translate(-50%, -50%) scale(2.65); opacity: 0; }
-}
-.kitsune-ripple-ring {
-  position: fixed;
-  width: 36px;
-  height: 36px;
-  border-radius: 9999px;
-  border: 1px solid rgba(226, 232, 240, 0.65);
-  pointer-events: none;
-  z-index: 80;
-  animation: kitsuneFineRing 0.62s cubic-bezier(0.16, 1, 0.3, 1) forwards;
-}
-.kitsune-ripple-ring.is-inner {
-  width: 30px;
-  height: 30px;
-  border-color: rgba(244, 63, 94, 0.68);
-  animation-duration: 0.52s;
-  animation-delay: 0.05s;
-}
-.kitsune-ripple-ring.is-crimson {
-  width: 44px;
-  height: 44px;
-  border-width: 1.5px;
-  border-color: rgba(244, 63, 94, 0.85);
-  box-shadow: 0 0 18px rgba(244, 63, 94, 0.45);
-  animation-duration: 0.84s;
-}
-@keyframes kitsuneFineMote {
-  0% { transform: translate3d(0, 0, 0) scale(0.35); opacity: 0; }
-  20% { opacity: 0.95; }
-  100% { transform: translate3d(var(--kx, 0px), var(--ky, 0px), 0) scale(0.1); opacity: 0; }
-}
-.kitsune-spark-orb {
-  position: fixed;
-  width: var(--ks, 3px);
-  height: var(--ks, 3px);
-  border-radius: 9999px;
-  pointer-events: none;
-  z-index: 81;
-  will-change: transform, opacity;
-  animation: kitsuneFineMote var(--kd, 680ms) cubic-bezier(0.16, 1, 0.3, 1) forwards;
-}
-.kitsune-spark-orb.is-ice {
-  background: #f0f9ff;
-  box-shadow: 0 0 8px rgba(226, 232, 240, 0.95), 0 0 14px rgba(186, 230, 253, 0.65);
-}
-.kitsune-spark-orb.is-kitsunebi {
-  background: #ffe4e6;
-  box-shadow: 0 0 10px rgba(244, 63, 94, 0.92), 0 0 18px rgba(251, 113, 133, 0.55);
-}
-
-/* Full-viewport whisper aura pulse on secret 5-click Kitsunebi toggle */
-@keyframes kitsuneAuraWash {
-  0% { opacity: 0; }
-  25% { opacity: 1; }
-  100% { opacity: 0; }
-}
-.kitsune-edge-aura-wash {
-  position: fixed;
-  inset: 0;
-  pointer-events: none;
-  z-index: 79;
-  box-shadow: inset 0 0 110px -18px rgba(244, 63, 94, 0.42), inset 0 0 60px -20px rgba(186, 230, 253, 0.3);
-  animation: kitsuneAuraWash 0.95s cubic-bezier(0.22, 1, 0.36, 1) forwards;
-}
-
-/* Subtle luxury Kitsunebi ambient spirit motes (unlocked via 5-click secret) */
-@keyframes kitsunebiDriftUp {
-  0% { transform: translate3d(0, 104vh, 0) scale(0.5); opacity: 0; }
-  14% { opacity: 0.72; }
-  52% { transform: translate3d(var(--kdrift, 24px), 48vh, 0) scale(0.95); opacity: 0.62; }
-  88% { opacity: 0.45; }
-  100% { transform: translate3d(calc(var(--kdrift, 24px) * -0.65), -10vh, 0) scale(0.35); opacity: 0; }
-}
-#kitsunebiAmbientLayer {
-  position: fixed;
-  inset: 0;
-  pointer-events: none;
-  z-index: 2;
-  overflow: hidden;
-}
-.kitsunebi-ambient-wisp {
-  position: absolute;
-  bottom: 0;
-  width: var(--kw, 7px);
-  height: var(--kw, 7px);
-  border-radius: 9999px;
-  background: radial-gradient(circle, #ffffff 12%, var(--kc1, #fb7185) 48%, transparent 100%);
-  box-shadow: 0 0 14px var(--kc2, rgba(244, 63, 94, 0.65));
-  will-change: transform, opacity;
-  animation: kitsunebiDriftUp var(--kdur, 12s) linear var(--kdel, 0s) infinite;
-}
-body.player-open #kitsunebiAmbientLayer,
-body.tab-hidden #kitsunebiAmbientLayer {
-  display: none;
 }
 
 /* Polished player action dock below video + animated active episode wave */
