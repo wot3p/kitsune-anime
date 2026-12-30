@@ -348,8 +348,8 @@ const state = {
   customAvatar: '',
   siteSettings: {
     smoothAnim: true,
-    seasonTheme: 'default',
-    uiMorph: 'spatial',
+    seasonTheme: 'winter_obsidian',
+    uiMorph: 'winter_obsidian',
     hidePastCalendarDays: true,
     hideClassicRedubs: true,
     preferredVoice: 'anilibria',
@@ -513,16 +513,36 @@ function toggleTitleLanguage() {
   setTitleLanguage(state.lang === 'ru' ? 'en' : 'ru');
 }
 
+function positionTopNavSlider(activePill) {
+  const track = document.getElementById('topNavTrack');
+  const slider = document.getElementById('topNavSlider');
+  if (!track || !slider) return;
+  if (!activePill || track.offsetParent === null) {
+    slider.style.opacity = '0';
+    return;
+  }
+  const w = activePill.offsetWidth;
+  const x = activePill.offsetLeft;
+  if (!w) {
+    slider.style.opacity = '0';
+    return;
+  }
+  slider.style.width = `${w}px`;
+  slider.style.transform = `translate3d(${x}px, 0, 0)`;
+  slider.style.opacity = '1';
+}
+
 function syncTopNavActivePill(pageName) {
   const isMyList = pageName === 'home' && state.feedTab === 'mylist';
   const activeKey = isMyList ? 'mylist' : pageName;
+  let activeEl = null;
   document.querySelectorAll('.top-nav-pill').forEach(pill => {
     const active = pill.getAttribute('data-top-nav') === activeKey;
     pill.classList.toggle('nav-active', active);
     pill.classList.toggle('font-semibold', active);
-    pill.classList.toggle('text-white', active);
-    pill.classList.toggle('text-zinc-300', !active);
+    if (active) activeEl = pill;
   });
+  positionTopNavSlider(activeEl);
 }
 
 function navigateTo(pageName, pushHash = true) {
@@ -8689,7 +8709,7 @@ function syncProfileUI() {
 
   if (headerName) headerName.textContent = u ? u.name : 'Профиль';
   if (headerAvatar) {
-    headerAvatar.className = `w-6 h-6 rounded-lg bg-black/25 flex items-center justify-center text-[11px] font-bold overflow-hidden shrink-0 ${frame}`;
+    headerAvatar.className = `w-6 h-6 rounded-lg bg-black/35 flex items-center justify-center text-[11px] font-bold overflow-hidden shrink-0 ${frame}`;
     headerAvatar.innerHTML = avatarSrc
       ? `<img src="${escapeHtml(avatarSrc)}" alt="" class="w-full h-full object-cover block" onerror="this.remove()" />`
       : (initialLetter || defaultFoxSvg);
@@ -9516,11 +9536,11 @@ document.addEventListener('visibilitychange', () => {
 
 window.addEventListener('DOMContentLoaded', () => {
   loadUserScopedData();
-  // One-time visual default migration: upgrade legacy neon base defaults to clean zero-neon Obsidian + global snow without resetting any user lists/accounts/custom themes
-  if (!localStorage.getItem('kitsune_cinema_v2_migrated')) {
+  // One-time visual default migration: set Snowy Night (winter_obsidian) as the default signature theme without overriding custom user-picked worlds
+  if (!localStorage.getItem('kitsune_winter_night_default_v1')) {
     if (!state.siteSettings.seasonTheme || state.siteSettings.seasonTheme === 'default' || state.siteSettings.seasonTheme === 'winter_obsidian') {
-      state.siteSettings.seasonTheme = 'default';
-      state.siteSettings.uiMorph = 'spatial';
+      state.siteSettings.seasonTheme = 'winter_obsidian';
+      state.siteSettings.uiMorph = 'winter_obsidian';
       state.siteSettings.bgMode = 'minimal';
       state.siteSettings.posterBgOpacity = 0;
       state.siteSettings.cursorAura = false;
@@ -9528,11 +9548,12 @@ window.addEventListener('DOMContentLoaded', () => {
     state.siteSettings.snowOverlay = true;
     persistSiteSettings();
     localStorage.setItem('kitsune_cinema_v2_migrated', '1');
+    localStorage.setItem('kitsune_winter_night_default_v1', '1');
   }
   renderThemeSelectors();
 
   document.body.classList.toggle('anim-60fps', state.siteSettings.smoothAnim !== false);
-  applySeasonTheme(state.siteSettings.seasonTheme || 'default', false);
+  applySeasonTheme(state.siteSettings.seasonTheme || 'winter_obsidian', false);
   if (state.siteSettings.uiMorph && state.siteSettings.uiMorph !== 'spatial') {
     applyUiMorphMode(state.siteSettings.uiMorph, false);
   }
@@ -9580,6 +9601,8 @@ window.addEventListener('DOMContentLoaded', () => {
 
   // Sync GPU sliding tab pills on initial render, font load, and resize
   const syncActiveSlidingPills = () => {
+    const topAct = document.querySelector('#topNavTrack .top-nav-pill.nav-active');
+    if (typeof positionTopNavSlider === 'function') positionTopNavSlider(topAct);
     const fBtn = document.getElementById(`tab-${state.feedTab}`);
     if (fBtn && state.activePage === 'home') positionSlidingTabPill('feedTabsTrack', 'feedTabSlider', fBtn);
     const sBtn = document.querySelector('#studioTabsTrack .studio-tab-btn[data-active="true"]');

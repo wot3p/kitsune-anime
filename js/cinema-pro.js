@@ -3321,6 +3321,43 @@ function syncSeasonGuideControls() {
   });
 }
 
+const ANILIST_GENRE_RU = {
+  Action: 'Экшен',
+  Adventure: 'Приключения',
+  Comedy: 'Комедия',
+  Drama: 'Драма',
+  Ecchi: 'Этти',
+  Fantasy: 'Фэнтези',
+  Horror: 'Ужасы',
+  'Mahou Shoujo': 'Махо-сёдзё',
+  Mecha: 'Меха',
+  Music: 'Музыка',
+  Mystery: 'Детектив',
+  Psychological: 'Психологическое',
+  Romance: 'Романтика',
+  'Sci-Fi': 'Фантастика',
+  'Slice of Life': 'Повседневность',
+  Sports: 'Спорт',
+  Supernatural: 'Сверхъестественное',
+  Thriller: 'Триллер'
+};
+
+function translateAniListGenreRu(g) {
+  const key = String(g || '').trim();
+  return ANILIST_GENRE_RU[key] || key;
+}
+
+function findLocalRussianTitleByMalId(malId) {
+  const idNum = Number(malId);
+  if (!idNum) return null;
+  for (const item of animeRegistry.values()) {
+    if (item && Number(item.malId) === idNum && item.title && /[а-яё]/i.test(item.title)) {
+      return item;
+    }
+  }
+  return null;
+}
+
 const SEASON_GUIDE_MEM_CACHE = new Map();
 const SEASON_GUIDE_YEAR_INFLIGHT = new Map();
 let seasonGuideReqSeq = 0;
@@ -3329,7 +3366,7 @@ function readSeasonGuideSessionCache(season, year) {
   const key = `${season}_${year}`;
   if (SEASON_GUIDE_MEM_CACHE.has(key)) return SEASON_GUIDE_MEM_CACHE.get(key);
   try {
-    const raw = JSON.parse(sessionStorage.getItem(`kitsune_sg_v2_${key}`) || 'null');
+    const raw = JSON.parse(sessionStorage.getItem(`kitsune_sg_v3_${key}`) || 'null');
     if (raw && Array.isArray(raw.items) && raw.items.length && (Date.now() - (raw.ts || 0) < 30 * 60 * 1000)) {
       const hydrated = raw.items.map(a => registerAnime(a));
       SEASON_GUIDE_MEM_CACHE.set(key, hydrated);
@@ -3343,7 +3380,7 @@ function writeSeasonGuideSessionCache(season, year, items) {
   const key = `${season}_${year}`;
   SEASON_GUIDE_MEM_CACHE.set(key, items);
   try {
-    sessionStorage.setItem(`kitsune_sg_v2_${key}`, JSON.stringify({ ts: Date.now(), items }));
+    sessionStorage.setItem(`kitsune_sg_v3_${key}`, JSON.stringify({ ts: Date.now(), items }));
   } catch (e) {}
 }
 
@@ -3359,22 +3396,25 @@ function normalizeSeasonGuideMedia(media, year) {
         fetchedAt: Date.now()
       });
     }
+    const localRu = m.idMal ? findLocalRussianTitleByMalId(m.idMal) : null;
+    const enTitle = m.title?.english || m.title?.romaji || 'Anime';
     return registerAnime({
-      id: `sg_${m.idMal || m.id}`,
+      id: localRu?.id || `sg_${m.idMal || m.id}`,
       malId: m.idMal || null,
-      title: m.title?.english || m.title?.romaji || 'Anime',
+      title: localRu?.title || enTitle,
+      titleEn: enTitle,
       altTitle: m.title?.romaji || m.title?.english || '',
       year: m.startDate?.year || year,
       type: isMovie ? 'Фильм' : m.format === 'OVA' ? 'OVA' : 'ТВ',
-      episodes: m.episodes || 0,
-      rating: m.averageScore ? (m.averageScore / 10).toFixed(1) : '',
-      ratingSource: m.averageScore ? 'AL' : '',
+      episodes: m.episodes || localRu?.episodes || 0,
+      rating: m.averageScore ? (m.averageScore / 10).toFixed(1) : (localRu?.rating || ''),
+      ratingSource: m.averageScore ? 'AL' : (localRu?.ratingSource || ''),
       isOngoing: m.status === 'RELEASING',
       isAnnouncement: m.status === 'NOT_YET_RELEASED',
-      genres: (m.genres || []).slice(0, 3),
-      poster: m.coverImage?.large || m.coverImage?.extraLarge || POSTER_FALLBACK_SVG,
-      backgroundCover: '',
-      desc: '',
+      genres: (m.genres || []).slice(0, 3).map(translateAniListGenreRu),
+      poster: m.coverImage?.large || m.coverImage?.extraLarge || localRu?.poster || POSTER_FALLBACK_SVG,
+      backgroundCover: localRu?.backgroundCover || '',
+      desc: localRu?.desc || '',
       studioName: m.studios?.nodes?.[0]?.name || '',
       seasonKind: isMovie ? 'movie' : hasPrequel ? 'sequel' : 'new'
     });
@@ -3499,13 +3539,16 @@ function renderSeasonGuideGrid() {
   }
 
   grid.innerHTML = items.map(a => {
-    const safeTitle = escapeHtml(a.altTitle || a.title).replace(/'/g, "\\'");
+    const localRu = a.malId ? findLocalRussianTitleByMalId(a.malId) : null;
+    const displayTitle = localRu?.title || a.title;
+    const ruGenres = (a.genres || []).slice(0, 2).map(translateAniListGenreRu);
+    const safeTitle = escapeHtml(a.altTitle || a.titleEn || displayTitle).replace(/'/g, "\\'");
     const kindLabel = a.seasonKind === 'movie' ? 'Фильм' : a.seasonKind === 'sequel' ? 'Продолжение' : 'Новинка';
     const kindCls = a.seasonKind === 'sequel'
-      ? 'bg-amber-500/20 border-amber-400/35 text-amber-200'
+      ? 'bg-[#090a0e]/90 border-amber-400/55 text-amber-300 shadow-[0_2px_10px_rgba(0,0,0,0.65)]'
       : a.seasonKind === 'movie'
-      ? 'bg-sky-500/20 border-sky-400/35 text-sky-200'
-      : 'bg-emerald-500/20 border-emerald-400/35 text-emerald-200';
+      ? 'bg-[#090a0e]/90 border-sky-400/55 text-sky-300 shadow-[0_2px_10px_rgba(0,0,0,0.65)]'
+      : 'bg-[#090a0e]/90 border-emerald-400/55 text-emerald-300 shadow-[0_2px_10px_rgba(0,0,0,0.65)]';
     return `
       <article
         onclick="openSeasonGuideAnime('${escapeHtml(a.id)}', '${safeTitle}')"
@@ -3515,18 +3558,18 @@ function renderSeasonGuideGrid() {
       >
         <div class="card-surface">
           <div class="card-poster-wrap relative aspect-[2/3] bg-dark-800 overflow-hidden">
-            <img src="${escapeHtml(a.poster)}" onerror="this.src='${POSTER_FALLBACK_SVG}'" alt="${escapeHtml(a.title)}" loading="lazy" decoding="async" class="card-poster-img w-full h-full object-cover" />
+            <img src="${escapeHtml(a.poster)}" onerror="this.src='${POSTER_FALLBACK_SVG}'" alt="${escapeHtml(displayTitle)}" loading="lazy" decoding="async" class="card-poster-img w-full h-full object-cover" />
             <div class="pointer-events-none absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-black/90 via-black/35 to-transparent"></div>
-            <span class="absolute top-2.5 left-2.5 px-2 py-0.5 rounded-md border text-[10px] font-bold ${kindCls}">${kindLabel}</span>
-            ${a.rating ? `<span class="absolute top-2.5 right-2.5 px-2 py-0.5 rounded-lg bg-black/85 text-amber-300 text-[11px] font-bold tabular-nums">★ ${escapeHtml(a.rating)}</span>` : ''}
+            <span class="absolute top-2.5 left-2.5 px-2 py-0.5 rounded-md border text-[10px] font-bold tracking-wide ${kindCls}">${kindLabel}</span>
+            ${a.rating ? `<span class="absolute top-2.5 right-2.5 px-2 py-0.5 rounded-lg bg-[#090a0e]/90 border border-white/10 text-amber-300 text-[11px] font-bold tabular-nums shadow-[0_2px_10px_rgba(0,0,0,0.65)]">★ ${escapeHtml(a.rating)}</span>` : ''}
             <div class="absolute bottom-2.5 inset-x-2.5 flex items-center justify-between text-[11px] font-medium text-zinc-200 tabular-nums">
               <span class="truncate">${escapeHtml(a.studioName || a.type)}</span>
               ${a.isOngoing && a.malId ? `<span data-airing-mal="${a.malId}" class="airing-countdown-inline inline-flex items-center gap-1 text-emerald-300 font-bold shrink-0"><span class="airing-pulse-dot w-1.5 h-1.5 rounded-full bg-emerald-400"></span><span class="airing-countdown-text">${escapeHtml(formatAiringCountdown(getCachedAiringEntry(a.malId), false))}</span></span>` : (a.episodes ? `<span>${a.episodes} эп.</span>` : '')}
             </div>
           </div>
           <div class="p-3.5 space-y-1">
-            <h3 class="font-display font-bold text-[13px] text-white line-clamp-2 group-hover:text-brand-300 transition-colors leading-snug">${escapeHtml(a.title)}</h3>
-            <div class="text-[11px] text-zinc-400 truncate">${escapeHtml((a.genres || []).slice(0, 2).join(' · '))}</div>
+            <h3 class="font-display font-bold text-[13px] text-white line-clamp-2 group-hover:text-brand-300 transition-colors leading-snug">${escapeHtml(displayTitle)}</h3>
+            <div class="text-[11px] text-zinc-400 truncate">${escapeHtml(ruGenres.join(' · '))}</div>
           </div>
         </div>
       </article>
@@ -4934,6 +4977,9 @@ function syncNewEpisodesHeaderBadge() {
   }
   if (subCount) {
     subCount.textContent = String(items.length);
+  }
+  if (typeof positionTopNavSlider === 'function') {
+    requestAnimationFrame(() => positionTopNavSlider(document.querySelector('#topNavTrack .top-nav-pill.nav-active')));
   }
 }
 

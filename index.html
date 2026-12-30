@@ -8,7 +8,7 @@
   <link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32.png?v=2026.8" />
   <link rel="shortcut icon" href="favicon.ico?v=2026.8" />
   <link rel="apple-touch-icon" sizes="180x180" href="assets/apple-touch-icon.png?v=2026.8" />
-  <link rel="manifest" href="manifest.webmanifest?v=2026.38" />
+  <link rel="manifest" href="manifest.webmanifest?v=2026.39" />
   <meta name="theme-color" content="#09090b" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
@@ -58,9 +58,9 @@
     };
   </script>
 
-  <link rel="stylesheet" href="css/styles.css?v=2026.38" />
+  <link rel="stylesheet" href="css/styles.css?v=2026.39" />
 </head>
-<body class="min-h-screen flex flex-col font-sans selection:bg-brand-500 selection:text-white anim-60fps pb-20 lg:pb-0">
+<body data-season-theme="winter_obsidian" data-ui-morph="winter_obsidian" class="min-h-screen flex flex-col font-sans selection:bg-brand-500 selection:text-white anim-60fps pb-20 lg:pb-0">
 
   <!-- ЖИВАЯ СЦЕНА ФОНА (AMBIENT BACKDROP STAGE) -->
   <div id="ambientBackdropStage">
@@ -92,25 +92,25 @@
 
   <!-- ШАПКА ПОРТАЛА -->
   <header id="siteHeader" class="sticky top-0 z-40">
-    <div id="siteHeaderInner" class="max-w-[92rem] mx-auto px-3 sm:px-6 flex items-center justify-between gap-2.5 sm:gap-3">
+    <div id="siteHeaderInner" class="max-w-[92rem] mx-auto px-3 sm:px-6 flex items-center justify-between gap-2.5 sm:gap-3.5">
 
       <!-- Бренд -->
-      <div class="flex items-center gap-3 shrink-0">
+      <div class="flex items-center gap-2.5 sm:gap-3 shrink-0">
         <a href="#home" onclick="navigateTo('home'); return false;" class="flex items-center gap-2.5 group">
-          <div id="headerLogoBox" class="w-9 h-9 rounded-full bg-[#111114] border border-white/15 group-hover:border-white/30 flex items-center justify-center p-1 transition-colors overflow-hidden">
+          <div id="headerLogoBox" class="header-brand-emblem w-8 h-8 sm:w-9 sm:h-9 rounded-xl flex items-center justify-center p-1 overflow-hidden shrink-0">
             <img id="headerKamonImg" src="assets/kitsune-kamon.png?v=2026.8" alt="KITSUNE" class="w-full h-full object-contain transition-transform duration-300 group-hover:scale-110" />
             <svg id="headerFoxSvg" class="hidden w-5 h-5 text-brand-500 transition-transform duration-300 group-hover:scale-110" viewBox="0 0 64 64" fill="none">
               <path d="M12 12 L24 25 L32 23 L40 25 L52 12 L48 37 L32 54 L16 37 Z" stroke="currentColor" stroke-width="4.5" stroke-linejoin="round" />
             </svg>
           </div>
-          <div class="leading-none flex items-baseline gap-1">
-            <span id="headerBrandTitle" class="font-display font-black text-lg sm:text-xl tracking-tight text-white">KITSUNE</span>
-            <span class="text-brand-500 font-display font-black text-lg sm:text-xl">//</span>
+          <div class="leading-none flex items-baseline gap-0.5 sm:gap-1">
+            <span id="headerBrandTitle" class="font-display font-black text-base sm:text-[19px] tracking-[-0.03em] text-white">KITSUNE</span>
+            <span class="header-brand-slash font-display font-black text-base sm:text-[19px]">//</span>
           </div>
         </a>
 
         <!-- Индикатор активного радио (появляется когда поток играет) -->
-        <button type="button" id="headerRadioEq" onclick="toggleLofiRadio()" title="Остановить радио" class="hidden items-center gap-2 h-8 px-2.5 rounded-xl bg-brand-500/15 border border-brand-500/35 text-[11px] font-semibold text-brand-300 cursor-pointer">
+        <button type="button" id="headerRadioEq" onclick="toggleLofiRadio()" title="Остановить радио" class="hidden items-center gap-2 h-8 px-2.5 rounded-lg bg-brand-500/15 border border-brand-500/35 text-[11px] font-semibold text-brand-300 cursor-pointer">
           <span class="inline-flex items-end gap-0.5 h-3.5">
             <span class="eq-bar w-0.5 h-3 bg-brand-400" style="animation-delay:0s"></span>
             <span class="eq-bar w-0.5 h-3 bg-brand-400" style="animation-delay:0.2s"></span>
@@ -118,16 +118,19 @@
           </span>
           <span id="headerRadioStationShort" class="hidden xl:inline max-w-[96px] truncate">Радио</span>
         </button>
+
+        <span class="hidden lg:block w-px h-5 bg-gradient-to-b from-transparent via-white/15 to-transparent ml-0.5" aria-hidden="true"></span>
       </div>
 
-      <!-- Навигация (одна чистая строка) -->
-      <nav class="hidden lg:flex items-center gap-1 shrink-0" aria-label="Основная навигация">
-        <button type="button" data-top-nav="home" onclick="navigateTo('home'); switchFeedTab('popular');" class="top-nav-pill nav-active px-3 py-2 text-[13px] font-semibold text-white cursor-pointer">
+        <!-- Навигация (единая строка с верхним «кинософитом» над активным разделом) -->
+      <nav id="topNavTrack" class="hidden lg:flex relative items-center gap-0.5 xl:gap-1 h-full shrink-0" aria-label="Основная навигация">
+        <span id="topNavSlider" aria-hidden="true"></span>
+        <button type="button" data-top-nav="home" onclick="navigateTo('home'); switchFeedTab('popular');" class="top-nav-pill nav-active relative z-[1] h-full inline-flex items-center px-2.5 xl:px-3 text-[12.5px] xl:text-[13px] font-semibold cursor-pointer whitespace-nowrap">
           Каталог
         </button>
-        <button type="button" data-top-nav="mylist" onclick="navigateTo('home'); switchFeedTab('mylist');" class="top-nav-pill inline-flex items-center gap-1.5 px-3 py-2 text-[13px] font-medium text-zinc-300 hover:text-white cursor-pointer">
+        <button type="button" data-top-nav="mylist" onclick="navigateTo('home'); switchFeedTab('mylist');" class="top-nav-pill relative z-[1] h-full inline-flex items-center gap-1.5 px-2.5 xl:px-3 text-[12.5px] xl:text-[13px] font-medium cursor-pointer whitespace-nowrap">
           <span>Список</span>
-          <span id="myListCountBadge" class="tabular-nums text-[11px] font-bold text-brand-400">0</span>
+          <span id="myListCountBadge" class="top-nav-count tabular-nums text-[11px] font-bold">0</span>
           <span
             id="headerNewEpsPill"
             onclick="openNewEpisodesFilter(event)"
@@ -138,28 +141,28 @@
             <span id="headerNewEpsText">+1</span>
           </span>
         </button>
-        <button type="button" data-top-nav="tierlist" onclick="navigateTo('tierlist')" class="top-nav-pill px-3 py-2 text-[13px] font-medium text-zinc-300 hover:text-white cursor-pointer">
+        <button type="button" data-top-nav="tierlist" onclick="navigateTo('tierlist')" class="top-nav-pill relative z-[1] h-full inline-flex items-center px-2.5 xl:px-3 text-[12.5px] xl:text-[13px] font-medium cursor-pointer whitespace-nowrap">
           Тир-лист
         </button>
-        <button type="button" data-top-nav="calendar" onclick="navigateTo('calendar')" class="top-nav-pill px-3 py-2 text-[13px] font-medium text-zinc-300 hover:text-white cursor-pointer">
+        <button type="button" data-top-nav="calendar" onclick="navigateTo('calendar')" class="top-nav-pill relative z-[1] h-full inline-flex items-center px-2.5 xl:px-3 text-[12.5px] xl:text-[13px] font-medium cursor-pointer whitespace-nowrap">
           Календарь
         </button>
-        <button type="button" data-top-nav="seasons" onclick="navigateTo('seasons')" class="top-nav-pill px-3 py-2 text-[13px] font-medium text-zinc-300 hover:text-white cursor-pointer">
+        <button type="button" data-top-nav="seasons" onclick="navigateTo('seasons')" class="top-nav-pill relative z-[1] h-full inline-flex items-center px-2.5 xl:px-3 text-[12.5px] xl:text-[13px] font-medium cursor-pointer whitespace-nowrap">
           Сезоны
         </button>
-        <button type="button" data-top-nav="ai" onclick="navigateTo('ai')" class="top-nav-pill px-3 py-2 text-[13px] font-medium text-zinc-300 hover:text-white cursor-pointer">
-          Подбор ИИ
+        <button type="button" data-top-nav="ai" onclick="navigateTo('ai')" class="top-nav-pill relative z-[1] h-full inline-flex items-center px-2.5 xl:px-3 text-[12.5px] xl:text-[13px] font-medium cursor-pointer whitespace-nowrap">
+          <span class="xl:hidden">ИИ</span><span class="hidden xl:inline">Подбор ИИ</span>
         </button>
       </nav>
 
-      <!-- Поиск -->
-      <div role="search" class="relative flex-1 min-w-0 max-w-xl mx-0.5 sm:mx-1">
+      <!-- Поиск (врезная кино-командная строка по центру) -->
+      <div role="search" class="relative flex-1 min-w-0 max-w-md mx-0.5 sm:mx-1.5">
         <div
           id="searchBarWrap"
-          onclick="const si = document.getElementById('searchInput'); if(si){ unlockSearchInput(si); si.focus(); }"
-          class="relative flex items-center w-full h-9 rounded-xl bg-white/[0.045] hover:bg-white/[0.08] border border-white/[0.09] focus-within:border-white/25 focus-within:bg-dark-900 transition-colors cursor-text px-3 gap-2"
+          onclick="openCommandPalette(document.getElementById('searchInput')?.value || '');"
+          class="header-search-slot relative flex items-center w-full h-9 rounded-xl transition-colors cursor-pointer px-2.5 sm:px-3 gap-2"
         >
-          <!-- Зимний снежок прямо на верхней кромке поиска (как в Antigravity) -->
+          <!-- Зимний снежок на кромке поиска -->
           <svg class="search-snow-cap" viewBox="0 0 420 20" preserveAspectRatio="none" aria-hidden="true">
             <defs>
               <linearGradient id="kitsuneSnowCapGrad" x1="0" y1="0" x2="0" y2="1">
@@ -206,8 +209,8 @@
           <span class="search-snow-flake-drop search-snow-drop-1" aria-hidden="true"></span>
           <span class="search-snow-flake-drop search-snow-drop-2" aria-hidden="true"></span>
           <span class="search-snow-flake-drop search-snow-drop-3" aria-hidden="true"></span>
-          <svg class="w-4 h-4 text-zinc-400 shrink-0 pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-4.35-4.35M17 11a6 6 0 11-12 0 6 6 0 0112 0z" />
+          <svg class="w-3.5 h-3.5 text-zinc-400 shrink-0 pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.1" d="M21 21l-4.35-4.35M17 11a6 6 0 11-12 0 6 6 0 0112 0z" />
           </svg>
 
           <input
@@ -223,10 +226,10 @@
             data-1p-ignore="true"
             data-bwignore="true"
             data-form-type="other"
-            onclick="event.preventDefault(); openCommandPalette(this.value);"
+            onclick="event.preventDefault(); event.stopPropagation(); openCommandPalette(this.value);"
             onfocus="this.blur(); openCommandPalette(this.value);"
-            placeholder="Поиск по всей базе аниме..."
-            class="flex-1 min-w-0 h-full bg-transparent text-[13px] font-medium text-white placeholder-zinc-400 outline-none cursor-pointer"
+            placeholder="Поиск..."
+            class="flex-1 min-w-0 h-full bg-transparent text-[13px] font-medium text-white placeholder-zinc-500 outline-none cursor-pointer"
           />
 
           <div class="flex items-center gap-1 shrink-0">
@@ -235,7 +238,7 @@
               id="searchHotkeyHint"
               onclick="event.stopPropagation(); openCommandPalette();"
               title="Командная палитра (Ctrl+K)"
-              class="hidden xl:inline-flex items-center justify-center px-1.5 h-5 rounded bg-white/[0.06] hover:bg-white/15 border border-white/10 text-[10px] font-mono text-zinc-400 hover:text-white transition-colors cursor-pointer shrink-0"
+              class="header-kbd hidden xl:inline-flex items-center justify-center px-1.5 h-5 rounded-md text-[10px] font-mono text-zinc-400 hover:text-white transition-colors cursor-pointer shrink-0"
             >Ctrl K</button>
 
             <button
@@ -243,9 +246,9 @@
               type="button"
               onclick="event.stopPropagation(); clearSearch(); document.getElementById('searchInput')?.focus();"
               aria-label="Очистить поиск"
-              class="hidden w-6 h-6 rounded-lg bg-white/10 hover:bg-white/20 text-zinc-300 hover:text-white flex items-center justify-center transition-colors cursor-pointer"
+              class="hidden w-5 h-5 rounded-md bg-white/10 hover:bg-white/20 text-zinc-300 hover:text-white flex items-center justify-center transition-colors cursor-pointer"
             >
-              <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
+              <svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
             </button>
           </div>
         </div>
@@ -256,21 +259,22 @@
         ></div>
       </div>
 
-      <!-- Правые действия -->
-      <div class="flex items-center gap-1.5 shrink-0">
-        <!-- Быстрый выбор на вечер (2 клика -> 3 реальных тайтла) -->
-        <div class="relative hidden sm:block">
-          <button
-            type="button"
-            id="kitsuneOmikujiBtn"
-            onclick="toggleSmartEveningPopover(event)"
-            title="Что посмотреть сегодня? (быстрый подбор на вечер)"
-            class="header-jewel-btn evening-header-btn h-9 px-2.5 rounded-xl inline-flex items-center gap-1.5 text-zinc-200 cursor-pointer"
-          >
-            <svg class="evening-star-svg w-4 h-4 text-brand-400 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 5.8a2 2 0 0 0 1.3 1.3L21 12l-5.8 1.9a2 2 0 0 0-1.3 1.3L12 21l-1.9-5.8a2 2 0 0 0-1.3-1.3L3 12l5.8-1.9a2 2 0 0 0 1.3-1.3L12 3z"/></svg>
-            <span class="hidden xl:inline text-xs font-semibold">На вечер</span>
-            <span id="omikujiOrbRankKanji" class="hidden">吉</span>
-          </button>
+      <!-- Правые действия: единая врезная консоль утилит + Профиль -->
+      <div class="flex items-center gap-2 shrink-0">
+        <div class="header-control-rail flex items-center h-9 p-0.5 rounded-xl gap-0.5">
+          <!-- Быстрый выбор на вечер -->
+          <div class="relative hidden sm:block">
+            <button
+              type="button"
+              id="kitsuneOmikujiBtn"
+              onclick="toggleSmartEveningPopover(event)"
+              title="Что посмотреть вечером?"
+              class="header-rail-btn evening-header-btn h-8 px-2 2xl:px-2.5 rounded-[9px] inline-flex items-center gap-1.5 text-zinc-300 cursor-pointer"
+            >
+              <svg class="evening-star-svg w-3.5 h-3.5 text-brand-400 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 5.8a2 2 0 0 0 1.3 1.3L21 12l-5.8 1.9a2 2 0 0 0-1.3 1.3L12 21l-1.9-5.8a2 2 0 0 0-1.3-1.3L3 12l5.8-1.9a2 2 0 0 0 1.3-1.3L12 3z"/></svg>
+              <span class="hidden 2xl:inline text-xs font-semibold">На вечер</span>
+              <span id="omikujiOrbRankKanji" class="hidden">吉</span>
+            </button>
 
           <div
             id="omikujiPopoverCard"
@@ -379,7 +383,7 @@
           aria-label="Переключить снег"
           aria-pressed="true"
           title="Снег: Вкл — нажми, чтобы выключить"
-          class="snow-header-btn is-snow-on relative h-9 w-9 rounded-xl inline-flex items-center justify-center cursor-pointer overflow-hidden"
+          class="snow-header-btn header-rail-btn is-snow-on relative h-8 w-8 rounded-[9px] inline-flex items-center justify-center cursor-pointer overflow-hidden"
         >
           <svg class="snow-crystal-svg w-[18px] h-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <line x1="12" y1="2.2" x2="12" y2="21.8"/>
@@ -398,56 +402,14 @@
           <span id="snowHeaderActiveDot" class="snow-active-dot" aria-hidden="true"></span>
         </button>
 
-        <!-- Выбор темы / мира -->
-        <div class="relative hidden sm:block">
-          <button
-            type="button"
-            id="themeQuickBtn"
-            onclick="toggleThemeMiniMenu(event)"
-            title="Миры и темы оформления"
-            class="header-jewel-btn h-9 px-2.5 sm:px-3 rounded-xl inline-flex items-center gap-1.5 text-xs font-semibold text-zinc-200 cursor-pointer"
-          >
-            <span id="headerThemeDot" class="w-2 h-2 rounded-full bg-zinc-200 ring-2 ring-white/15 shrink-0 transition-colors" aria-hidden="true"></span>
-            <svg class="w-3.5 h-3.5 text-zinc-300 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="13.5" cy="6.5" r=".5" fill="currentColor"/><circle cx="17.5" cy="10.5" r=".5" fill="currentColor"/><circle cx="8.5" cy="7.5" r=".5" fill="currentColor"/><circle cx="6.5" cy="12.5" r=".5" fill="currentColor"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z"/></svg>
-            <span id="headerThemeBadge" class="hidden md:inline text-zinc-200">Обсидиан</span>
-          </button>
-
-          <div
-            id="themeMiniMenuDropdown"
-            class="dropdown-unfold hidden absolute right-0 top-full mt-2 w-80 bg-[#111115] border border-white/15 rounded-2xl shadow-2xl p-3.5 z-50 space-y-3"
-          >
-            <div class="grid grid-cols-2 gap-1.5 pb-2 border-b border-white/10">
-              <button type="button" id="bgModeHeaderBtn" onclick="cycleBackgroundMode()" class="flex items-center justify-center px-2.5 py-2 rounded-xl text-xs font-semibold bg-white/[0.05] hover:bg-white/10 border border-white/10 text-zinc-200 transition-colors cursor-pointer truncate">
-                <span id="bgModeHeaderLabel" class="truncate">Фон: Чистый</span>
-              </button>
-              <button type="button" id="eveningVibeQuickBtn" onclick="activateEveningVibePreset()" class="flex items-center justify-center px-2.5 py-2 rounded-xl text-xs font-semibold bg-white/[0.05] hover:bg-amber-500/20 border border-white/10 text-zinc-200 hover:text-amber-200 transition-colors cursor-pointer truncate">
-                <span class="truncate">Вечерний лаунж</span>
-              </button>
-              <button type="button" id="winterSnowQuickBtn" onclick="toggleGlobalSnowOverlay()" class="col-span-2 flex items-center justify-between px-3 py-2 rounded-xl text-xs font-semibold bg-white/[0.06] hover:bg-white/[0.11] border border-white/15 text-slate-100 transition-colors cursor-pointer">
-                <span class="inline-flex items-center gap-2 truncate">
-                  <svg class="w-3.5 h-3.5 text-slate-200 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M12 2v20M4.93 7l14.14 10M19.07 7L4.93 17"/><circle cx="12" cy="12" r="2.2"/></svg>
-                  <span class="truncate">Снег на всех темах</span>
-                </span>
-                <span id="winterSnowQuickState" class="text-[10px] font-mono uppercase tracking-wider text-emerald-300">Вкл</span>
-              </button>
-            </div>
-
-            <div class="flex items-center justify-between px-1">
-              <span id="themeCountMiniLabel" class="text-xs font-semibold text-zinc-400">Темы оформления</span>
-              <button type="button" onclick="document.getElementById('themeMiniMenuDropdown').classList.add('hidden'); navigateTo('settings');" class="text-xs text-brand-400 hover:underline font-semibold cursor-pointer">Студия →</button>
-            </div>
-            <div id="themeMiniMenuGrid" class="grid grid-cols-2 gap-1.5 max-h-72 overflow-y-auto pr-0.5 no-scrollbar"></div>
-          </div>
-        </div>
-
-        <!-- Меню настроек и радио -->
+        <!-- Меню настроек и радио (темы доступны внутри Студии дизайна) -->
         <div class="relative">
           <button
             type="button"
             id="headerMiniMenuBtn"
             title="Настройки и радио"
             onclick="toggleHeaderMiniMenu(event)"
-            class="header-jewel-btn gear-btn w-9 h-9 rounded-xl flex items-center justify-center text-zinc-200 cursor-pointer"
+            class="header-rail-btn gear-btn w-8 h-8 rounded-[9px] flex items-center justify-center text-zinc-300 cursor-pointer"
           >
             <svg class="w-4 h-4 text-zinc-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.9" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
@@ -462,6 +424,18 @@
             <button type="button" onclick="closeHeaderMiniMenu(); navigateTo('settings');" class="w-full flex items-center justify-between px-3 py-2.5 rounded-xl bg-brand-500/15 hover:bg-brand-500/25 text-left text-xs font-semibold text-brand-300 cursor-pointer">
               <span>Студия дизайна и плеера</span>
               <span>→</span>
+            </button>
+            <button type="button" onclick="closeHeaderMiniMenu(); navigateTo('profile');" class="lg:hidden w-full flex items-center justify-between px-3 py-2 rounded-xl hover:bg-white/[0.08] text-left text-xs font-medium text-zinc-200 cursor-pointer">
+              <span>Профиль и друзья</span>
+              <span class="text-zinc-400">→</span>
+            </button>
+            <button type="button" onclick="closeHeaderMiniMenu(); navigateTo('tierlist');" class="lg:hidden w-full flex items-center justify-between px-3 py-2 rounded-xl hover:bg-white/[0.08] text-left text-xs font-medium text-zinc-200 cursor-pointer">
+              <span>Тир-лист</span>
+              <span class="text-zinc-400">→</span>
+            </button>
+            <button type="button" onclick="closeHeaderMiniMenu(); navigateTo('ai');" class="lg:hidden w-full flex items-center justify-between px-3 py-2 rounded-xl hover:bg-white/[0.08] text-left text-xs font-medium text-zinc-200 cursor-pointer">
+              <span>Подбор ИИ</span>
+              <span class="text-zinc-400">→</span>
             </button>
             <button type="button" onclick="toggleLofiRadio()" class="w-full flex items-center justify-between px-3 py-2 rounded-xl hover:bg-white/[0.08] text-left text-xs font-medium text-zinc-200 cursor-pointer">
               <span>Живое аниме-радио</span>
@@ -482,17 +456,20 @@
           </div>
         </div>
 
+        </div>
+
         <!-- Профиль -->
         <button
           type="button"
           id="headerProfileBtn"
           onclick="navigateTo('profile')"
-          class="header-jewel-btn h-9 inline-flex items-center gap-2 px-2.5 rounded-xl text-zinc-100 text-xs font-semibold cursor-pointer"
+          title="Профиль"
+          class="header-profile-badge h-9 inline-flex items-center gap-2 pl-1.5 pr-1.5 sm:pr-3 lg:pr-1.5 xl:pr-3 rounded-xl text-xs font-semibold cursor-pointer shrink-0"
         >
-          <span id="headerAvatarCircle" class="w-5 h-5 rounded-md bg-black/25 flex items-center justify-center text-[10px] font-bold overflow-hidden">
+          <span id="headerAvatarCircle" class="w-6 h-6 rounded-lg bg-black/35 flex items-center justify-center text-[10px] font-bold overflow-hidden">
             <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
           </span>
-          <span id="headerProfileName" class="hidden sm:inline max-w-[96px] truncate">Профиль</span>
+          <span id="headerProfileName" class="hidden sm:inline lg:hidden xl:inline max-w-[92px] truncate">Профиль</span>
         </button>
       </div>
     </div>
@@ -512,21 +489,17 @@
       </span>
       <span>Список</span>
     </button>
-    <button type="button" onclick="navigateTo('tierlist')" class="flex flex-col items-center gap-1 text-[11px] font-semibold text-zinc-300 hover:text-brand-400 cursor-pointer">
-      <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg>
-      <span>Тир-лист</span>
-    </button>
     <button type="button" onclick="navigateTo('calendar')" class="flex flex-col items-center gap-1 text-[11px] font-semibold text-zinc-300 hover:text-brand-400 cursor-pointer">
       <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
       <span>Календарь</span>
     </button>
-    <button type="button" onclick="navigateTo('ai')" class="flex flex-col items-center gap-1 text-[11px] font-semibold text-zinc-300 hover:text-brand-400 cursor-pointer">
+    <button type="button" onclick="navigateTo('seasons')" class="flex flex-col items-center gap-1 text-[11px] font-semibold text-zinc-300 hover:text-brand-400 cursor-pointer">
       <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M12 3l1.9 5.8a2 2 0 0 0 1.3 1.3L21 12l-5.8 1.9a2 2 0 0 0-1.3 1.3L12 21l-1.9-5.8a2 2 0 0 0-1.3-1.3L3 12l5.8-1.9a2 2 0 0 0 1.3-1.3L12 3z"/></svg>
-      <span>Подбор</span>
+      <span>Сезоны</span>
     </button>
-    <button type="button" onclick="navigateTo('settings')" class="flex flex-col items-center gap-1 text-[11px] font-semibold text-brand-300 hover:text-brand-400 cursor-pointer">
-      <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9"/></svg>
-      <span>Студия</span>
+    <button type="button" onclick="navigateTo('profile')" class="flex flex-col items-center gap-1 text-[11px] font-semibold text-brand-300 hover:text-brand-400 cursor-pointer">
+      <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+      <span>Профиль</span>
     </button>
   </nav>
 
@@ -3407,10 +3380,10 @@
     </defs>
   </svg>
 
-  <script src="js/themes.js?v=2026.38"></script>
-  <script src="js/app.js?v=2026.38"></script>
-  <script src="js/cinema-pro.js?v=2026.38"></script>
-  <script src="js/upscaler.js?v=2026.38"></script>
-  <script src="js/player-pro.js?v=2026.38"></script>
+  <script src="js/themes.js?v=2026.39"></script>
+  <script src="js/app.js?v=2026.39"></script>
+  <script src="js/cinema-pro.js?v=2026.39"></script>
+  <script src="js/upscaler.js?v=2026.39"></script>
+  <script src="js/player-pro.js?v=2026.39"></script>
 </body>
 </html>

@@ -83,7 +83,8 @@
       box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.24);
     }
     body[data-season-theme="default"]:not([data-ui-morph]) .top-nav-pill.nav-active::after {
-      background: #f4f4f5;
+      background: #ffffff;
+      box-shadow: 0 0 12px rgba(255, 255, 255, 0.45);
     }
 
     .font-display {
@@ -2154,52 +2155,101 @@ input:focus-visible {
   font-variant-numeric: tabular-nums;
 }
 
-/* Refined scrolled header surface separation — locked 60fps (zero layout reflow & zero heavy scroll blur) */
+/* Obsidian Lacquer Architectural Header — same clean bar layout, radically upgraded craft (locked 60fps) */
 header#siteHeader {
-  background: rgba(13, 15, 21, 0.92);
-  border-bottom: 1px solid rgba(255, 255, 255, 0.075);
+  background:
+    radial-gradient(460px 64px at 6% 0%, rgba(244, 63, 94, 0.12), transparent 72%),
+    linear-gradient(180deg, rgba(16, 18, 25, 0.96) 0%, rgba(10, 11, 16, 0.94) 100%);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.085);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.075), 0 10px 30px -18px rgba(0, 0, 0, 0.85);
   transition: background-color 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
 }
 header#siteHeader #siteHeaderInner {
-  height: 4rem;
+  height: 3.9rem;
   transition: height 0.2s cubic-bezier(0.16, 1, 0.3, 1);
 }
 header#siteHeader.is-scrolled {
-  background: rgba(19, 22, 31, 0.95);
+  background:
+    radial-gradient(420px 56px at 6% 0%, rgba(244, 63, 94, 0.10), transparent 70%),
+    linear-gradient(180deg, rgba(14, 16, 23, 0.98) 0%, rgba(9, 10, 15, 0.97) 100%);
   border-bottom-color: rgba(255, 255, 255, 0.12);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 16px 38px -16px rgba(0, 0, 0, 0.85);
-}
-@media (min-width: 1024px) {
-  header#siteHeader.is-scrolled {
-    top: 0.55rem;
-    max-width: min(91rem, calc(100vw - 2rem));
-    margin-left: auto;
-    margin-right: auto;
-    border-radius: 1.1rem;
-    border: 1px solid rgba(255, 255, 255, 0.12);
-  }
-  header#siteHeader.is-scrolled #headerScrollProgress {
-    left: 1rem;
-    right: 1rem;
-    bottom: 0;
-  }
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.10), 0 16px 40px -16px rgba(0, 0, 0, 0.94);
 }
 header#siteHeader.is-scrolled #siteHeaderInner {
-  height: 3.375rem;
+  height: 3.45rem;
 }
-header#siteHeader #headerLogoBox {
-  transition: transform 0.24s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.2s ease;
+.header-brand-emblem {
+  background: linear-gradient(145deg, #1b1e2b 0%, #0d0f16 100%);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16), 0 6px 18px -6px rgba(244, 63, 94, 0.35);
+  transition: transform 0.24s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.2s ease, box-shadow 0.2s ease;
+}
+a:hover .header-brand-emblem {
+  border-color: rgba(244, 63, 94, 0.45);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22), 0 8px 22px -6px rgba(244, 63, 94, 0.5);
+}
+.header-brand-slash {
+  color: var(--brand-500);
+  text-shadow: 0 0 14px rgba(244, 63, 94, 0.45);
 }
 header#siteHeader.is-scrolled #headerLogoBox {
-  transform: scale(0.92);
+  transform: scale(0.93);
+}
+.header-search-slot {
+  background: rgba(6, 7, 11, 0.85);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.65), 0 1px 0 rgba(255, 255, 255, 0.05);
+}
+.header-search-slot:hover {
+  background: rgba(11, 13, 20, 0.92);
+  border-color: rgba(255, 255, 255, 0.17);
+}
+.header-kbd {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.09) 0%, rgba(255, 255, 255, 0.04) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow: 0 1px 0 rgba(0, 0, 0, 0.55);
+}
+.header-control-rail {
+  background: rgba(7, 8, 13, 0.82);
+  border: 1px solid rgba(255, 255, 255, 0.085);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.55), 0 1px 0 rgba(255, 255, 255, 0.05);
+}
+.header-rail-btn {
+  background: transparent;
+  border: 1px solid transparent;
+  color: #a1a1aa;
+  transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease, transform 0.12s ease;
+}
+.header-rail-btn:hover {
+  background: rgba(255, 255, 255, 0.09);
+  border-color: rgba(255, 255, 255, 0.08);
+  color: #ffffff;
+}
+.header-rail-btn:active {
+  transform: scale(0.94);
+}
+.header-profile-badge {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.09) 0%, rgba(255, 255, 255, 0.035) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.13);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 6px 16px -8px rgba(0, 0, 0, 0.8);
+  color: #f4f4f5;
+  transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.12s ease;
+}
+.header-profile-badge:hover {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.14) 0%, rgba(255, 255, 255, 0.06) 100%);
+  border-color: rgba(255, 255, 255, 0.25);
+  color: #ffffff;
+}
+.header-profile-badge:active {
+  transform: scale(0.96);
 }
 #headerScrollProgress {
   position: absolute;
   left: 0;
   right: 0;
   bottom: -1px;
-  height: 1.5px;
-  background: linear-gradient(90deg, rgba(244, 244, 245, 0.25), var(--brand-500));
+  height: 2px;
+  background: linear-gradient(90deg, rgba(244, 63, 94, 0.25), var(--brand-500), rgba(255, 255, 255, 0.85));
   transform-origin: left center;
   transform: scaleX(0);
   opacity: 0;
@@ -2207,7 +2257,7 @@ header#siteHeader.is-scrolled #headerLogoBox {
   transition: opacity 0.22s ease;
 }
 header#siteHeader.is-scrolled #headerScrollProgress {
-  opacity: 0.85;
+  opacity: 0.95;
 }
 
 /* Unified catalog filter selects & toolbar */
@@ -2291,25 +2341,75 @@ body.player-open #scrollToTopBtn {
   pointer-events: none !important;
 }
 
-/* Editorial navigation links */
-.top-nav-pill {
-  position: relative;
-  border-radius: 0.75rem;
-  transition: color 0.18s ease, background-color 0.18s ease;
+body[data-season-theme="winter_obsidian"] header#siteHeader {
+  background:
+    radial-gradient(520px 68px at 8% 0%, rgba(203, 213, 225, 0.11), transparent 72%),
+    linear-gradient(180deg, rgba(14, 17, 25, 0.96) 0%, rgba(8, 10, 15, 0.94) 100%);
 }
-.top-nav-pill.nav-active {
-  background: rgba(255, 255, 255, 0.09);
-  color: #ffffff;
+body[data-season-theme="winter_obsidian"] header#siteHeader.is-scrolled {
+  background:
+    radial-gradient(460px 58px at 8% 0%, rgba(203, 213, 225, 0.09), transparent 70%),
+    linear-gradient(180deg, rgba(12, 15, 22, 0.98) 0%, rgba(7, 9, 14, 0.97) 100%);
 }
-.top-nav-pill.nav-active::after {
+/* Overhead Cinema Spotlight Active Indicator (gliding top lamp bar + soft downward light cone) */
+#topNavSlider {
+  position: absolute;
+  top: 0;
+  left: 0;
+  height: 46px;
+  width: 0;
+  pointer-events: none;
+  opacity: 0;
+  transform: translate3d(0, 0, 0);
+  transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), width 0.28s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.18s ease;
+}
+#topNavSlider::before {
   content: "";
   position: absolute;
-  left: 20%;
-  right: 20%;
-  bottom: 2px;
-  height: 2px;
-  border-radius: 9999px;
-  background: var(--brand-500);
+  top: 0;
+  left: 16%;
+  right: 16%;
+  height: 2.5px;
+  border-radius: 0 0 9999px 9999px;
+  background: linear-gradient(90deg, rgba(244, 63, 94, 0.15) 0%, var(--brand-400) 28%, #ffffff 50%, var(--brand-400) 72%, rgba(244, 63, 94, 0.15) 100%);
+  box-shadow: 0 2px 14px rgba(244, 63, 94, 0.65);
+}
+#topNavSlider::after {
+  content: "";
+  position: absolute;
+  top: 1px;
+  left: -14%;
+  right: -14%;
+  height: 46px;
+  background: radial-gradient(ellipse 68% 92% at 50% 0%, rgba(244, 63, 94, 0.20) 0%, rgba(244, 63, 94, 0.06) 48%, transparent 82%);
+}
+body[data-season-theme="winter_obsidian"] #topNavSlider::before {
+  background: linear-gradient(90deg, rgba(186, 230, 253, 0.12) 0%, rgba(226, 232, 240, 0.92) 28%, #ffffff 50%, rgba(226, 232, 240, 0.92) 72%, rgba(186, 230, 253, 0.12) 100%);
+  box-shadow: 0 2px 16px rgba(226, 232, 240, 0.78), 0 0 6px rgba(186, 230, 253, 0.55);
+}
+body[data-season-theme="winter_obsidian"] #topNavSlider::after {
+  background: radial-gradient(ellipse 70% 95% at 50% 0%, rgba(226, 232, 240, 0.21) 0%, rgba(186, 230, 253, 0.07) 48%, transparent 84%);
+}
+.top-nav-pill {
+  position: relative;
+  border-radius: 0;
+  color: #8b91a3;
+  transition: color 0.16s ease, text-shadow 0.16s ease;
+}
+.top-nav-pill:hover {
+  color: #f4f4f5;
+}
+.top-nav-pill.nav-active {
+  background: transparent;
+  color: #ffffff !important;
+  font-weight: 600 !important;
+  text-shadow: 0 0 18px rgba(226, 232, 240, 0.38);
+}
+.top-nav-pill.nav-active::after {
+  display: none !important;
+}
+.top-nav-pill .top-nav-count {
+  color: var(--brand-400);
 }
 
 /* Cinematic full-bleed Hero stage (paint-isolated for 60fps scrolling & video playback) */
@@ -3072,44 +3172,42 @@ input[type="search"]::-webkit-search-results-decoration {
   background: rgba(255, 255, 255, 0.1);
 }
 
-/* Crystalline Header Snow Toggle Button (zero continuous sticky-header repaints) */
+/* Editorial Minimal Weightless Ghost Header Buttons (zero borders, soft hover wash) */
 .snow-header-btn {
-  background: rgba(255, 255, 255, 0.045);
-  border: 1px solid rgba(255, 255, 255, 0.09);
-  color: rgba(161, 161, 170, 0.9);
-  transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease, transform 0.14s ease;
+  background: transparent;
+  border: 1px solid transparent;
+  color: rgba(161, 161, 170, 0.85);
+  transition: background-color 0.15s ease, color 0.15s ease, transform 0.12s ease;
 }
 .snow-header-btn:hover {
-  background: rgba(186, 230, 253, 0.1);
-  border-color: rgba(186, 230, 253, 0.28);
+  background: rgba(255, 255, 255, 0.075);
   color: #e0f2fe;
 }
 .snow-header-btn:active {
-  transform: scale(0.94);
+  transform: scale(0.93);
 }
 .snow-header-btn .snow-crystal-svg {
   transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1);
 }
 .snow-header-btn:hover .snow-crystal-svg {
-  transform: rotate(30deg) scale(1.07);
+  transform: rotate(30deg) scale(1.06);
 }
 .snow-header-btn.is-snow-on {
-  background: linear-gradient(145deg, rgba(186, 230, 253, 0.18) 0%, rgba(56, 189, 248, 0.07) 100%);
-  border-color: rgba(186, 230, 253, 0.38);
-  color: #e0f2fe;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.26);
+  background: transparent;
+  border-color: transparent;
+  color: #bae6fd;
+  box-shadow: none;
 }
 .snow-header-btn.is-snow-on:hover {
-  background: linear-gradient(145deg, rgba(186, 230, 253, 0.24) 0%, rgba(56, 189, 248, 0.12) 100%);
-  border-color: rgba(224, 242, 254, 0.52);
+  background: rgba(186, 230, 253, 0.1);
   color: #ffffff;
 }
 .snow-header-btn .snow-active-dot {
   position: absolute;
-  top: 5px;
-  right: 5px;
-  width: 5px;
-  height: 5px;
+  top: 6px;
+  right: 6px;
+  width: 4.5px;
+  height: 4.5px;
   border-radius: 9999px;
   background: #7dd3fc;
   opacity: 0;
@@ -3124,24 +3222,38 @@ input[type="search"]::-webkit-search-results-decoration {
   display: none;
 }
 
-/* Unified tactile jewel header buttons (zero box-shadow paint transitions) */
+/* Weightless editorial utility buttons + signature profile pill */
 .header-jewel-btn {
-  background: rgba(255, 255, 255, 0.05);
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1);
+  background: transparent;
+  border: 1px solid transparent;
+  box-shadow: none;
+  color: #a1a1aa;
   transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, transform 0.12s ease;
 }
 .header-jewel-btn:hover {
-  background: rgba(255, 255, 255, 0.1);
-  border-color: rgba(255, 255, 255, 0.2);
+  background: rgba(255, 255, 255, 0.075);
   color: #ffffff;
 }
 .header-jewel-btn:active {
+  transform: scale(0.95);
+}
+.header-profile-pill {
+  background: rgba(255, 255, 255, 0.055);
+  border: 1px solid rgba(255, 255, 255, 0.10);
+  color: #f4f4f5;
+  transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.12s ease;
+}
+.header-profile-pill:hover {
+  background: rgba(255, 255, 255, 0.11);
+  border-color: rgba(255, 255, 255, 0.22);
+  color: #ffffff;
+}
+.header-profile-pill:active {
   transform: scale(0.96);
 }
 .evening-header-btn:hover {
-  background: linear-gradient(145deg, rgba(244, 63, 94, 0.16), rgba(251, 191, 36, 0.08));
-  border-color: rgba(251, 113, 133, 0.36);
+  background: rgba(244, 63, 94, 0.12);
+  color: #ffffff;
 }
 .evening-header-btn .evening-star-svg {
   transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
