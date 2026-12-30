@@ -1,8 +1,8 @@
-const KITSUNE_SHELL_CACHE = 'kitsune-shell-v2026-45';
+const KITSUNE_SHELL_CACHE = 'kitsune-shell-v2026-46';
 const SHELL_ASSETS = [
   './',
   './index.html',
-  './css/styles.css?v=2026.44',
+  './css/styles.css?v=2026.46',
   './js/themes.js?v=2026.40',
   './js/app.js?v=2026.45',
   './js/cinema-pro.js?v=2026.44',
