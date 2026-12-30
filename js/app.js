@@ -2891,8 +2891,15 @@ function finalizeVoiceoverFallbackIfNeeded() {
 }
 
 function classifyAnimeFormat(title, altTitle, typeStr) {
-  const combined = `${title || ''} ${altTitle || ''} ${typeStr || ''}`.toLowerCase();
-  if (/(?:^|\s|\()(спэшл|спешл|special|ova|ова|oad|рекап|recap|pv|промо|тизер)(?=$|\s|\)|:|—|-)/i.test(combined)) {
+  const t = String(typeStr || '').trim().toLowerCase();
+  if (t) {
+    if (/(?:^|\b)(movie|фильм|п\/ф|полнометраж)/i.test(t)) return 'movie';
+    if (/(?:^|\b)(ova|oad|special|спэшл|спешл|ова|recap|рекап)/i.test(t)) return 'special';
+    if (/(?:^|\b)(tv|тв|ona|web|сериал|онгоинг)/i.test(t)) return 'tv';
+  }
+  const combined = `${title || ''} ${altTitle || ''}`.toLowerCase();
+  // Avoid matching normal title words like "Should Be Special" — only match explicit format tags
+  if (/(?:^|\s|\()(спэшл|спешл|ova|ова|oad|рекап|recap|tv\s*special|specials?)(?=$|\s|\)|:|—|-)/i.test(combined) && !/\bshould be special\b|\bmy special\b|\bvery special\b/i.test(combined)) {
     return 'special';
   }
   if (/(?:^|\s|\()(фильм|movie|п\/ф|полнометраж)(?=$|\s|\)|:|—|-)/i.test(combined)) {
@@ -2902,24 +2909,39 @@ function classifyAnimeFormat(title, altTitle, typeStr) {
 }
 
 function extractSeasonMarker(title, altTitle) {
-  const txt = `${title || ''} ${altTitle || ''}`.toLowerCase().replace(/ё/g, 'е');
-  const m = txt.match(/(?:сезон|season|часть|part|тв|tv)\s*[-–—]?\s*(\d+)/i)
+  const txt = `${title || ''} ${altTitle || ''}`
+    .toLowerCase()
+    .replace(/ё/g, 'е')
+    // Strip part/cour markers BEFORE season detection so "3 сезон. Часть 2" -> 3, not 2!
+    .replace(/(?:часть|part|cour)\s*[-–—]?\s*\d+/gi, ' ');
+  const m = txt.match(/(?:сезон|season|тв|tv)\s*[-–—]?\s*(\d+)/i)
     || txt.match(/(?:^|\s|\()(\d+)(?:st|nd|rd|th)?(?:\s*(?:сезон|season))(?=$|\s|\))/i)
     || txt.match(/\br([2-9])\b/i)
-    || txt.match(/\s([2-9])(?=$|\s|:|\/)/);
+    || txt.match(/\s([2-9])(?=$|\s|:|\/|\.)/);
   if (m) return Number(m[1]);
-  if (/(?:^|\s|\()втор(?:ой|ая)(?:\s+сезон|\s+часть|\))/i.test(txt)) return 2;
-  if (/(?:^|\s|\()трет(?:ий|ья)(?:\s+сезон|\s+часть|\))/i.test(txt)) return 3;
-  if (/(?:^|\s|\()четверт(?:ый|ая)(?:\s+сезон|\s+часть|\))/i.test(txt)) return 4;
-  if (/(?:^|\s|\()пят(?:ый|ая)(?:\s+сезон|\s+часть|\))/i.test(txt)) return 5;
-  if (/(?:^|\s|\()шест(?:ой|ая)(?:\s+сезон|\s+часть|\))/i.test(txt)) return 6;
+  if (/(?:^|\s|\()втор(?:ой|ая)(?:\s+сезон|\))/i.test(txt)) return 2;
+  if (/(?:^|\s|\()трет(?:ий|ья)(?:\s+сезон|\))/i.test(txt)) return 3;
+  if (/(?:^|\s|\()четверт(?:ый|ая)(?:\s+сезон|\))/i.test(txt)) return 4;
+  if (/(?:^|\s|\()пят(?:ый|ая)(?:\s+сезон|\))/i.test(txt)) return 5;
+  if (/(?:^|\s|\()шест(?:ой|ая)(?:\s+сезон|\))/i.test(txt)) return 6;
   if (/\bii\b/i.test(txt)) return 2;
   if (/\biii\b/i.test(txt)) return 3;
   if (/\biv\b/i.test(txt)) return 4;
   return 1;
 }
 
-async function resolveNativeAniLibriaRelease(anime) {
+function stripAnimeQueryNoise(raw) {
+  return String(raw || '')
+    .split(/[:—–\-|(]/)[0]
+    .replace(/\b(?:season|part|cour|tv|сезон|часть|тв|фильм|movie)\s*\d*\b/gi, ' ')
+    .replace(/\b\d+(?:st|nd|rd|th)\b/gi, ' ')
+    .replace(/\b(?:ii|iii|iv|v)\b/gi, ' ')
+    .replace(/\s+\d+$/, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+async function resolveNativeAniLibriaRelease(anime, extraTitles = []) {
   if (!anime) return null;
   const targetFormat = classifyAnimeFormat(anime.title, anime.altTitle, anime.type);
   const targetSeason = extractSeasonMarker(anime.title, anime.altTitle);
@@ -2934,47 +2956,58 @@ async function resolveNativeAniLibriaRelease(anime) {
     if (candFormat !== targetFormat) return false;
     const candSeason = extractSeasonMarker(x.title, x.altTitle);
     const sameYrStrict = targetYear > 0 && Number(x.year) > 0 && Math.abs(Number(x.year) - targetYear) <= 1;
-    // Enforce season match strictly when both specify season > 1, OR when years don't match
+    // Enforce season match strictly when both specify different seasons > 1, OR when years don't match
     // (allows subtitled sequels like "Магическая битва: Смертельная миграция" 2026 -> "Магическая битва 3" 2026!)
     if (candSeason !== targetSeason) {
-      if (targetSeason > 1 && candSeason > 1) return false;
+      if (targetSeason > 1 && candSeason > 1 && !sameYrStrict) return false;
       if (!sameYrStrict) return false;
     }
-    // Never match a 1–2 episode OVA/Special onto a multi-episode TV series (e.g. Black Clover 170 ep vs Black Clover Special 1 ep)
+    // Never match a 1–2 episode OVA/Special onto a multi-episode TV series (e.g. Black Clover 170 ep vs Special 1 ep)
     const candEps = Number(epsLen || x.episodes || 0);
     if (targetFormat === 'tv' && targetEps >= 6 && candEps > 0 && candEps <= 2 && !x.isOngoing) return false;
     return true;
   };
 
   // 1. Direct exact ID or anilibria_alias lookup (fastest: 1 single ~200ms request!)
-  const directKeys = [];
-  if (anime.releaseId) directKeys.push(String(anime.releaseId));
-  if (anime.alias && !directKeys.includes(anime.alias)) directKeys.push(anime.alias);
+  if (!extraTitles.length) {
+    const directKeys = [];
+    if (anime.releaseId) directKeys.push(String(anime.releaseId));
+    if (anime.alias && !directKeys.includes(anime.alias)) directKeys.push(anime.alias);
 
-  for (const k of directKeys) {
-    const full = await fetchAniLibriaJson(`/anime/releases/${encodeURIComponent(k)}`, 3800);
-    if (full && Array.isArray(full.episodes) && full.episodes.length) {
-      const normFull = normalizeRelease(full);
-      if (!anime.releaseId && normFull && !isCompatibleCandidate(normFull, full.episodes.length)) {
-        continue;
+    for (const k of directKeys) {
+      const full = await fetchAniLibriaJson(`/anime/releases/${encodeURIComponent(k)}`, 3800);
+      if (full && Array.isArray(full.episodes) && full.episodes.length) {
+        const normFull = normalizeRelease(full);
+        if (!anime.releaseId && normFull && !isCompatibleCandidate(normFull, full.episodes.length)) {
+          continue;
+        }
+        return full;
       }
-      return full;
     }
   }
 
-  // 2. Smart parallel search fallback (Russian title + English/Romaji altTitle + clean base franchise title!)
+  // 2. Multi-query parallel search across Russian, Romaji, English & cleaned franchise bases!
   const queries = [];
   const pushQ = (q) => {
-    const clean = String(q || '').trim();
-    if (clean.length >= 2 && !queries.includes(clean)) queries.push(clean);
+    const clean = String(q || '').replace(/\s+/g, ' ').trim();
+    if (clean.length >= 3 && !queries.some(x => x.toLowerCase() === clean.toLowerCase())) {
+      queries.push(clean);
+    }
   };
   pushQ(anime.title);
-  const shortBase = String(anime.title || '').split(/[:—–\-]/)[0].trim();
-  if (shortBase.length >= 4 && shortBase !== anime.title) pushQ(shortBase);
+  const shortRuBase = stripAnimeQueryNoise(anime.title);
+  if (shortRuBase.length >= 3) pushQ(shortRuBase);
   pushQ(anime.altTitle);
+  const shortEnBase = stripAnimeQueryNoise(anime.altTitle);
+  if (shortEnBase.length >= 3) pushQ(shortEnBase);
+  (Array.isArray(extraTitles) ? extraTitles : []).forEach(t => {
+    pushQ(t);
+    const cleaned = stripAnimeQueryNoise(t);
+    if (cleaned.length >= 3) pushQ(cleaned);
+  });
 
   const searchResults = await Promise.all(
-    queries.slice(0, 3).map(q => fetchAniLibriaJson(`/app/search/releases?query=${encodeURIComponent(q)}`, 3800))
+    queries.slice(0, 5).map(q => fetchAniLibriaJson(`/app/search/releases?query=${encodeURIComponent(q)}`, 4000))
   );
   const candidates = [];
   const seen = new Set();
@@ -2990,52 +3023,65 @@ async function resolveNativeAniLibriaRelease(anime) {
   });
 
   if (!candidates.length) return null;
-  const targetRu = normalizeTitleForMatch(anime.title);
-  const targetRuBase = normalizeTitleForMatch(shortBase);
-  const targetEn = normalizeTitleForMatch(anime.altTitle);
+
+  const targetTitlesNorm = [anime.title, anime.altTitle, ...(Array.isArray(extraTitles) ? extraTitles : [])]
+    .map(normalizeTitleForMatch)
+    .filter(s => s.length >= 2);
+  const targetBasesNorm = [shortRuBase, shortEnBase, ...(Array.isArray(extraTitles) ? extraTitles.map(stripAnimeQueryNoise) : [])]
+    .map(normalizeTitleForMatch)
+    .filter(s => s.length >= 4);
 
   let matched = null;
   if (targetMal) {
     matched = candidates.find(x => Number(x.malId) === targetMal) || null;
   }
   if (!matched) {
+    // Exact Russian / English / Romaji match within ±1 year
     matched = candidates.find(x => {
       const sameYr = !targetYear || !x.year || Math.abs(Number(x.year) - targetYear) <= 1;
       const xRu = normalizeTitleForMatch(x.title);
       const xEn = normalizeTitleForMatch(x.altTitle);
-      return sameYr && (
-        (targetRu && xRu === targetRu) ||
-        (targetEn && (xEn === targetEn || xRu === targetEn))
-      );
+      return sameYr && targetTitlesNorm.some(t => (xRu && xRu === t) || (xEn && xEn === t));
     }) || null;
   }
-  if (!matched && targetYear > 0 && targetRuBase.length >= 5) {
-    // Subtitled sequel match in same year (e.g. "Магическая битва: Смертельная миграция" 2026 -> "Магическая битва 3" 2026)
+  if (!matched && targetYear > 0 && targetBasesNorm.length) {
+    // Franchise base match in the exact same release year (±1) on EITHER Russian or Romaji/English!
     matched = candidates.find(x => {
       if (!x.year || Math.abs(Number(x.year) - targetYear) > 1) return false;
-      const xBase = normalizeTitleForMatch(String(x.title || '').split(/[:—–\-]/)[0]).replace(/\s+\d+$/, '').trim();
-      return xBase && (xBase === targetRuBase || xBase.startsWith(targetRuBase) || targetRuBase.startsWith(xBase));
+      const xBases = [stripAnimeQueryNoise(x.title), stripAnimeQueryNoise(x.altTitle)]
+        .map(normalizeTitleForMatch)
+        .filter(s => s.length >= 4);
+      return targetBasesNorm.some(tb => xBases.some(xb => xb === tb || xb.startsWith(tb) || tb.startsWith(xb)));
     }) || null;
   }
   if (!matched) {
-    // Strict season- & format-safe overlap match
-    const targetWords = new Set(targetRu.split(' ').filter(w => w.length >= 3));
-    if (targetWords.size >= 2) {
-      let best = null;
-      let bestScore = 0;
-      candidates.forEach(x => {
-        const sameYr = !targetYear || !x.year || Math.abs(Number(x.year) - targetYear) <= 1;
-        if (!sameYr) return;
-        const xWords = normalizeTitleForMatch(x.title).split(' ').filter(w => w.length >= 3);
-        const overlap = xWords.filter(w => targetWords.has(w)).length;
-        const score = overlap / Math.max(targetWords.size, xWords.length, 1);
-        if (score >= 0.72 && score > bestScore) {
-          bestScore = score;
-          best = x;
-        }
+    // Bilingual word-overlap scoring across BOTH Russian title AND English/Romaji altTitle!
+    let best = null;
+    let bestScore = 0;
+    const scoreWordOverlap = (aStr, bStr) => {
+      const aWords = new Set(aStr.split(' ').filter(w => w.length >= 3));
+      const bWords = bStr.split(' ').filter(w => w.length >= 3);
+      if (aWords.size < 2 || bWords.length < 2) return 0;
+      const overlap = bWords.filter(w => aWords.has(w)).length;
+      return overlap / Math.max(aWords.size, bWords.length, 1);
+    };
+    candidates.forEach(x => {
+      const sameYr = !targetYear || !x.year || Math.abs(Number(x.year) - targetYear) <= 1;
+      if (!sameYr) return;
+      const xStrs = [normalizeTitleForMatch(x.title), normalizeTitleForMatch(x.altTitle)].filter(Boolean);
+      let sMax = 0;
+      targetTitlesNorm.forEach(t => {
+        xStrs.forEach(xs => {
+          const s = scoreWordOverlap(t, xs);
+          if (s > sMax) sMax = s;
+        });
       });
-      matched = best;
-    }
+      if (sMax >= 0.65 && sMax > bestScore) {
+        bestScore = sMax;
+        best = x;
+      }
+    });
+    matched = best;
   }
 
   if (!matched?.releaseId) return null;
@@ -3046,6 +3092,30 @@ async function resolveNativeAniLibriaRelease(anime) {
     return full;
   }
   return null;
+}
+
+async function retryNativeAniLibriaWithAniList(anime, media) {
+  if (!anime || !media || state.currentAnime?.id !== anime.id) return;
+  if (state.anilibriaEpisodes.length > 0) return;
+  const extra = [media.title?.romaji, media.title?.english].filter(Boolean);
+  if (!extra.length) return;
+  const full = await resolveNativeAniLibriaRelease(state.currentAnime, extra);
+  if (!full || state.currentAnime?.id !== anime.id || !Array.isArray(full.episodes) || !full.episodes.length) return;
+
+  state.currentAnimeFullApi = full;
+  const cleanAlEps = (full.episodes || [])
+    .filter(e => Number.isInteger(Number(e?.ordinal)) && Number(e.ordinal) > 0)
+    .sort((a, b) => Number(a.ordinal) - Number(b.ordinal));
+  state.anilibriaEpisodes = cleanAlEps.length ? cleanAlEps : full.episodes;
+  state.currentAnime.episodes = Math.max(state.currentAnime.episodes || 0, state.anilibriaEpisodes.length);
+  state.anilibriaLookupDone = true;
+  renderVoiceoverBar(false);
+  renderEpisodesRibbon(getCurrentTotalEpisodes(), state.currentEpisode);
+
+  // If user didn't manually pick another studio and we had auto-fallen back to Kodik, upgrade smoothly to native HLS!
+  if (!state.manualVoiceSelected && state.activeVoiceSource !== 'anilibria') {
+    selectVoiceover('anilibria', true);
+  }
 }
 
 async function openAnimePlayer(anime, startEp = null, resumeSec = 0, fromHistory = false) {
@@ -3217,6 +3287,9 @@ async function openAnimePlayer(anime, startEp = null, resumeSec = 0, fromHistory
   if (!full || !Array.isArray(full.episodes) || !full.episodes.length) {
     renderVoiceoverBar(false);
     finalizeVoiceoverFallbackIfNeeded();
+    if (state.currentAnimeAniList) {
+      retryNativeAniLibriaWithAniList(anime, state.currentAnimeAniList);
+    }
     return;
   }
 
@@ -3580,15 +3653,25 @@ function renderVoiceoverBar(isLoading = false) {
 
   const alLbl = document.getElementById('voiceBtnAniLibriaLabel');
   const hasNativeAl = state.anilibriaEpisodes.length > 0;
+  const alKodikMirror = !hasNativeAl ? dubs.find(d => d.isAniLibriaMirror) : null;
+  const isAlKodikActive = Boolean(activeExt && alKodikMirror && activeExt.key === alKodikMirror.key);
+
   if (alBtn) {
-    const alUnavailable = state.anilibriaLookupDone && !hasNativeAl;
+    const alUnavailable = state.anilibriaLookupDone && !hasNativeAl && !alKodikMirror;
     alBtn.disabled = alUnavailable;
     if (alLbl) {
-      alLbl.textContent = alUnavailable
-        ? 'AniLibria · Нет HLS'
-        : (hasNativeAl ? `AniLibria · HLS (${state.anilibriaEpisodes.length} эп.)` : 'AniLibria · HLS');
+      if (hasNativeAl) {
+        alLbl.textContent = `AniLibria · HLS (${state.anilibriaEpisodes.length} эп.)`;
+      } else if (alKodikMirror) {
+        alLbl.textContent = `AniLibria · Kodik (${alKodikMirror.episodes.size} эп.)`;
+      } else if (alUnavailable) {
+        alLbl.textContent = 'AniLibria · Нет озвучки';
+      } else {
+        alLbl.textContent = 'AniLibria · HLS';
+      }
     }
-    alBtn.className = isAlActive && !alUnavailable
+    const alBtnSelected = (isAlActive && !alUnavailable && hasNativeAl) || isAlKodikActive;
+    alBtn.className = alBtnSelected
       ? 'px-3.5 py-1.5 rounded-full bg-brand-600 text-white text-xs font-bold transition-colors cursor-pointer shadow-md shadow-brand-600/20'
       : alUnavailable
         ? 'px-3.5 py-1.5 rounded-full bg-white/[0.04] border border-white/10 text-zinc-500 text-xs font-medium disabled:opacity-50 cursor-not-allowed'
@@ -3637,7 +3720,11 @@ function renderVoiceoverBar(isLoading = false) {
         hint.textContent = 'Прямой поток AniLibria HLS (480p–1080p · без рекламы)';
       }
     } else if (activeExt) {
-      hint.textContent = `Озвучка ${activeExt.label} (${activeExt.episodes.size} эп.) · Плеер ${activeExt.playerName || 'Kodik'}`;
+      if (activeExt.isAniLibriaMirror && !hasNativeAl) {
+        hint.textContent = `Озвучка AniLibria (${activeExt.episodes.size} эп.) через Kodik · прямой HLS скрыт на серверах AniLibria`;
+      } else {
+        hint.textContent = `Озвучка ${activeExt.label} (${activeExt.episodes.size} эп.) · Плеер ${activeExt.playerName || 'Kodik'}`;
+      }
     }
   }
 
@@ -3660,6 +3747,11 @@ function selectAniDubVoiceover() {
 function selectVoiceover(sourceKey, isAuto = false) {
   if (!sourceKey) return;
   if (sourceKey === 'animevost') sourceKey = 'anilibria';
+  // If user clicked the AniLibria pill and native HLS is removed/unavailable on anilibria.top, route seamlessly to Kodik AniLibria mirror!
+  if (sourceKey === 'anilibria' && state.anilibriaEpisodes.length === 0 && state.anilibriaLookupDone) {
+    const alMirror = (state.externalDubs || []).find(d => d.isAniLibriaMirror);
+    if (alMirror) sourceKey = `external:${alMirror.key}`;
+  }
   if (!isAuto) {
     state.manualVoiceSelected = true;
     if (state.currentAnime?.id) {
@@ -5164,6 +5256,7 @@ async function loadAniListEnrichmentForModal(anime) {
     ? `query ($idMal: Int) {
         Media(idMal: $idMal, type: ANIME) {
           id idMal source averageScore meanScore popularity bannerImage
+          title { romaji english }
           coverImage { color }
           nextAiringEpisode { episode airingAt }
           studios(isMain: true) { nodes { name } }
@@ -5203,6 +5296,7 @@ async function loadAniListEnrichmentForModal(anime) {
     : `query ($search: String) {
         Media(search: $search, type: ANIME) {
           id idMal source averageScore meanScore popularity bannerImage
+          title { romaji english }
           coverImage { color }
           nextAiringEpisode { episode airingAt }
           studios(isMain: true) { nodes { name } }
@@ -5249,6 +5343,10 @@ async function loadAniListEnrichmentForModal(anime) {
   if (state.currentAnime?.id !== anime.id || !data?.Media) return;
   const media = data.Media;
   state.currentAnimeAniList = media;
+  // Second-chance native AniLibria HLS match using exact AniList romaji/english titles if initial lookup missed!
+  if (state.anilibriaLookupDone && state.anilibriaEpisodes.length === 0) {
+    retryNativeAniLibriaWithAniList(anime, media);
+  }
   const mainStudio = media.studios?.nodes?.[0]?.name || '';
   if (mainStudio && !state.currentAnime.studio) {
     state.currentAnime.studio = mainStudio;
