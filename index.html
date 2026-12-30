@@ -8,7 +8,7 @@
   <link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32.png?v=2026.8" />
   <link rel="shortcut icon" href="favicon.ico?v=2026.8" />
   <link rel="apple-touch-icon" sizes="180x180" href="assets/apple-touch-icon.png?v=2026.8" />
-  <link rel="manifest" href="manifest.webmanifest?v=2026.37" />
+  <link rel="manifest" href="manifest.webmanifest?v=2026.38" />
   <meta name="theme-color" content="#09090b" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
@@ -58,7 +58,7 @@
     };
   </script>
 
-  <link rel="stylesheet" href="css/styles.css?v=2026.37" />
+  <link rel="stylesheet" href="css/styles.css?v=2026.38" />
 </head>
 <body class="min-h-screen flex flex-col font-sans selection:bg-brand-500 selection:text-white anim-60fps pb-20 lg:pb-0">
 
@@ -275,55 +275,99 @@
           <div
             id="omikujiPopoverCard"
             onclick="event.stopPropagation()"
-            class="dropdown-unfold hidden absolute right-0 top-full mt-2.5 w-80 sm:w-[400px] bg-[#111115] border border-white/15 rounded-2xl shadow-[0_28px_80px_rgba(0,0,0,0.92)] p-4 z-50 space-y-3.5"
+            class="dropdown-unfold hidden absolute right-0 top-full mt-2.5 w-[350px] sm:w-[416px] bg-[#0e0f14] border border-white/[0.11] rounded-2xl shadow-[0_28px_80px_rgba(0,0,0,0.92)] p-4 z-50 space-y-3"
           >
-            <div class="flex items-center justify-between border-b border-white/10 pb-2.5">
-              <div>
-                <div id="omikujiTopStatus" class="text-[11px] font-semibold text-brand-400">Быстрый подбор</div>
-                <div class="text-sm font-display font-bold text-white">Что посмотреть сегодня?</div>
+            <div class="flex items-center justify-between gap-2 pb-2.5 border-b border-white/[0.08]">
+              <div class="min-w-0">
+                <div id="omikujiTopStatus" class="text-[11px] font-semibold text-brand-400 truncate">На один вечер · 3 варианта</div>
+                <div class="text-sm font-display font-bold text-white tracking-[-0.01em]">Что посмотреть вечером?</div>
               </div>
               <button
                 type="button"
                 onclick="runSmartEveningPicker(true)"
-                class="px-2.5 py-1 rounded-lg bg-brand-600 hover:bg-brand-500 text-xs font-bold text-white transition-colors cursor-pointer"
-              >Подобрать 3</button>
+                class="shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/[0.07] hover:bg-brand-600 border border-white/[0.10] hover:border-brand-500 text-xs font-bold text-white transition-colors cursor-pointer"
+                title="Показать другие 3 варианта"
+              >
+                <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 3 21 3 21 8"/><line x1="4" y1="20" x2="21" y2="3"/><polyline points="21 16 21 21 16 21"/><line x1="15" y1="15" x2="21" y2="21"/><line x1="4" y1="4" x2="9" y2="9"/></svg>
+                <span>Другой вариант</span>
+              </button>
             </div>
 
-            <div class="space-y-2">
-              <div class="flex flex-wrap items-center gap-1.5">
-                <span class="text-[11px] text-zinc-400 mr-1">Длина:</span>
-                <button type="button" data-ev-len="movie" onclick="setEveningFilter('len','movie')" class="ev-chip px-2.5 py-1 rounded-lg bg-white/[0.06] text-zinc-300 text-[11px] font-semibold cursor-pointer">Фильм</button>
-                <button type="button" data-ev-len="short" onclick="setEveningFilter('len','short')" class="ev-chip px-2.5 py-1 rounded-lg bg-brand-600 text-white text-[11px] font-bold cursor-pointer">До 13 эп.</button>
-                <button type="button" data-ev-len="mid" onclick="setEveningFilter('len','mid')" class="ev-chip px-2.5 py-1 rounded-lg bg-white/[0.06] text-zinc-300 text-[11px] font-semibold cursor-pointer">14–26 эп.</button>
-                <button type="button" data-ev-len="long" onclick="setEveningFilter('len','long')" class="ev-chip px-2.5 py-1 rounded-lg bg-white/[0.06] text-zinc-300 text-[11px] font-semibold cursor-pointer">27+ эп.</button>
-                <button type="button" data-ev-len="any" onclick="setEveningFilter('len','any')" class="ev-chip px-2.5 py-1 rounded-lg bg-white/[0.06] text-zinc-300 text-[11px] font-semibold cursor-pointer">Любая</button>
-              </div>
-              <div class="flex flex-wrap items-center justify-between gap-2">
-                <div class="flex flex-wrap items-center gap-1.5">
-                  <span class="text-[11px] text-zinc-400 mr-1">Статус:</span>
-                  <button type="button" data-ev-status="completed" onclick="setEveningFilter('status','completed')" class="ev-chip px-2.5 py-1 rounded-lg bg-brand-600 text-white text-[11px] font-bold cursor-pointer">Завершённые</button>
-                  <button type="button" data-ev-status="any" onclick="setEveningFilter('status','any')" class="ev-chip px-2.5 py-1 rounded-lg bg-white/[0.06] text-zinc-300 text-[11px] font-semibold cursor-pointer">Любой</button>
+            <!-- 4 быстрых пресета -->
+            <div class="grid grid-cols-2 gap-1.5">
+              <button type="button" data-ev-preset="planned" onclick="setEveningPreset('planned')" class="ev-preset-btn" data-active="false">
+                <span class="flex items-center justify-between gap-1.5 w-full">
+                  <span class="truncate font-semibold">Из «В планах»</span>
+                  <span id="evPlannedCountBadge" class="text-[10px] font-mono px-1.5 py-0.5 rounded-md bg-white/[0.08] text-zinc-300 tabular-nums">0</span>
+                </span>
+                <span class="text-[10px] text-zinc-400 truncate">Твой личный список</span>
+              </button>
+              <button type="button" data-ev-preset="top85" onclick="setEveningPreset('top85')" class="ev-preset-btn" data-active="false">
+                <span class="flex items-center justify-between gap-1.5 w-full">
+                  <span class="truncate font-semibold">Топ 8.5+</span>
+                  <span class="text-[10px] text-amber-300 font-bold">★</span>
+                </span>
+                <span class="text-[10px] text-zinc-400 truncate">Проверенные шедевры</span>
+              </button>
+              <button type="button" data-ev-preset="one_night" onclick="setEveningPreset('one_night')" class="ev-preset-btn" data-active="true">
+                <span class="flex items-center justify-between gap-1.5 w-full">
+                  <span class="truncate font-semibold">На один вечер</span>
+                  <span class="text-[10px] text-zinc-400 font-mono">≤13</span>
+                </span>
+                <span class="text-[10px] text-zinc-400 truncate">Короткое или фильм</span>
+              </button>
+              <button type="button" data-ev-preset="hit" onclick="setEveningPreset('hit')" class="ev-preset-btn" data-active="false">
+                <span class="flex items-center justify-between gap-1.5 w-full">
+                  <span class="truncate font-semibold">Случайный хит</span>
+                  <span class="text-[10px] text-brand-400 font-bold">✦</span>
+                </span>
+                <span class="text-[10px] text-zinc-400 truncate">Сюрприз из популярного</span>
+              </button>
+            </div>
+
+            <!-- Результаты подбора -->
+            <div id="smartEveningResults" class="space-y-2 max-h-[272px] overflow-y-auto no-scrollbar">
+              <div class="text-xs text-zinc-400 text-center py-5">Подбираем идеальный вариант...</div>
+            </div>
+
+            <!-- Свёрнутые тонкие фильтры -->
+            <details id="eveningAdvancedFilters" class="rounded-xl bg-white/[0.025] border border-white/[0.07] px-3 py-2">
+              <summary class="text-[11px] font-semibold text-zinc-400 hover:text-zinc-200 cursor-pointer select-none flex items-center justify-between list-none">
+                <span>Тонкие фильтры (длина, вайб, просмотренные)</span>
+                <svg class="w-3.5 h-3.5 text-zinc-500 transition-transform" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 9 6 6 6-6"/></svg>
+              </summary>
+              <div class="pt-2.5 mt-2 border-t border-white/[0.07] space-y-2">
+                <div class="flex flex-wrap items-center gap-1">
+                  <span class="text-[10px] uppercase tracking-wider text-zinc-500 mr-1">Длина</span>
+                  <button type="button" data-ev-len="movie" onclick="setEveningFilter('len','movie')" class="ev-chip px-2 py-0.5 rounded-md bg-white/[0.06] text-zinc-300 text-[11px] font-semibold cursor-pointer">Фильм</button>
+                  <button type="button" data-ev-len="short" onclick="setEveningFilter('len','short')" class="ev-chip px-2 py-0.5 rounded-md bg-brand-600 text-white text-[11px] font-bold cursor-pointer">До 13</button>
+                  <button type="button" data-ev-len="mid" onclick="setEveningFilter('len','mid')" class="ev-chip px-2 py-0.5 rounded-md bg-white/[0.06] text-zinc-300 text-[11px] font-semibold cursor-pointer">14–26</button>
+                  <button type="button" data-ev-len="long" onclick="setEveningFilter('len','long')" class="ev-chip px-2 py-0.5 rounded-md bg-white/[0.06] text-zinc-300 text-[11px] font-semibold cursor-pointer">27+</button>
+                  <button type="button" data-ev-len="any" onclick="setEveningFilter('len','any')" class="ev-chip px-2 py-0.5 rounded-md bg-white/[0.06] text-zinc-300 text-[11px] font-semibold cursor-pointer">Любая</button>
                 </div>
-                <label class="inline-flex items-center gap-1.5 text-[11px] text-zinc-300 cursor-pointer select-none">
-                  <input type="checkbox" id="eveningHideSeenChk" checked onchange="toggleEveningHideSeen(this.checked)" class="w-3.5 h-3.5 accent-rose-500 cursor-pointer" />
-                  <span>Без просмотренных</span>
-                </label>
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <div class="flex flex-wrap items-center gap-1">
+                    <span class="text-[10px] uppercase tracking-wider text-zinc-500 mr-1">Статус</span>
+                    <button type="button" data-ev-status="completed" onclick="setEveningFilter('status','completed')" class="ev-chip px-2 py-0.5 rounded-md bg-brand-600 text-white text-[11px] font-bold cursor-pointer">Завершённые</button>
+                    <button type="button" data-ev-status="any" onclick="setEveningFilter('status','any')" class="ev-chip px-2 py-0.5 rounded-md bg-white/[0.06] text-zinc-300 text-[11px] font-semibold cursor-pointer">Любой</button>
+                  </div>
+                  <label class="inline-flex items-center gap-1.5 text-[11px] text-zinc-300 cursor-pointer select-none">
+                    <input type="checkbox" id="eveningHideSeenChk" checked onchange="toggleEveningHideSeen(this.checked)" class="w-3.5 h-3.5 accent-rose-500 cursor-pointer" />
+                    <span>Без просмотренных</span>
+                  </label>
+                </div>
+                <div class="flex flex-wrap items-center gap-1">
+                  <span class="text-[10px] uppercase tracking-wider text-zinc-500 mr-1">Вайб</span>
+                  <button type="button" data-ev-mood="any" onclick="setEveningFilter('mood','any')" class="ev-chip px-2 py-0.5 rounded-md bg-brand-600 text-white text-[11px] font-bold cursor-pointer">Любой</button>
+                  <button type="button" data-ev-mood="action" onclick="setEveningFilter('mood','action')" class="ev-chip px-2 py-0.5 rounded-md bg-white/[0.06] text-zinc-300 text-[11px] font-semibold cursor-pointer">Экшен</button>
+                  <button type="button" data-ev-mood="fantasy" onclick="setEveningFilter('mood','fantasy')" class="ev-chip px-2 py-0.5 rounded-md bg-white/[0.06] text-zinc-300 text-[11px] font-semibold cursor-pointer">Фэнтези</button>
+                  <button type="button" data-ev-mood="thriller" onclick="setEveningFilter('mood','thriller')" class="ev-chip px-2 py-0.5 rounded-md bg-white/[0.06] text-zinc-300 text-[11px] font-semibold cursor-pointer">Триллер</button>
+                  <button type="button" data-ev-mood="drama" onclick="setEveningFilter('mood','drama')" class="ev-chip px-2 py-0.5 rounded-md bg-white/[0.06] text-zinc-300 text-[11px] font-semibold cursor-pointer">Драма</button>
+                  <button type="button" data-ev-mood="comedy" onclick="setEveningFilter('mood','comedy')" class="ev-chip px-2 py-0.5 rounded-md bg-white/[0.06] text-zinc-300 text-[11px] font-semibold cursor-pointer">Комедия</button>
+                  <button type="button" data-ev-mood="cozy" onclick="setEveningFilter('mood','cozy')" class="ev-chip px-2 py-0.5 rounded-md bg-white/[0.06] text-zinc-300 text-[11px] font-semibold cursor-pointer">Уют</button>
+                </div>
               </div>
-              <div class="flex flex-wrap items-center gap-1.5">
-                <span class="text-[11px] text-zinc-400 mr-1">Вайб:</span>
-                <button type="button" data-ev-mood="any" onclick="setEveningFilter('mood','any')" class="ev-chip px-2.5 py-1 rounded-lg bg-brand-600 text-white text-[11px] font-bold cursor-pointer">Любой</button>
-                <button type="button" data-ev-mood="action" onclick="setEveningFilter('mood','action')" class="ev-chip px-2.5 py-1 rounded-lg bg-white/[0.06] text-zinc-300 text-[11px] font-semibold cursor-pointer">Экшен</button>
-                <button type="button" data-ev-mood="fantasy" onclick="setEveningFilter('mood','fantasy')" class="ev-chip px-2.5 py-1 rounded-lg bg-white/[0.06] text-zinc-300 text-[11px] font-semibold cursor-pointer">Фэнтези</button>
-                <button type="button" data-ev-mood="thriller" onclick="setEveningFilter('mood','thriller')" class="ev-chip px-2.5 py-1 rounded-lg bg-white/[0.06] text-zinc-300 text-[11px] font-semibold cursor-pointer">Детектив / Триллер</button>
-                <button type="button" data-ev-mood="drama" onclick="setEveningFilter('mood','drama')" class="ev-chip px-2.5 py-1 rounded-lg bg-white/[0.06] text-zinc-300 text-[11px] font-semibold cursor-pointer">Стекло / Драма</button>
-                <button type="button" data-ev-mood="comedy" onclick="setEveningFilter('mood','comedy')" class="ev-chip px-2.5 py-1 rounded-lg bg-white/[0.06] text-zinc-300 text-[11px] font-semibold cursor-pointer">Комедия</button>
-                <button type="button" data-ev-mood="cozy" onclick="setEveningFilter('mood','cozy')" class="ev-chip px-2.5 py-1 rounded-lg bg-white/[0.06] text-zinc-300 text-[11px] font-semibold cursor-pointer">Уют / Романтика</button>
-              </div>
-            </div>
-
-            <div id="smartEveningResults" class="space-y-2 max-h-64 overflow-y-auto no-scrollbar">
-              <div class="text-xs text-zinc-400 text-center py-4">Выбери параметры или нажми «Подобрать 3»</div>
-            </div>
+            </details>
           </div>
         </div>
 
@@ -875,37 +919,48 @@
   </section>
 
   <!-- СТРАНИЦА 3: РЕАЛЬНЫЙ КАЛЕНДАРЬ РЕЛИЗОВ ANILIBRIA -->
-  <section id="page-calendar" class="page-view hidden relative z-10 flex-1 max-w-[92rem] w-full mx-auto px-4 sm:px-6 py-6 space-y-6">
-    <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4 bg-dark-900 border border-white/10 rounded-3xl p-6">
-      <div class="space-y-1">
-        <h2 class="font-display font-black text-2xl text-white tracking-[-0.02em]">Расписание выходов AniLibria</h2>
-        <p id="calendarSubtitleInfo" class="text-sm text-zinc-400">
-          Загружаем актуальное еженедельное расписание релизов напрямую из API AniLibria...
-        </p>
+  <section id="page-calendar" class="page-view hidden relative z-10 flex-1 max-w-[92rem] w-full mx-auto px-4 sm:px-6 py-6 space-y-5">
+    <div class="bg-dark-900 border border-white/[0.08] rounded-3xl p-5 sm:p-6 space-y-4">
+      <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+        <div class="space-y-1">
+          <div class="text-[11px] font-mono uppercase tracking-[0.16em] text-brand-400 font-bold">Эфирная сетка · AniLibria</div>
+          <h2 class="font-display font-black text-2xl sm:text-3xl text-white tracking-[-0.025em]">Расписание выходов</h2>
+          <p id="calendarSubtitleInfo" class="text-xs sm:text-sm text-zinc-400">
+            Загружаем актуальное еженедельное расписание релизов напрямую из API AniLibria...
+          </p>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <div class="px-3.5 py-2 rounded-xl bg-white/[0.035] border border-white/[0.08] text-right tabular-nums">
+            <div id="calendarRealtimeClock" class="font-mono font-bold text-sm text-white leading-tight">--:--:--</div>
+            <div id="calendarRealtimeDate" class="text-[11px] text-zinc-400 leading-tight mt-0.5">Загрузка...</div>
+          </div>
+          <button type="button" onclick="toggleCalendarMyOnly()" id="calendarMyOnlyBtn" class="px-3 py-2 rounded-xl bg-white/[0.05] hover:bg-emerald-500/15 border border-white/[0.09] text-xs font-semibold text-zinc-200 transition-colors cursor-pointer">
+            Мои онгоинги
+          </button>
+          <button type="button" onclick="toggleCalendarClassicRedubs()" id="calendarClassicToggleBtn" class="px-3 py-2 rounded-xl bg-white/[0.05] hover:bg-white/[0.10] border border-white/[0.09] text-xs font-semibold text-zinc-300 transition-colors cursor-pointer">
+            Классика: Скрыта
+          </button>
+          <button type="button" onclick="toggleCalendarMode()" id="calendarViewModeBtn" class="px-3 py-2 rounded-xl bg-white/[0.05] hover:bg-white/[0.10] border border-white/[0.09] text-xs font-semibold text-zinc-300 transition-colors cursor-pointer">
+            С сегодня
+          </button>
+          <button type="button" onclick="loadRealAniLibriaSchedule(true)" title="Обновить расписание" class="h-9 px-3.5 rounded-xl bg-brand-600 hover:bg-brand-500 inline-flex items-center gap-1.5 text-xs font-bold text-white transition-colors cursor-pointer">
+            <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg>
+            <span class="hidden sm:inline">Обновить</span>
+          </button>
+        </div>
       </div>
 
-      <div class="flex flex-wrap items-center gap-2.5">
-        <div class="px-4 py-2 rounded-2xl bg-dark-800 border border-white/10 text-right tabular-nums">
-          <div id="calendarRealtimeClock" class="font-bold text-base text-white">--:--:--</div>
-          <div id="calendarRealtimeDate" class="text-xs text-zinc-400">Загрузка...</div>
-        </div>
-        <button type="button" onclick="toggleCalendarMyOnly()" id="calendarMyOnlyBtn" class="px-3.5 py-2.5 rounded-xl bg-white/[0.06] hover:bg-emerald-500/20 border border-white/10 text-xs font-semibold text-zinc-200 cursor-pointer">
-          Только мои онгоинги
-        </button>
-        <button type="button" onclick="toggleCalendarClassicRedubs()" id="calendarClassicToggleBtn" class="px-3.5 py-2.5 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-xs font-semibold text-zinc-200 cursor-pointer">
-          Переозвучка классики: Скрыта
-        </button>
-        <button type="button" onclick="toggleCalendarMode()" id="calendarViewModeBtn" class="px-3.5 py-2.5 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-xs font-semibold text-zinc-200 cursor-pointer">
-          Скрыть прошедшие дни
-        </button>
-        <button type="button" onclick="loadRealAniLibriaSchedule(true)" class="px-4 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-500 text-xs font-bold text-white cursor-pointer">
-          Обновить
-        </button>
-      </div>
+      <!-- Полоса дней недели -->
+      <div id="calendarDayRibbon" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pt-3 border-t border-white/[0.07]"></div>
     </div>
 
-    <div id="calendarMySummaryBar" class="hidden px-4 py-3 rounded-2xl bg-emerald-500/10 border border-emerald-500/25 flex flex-wrap items-center justify-between gap-2 text-xs text-emerald-200"></div>
+    <div id="calendarMySummaryBar" class="hidden px-4 py-2.5 rounded-2xl bg-emerald-500/[0.08] border border-emerald-500/25 flex flex-wrap items-center justify-between gap-2 text-xs text-emerald-200"></div>
 
+    <!-- Выделенная витрина "Выходит сегодня" -->
+    <div id="calendarTodaySpotlight" class="hidden"></div>
+
+    <!-- Остальные дни недели / выбранный день -->
     <div id="calendarDaysGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"></div>
   </section>
 
@@ -1720,10 +1775,10 @@
             <!-- Панель личной переписки с другом -->
             <div id="friendDmPanel" class="hidden lg:col-span-7 rounded-2xl bg-[#101015] border border-white/[0.12] overflow-hidden flex flex-col">
               <div class="px-4 py-3 bg-[#15151c] border-b border-white/[0.08] flex items-center justify-between gap-3">
-                <div class="flex items-center gap-2.5 min-w-0">
-                  <div id="dmHeaderAvatar" class="relative w-9 h-9 rounded-xl bg-dark-800 border border-white/15 overflow-hidden shrink-0 flex items-center justify-center font-display font-bold text-xs text-white"></div>
+                <div onclick="openActiveDmFriendProfile()" title="Открыть профиль друга" class="flex items-center gap-2.5 min-w-0 cursor-pointer group">
+                  <div id="dmHeaderAvatar" class="relative w-9 h-9 rounded-xl bg-dark-800 border border-white/15 group-hover:border-brand-400/60 overflow-hidden shrink-0 flex items-center justify-center font-display font-bold text-xs text-white transition-colors"></div>
                   <div class="min-w-0">
-                    <div id="dmHeaderNick" class="font-display font-bold text-sm text-white truncate">Друг</div>
+                    <div id="dmHeaderNick" class="font-display font-bold text-sm text-white group-hover:text-brand-300 truncate transition-colors">Друг</div>
                     <div id="dmHeaderStatus" class="text-[11px] text-zinc-400 truncate">Офлайн</div>
                   </div>
                 </div>
@@ -3176,6 +3231,7 @@
           </div>
         </div>
         <div class="flex items-center gap-2 self-start sm:self-center">
+          <button type="button" id="pubProfileDmBtn" onclick="openDmFromPublicProfileModal()" class="px-3.5 py-2 rounded-xl bg-white/[0.07] hover:bg-white/[0.14] border border-white/10 text-zinc-100 text-xs font-semibold cursor-pointer">Написать</button>
           <button type="button" id="pubProfileFriendActionBtn" onclick="toggleFriendFromPublicModal()" class="px-4 py-2 rounded-xl bg-brand-600 hover:bg-brand-500 text-white text-xs font-bold cursor-pointer">+ В друзья</button>
           <button type="button" onclick="closePublicProfileModal()" class="w-9 h-9 rounded-xl bg-white/10 hover:bg-rose-500/20 text-zinc-300 flex items-center justify-center cursor-pointer">✕</button>
         </div>
@@ -3351,10 +3407,10 @@
     </defs>
   </svg>
 
-  <script src="js/themes.js?v=2026.37"></script>
-  <script src="js/app.js?v=2026.37"></script>
-  <script src="js/cinema-pro.js?v=2026.37"></script>
-  <script src="js/upscaler.js?v=2026.37"></script>
-  <script src="js/player-pro.js?v=2026.37"></script>
+  <script src="js/themes.js?v=2026.38"></script>
+  <script src="js/app.js?v=2026.38"></script>
+  <script src="js/cinema-pro.js?v=2026.38"></script>
+  <script src="js/upscaler.js?v=2026.38"></script>
+  <script src="js/player-pro.js?v=2026.38"></script>
 </body>
 </html>

@@ -4010,6 +4010,122 @@ body.hero-halo-ready:not(.player-open) #heroAmbientHalo {
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
 }
 
+/* Obsidian Broadcast Calendar + Smart Evening Popover (v2026.38) */
+.cal-day-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  flex-shrink: 0;
+  padding: 0.45rem 0.78rem;
+  border-radius: 0.75rem;
+  background: rgba(255, 255, 255, 0.035);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  color: #a1a1aa;
+  font-size: 12px;
+  line-height: 1;
+  cursor: pointer;
+  transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease;
+}
+.cal-day-pill:hover {
+  background: rgba(255, 255, 255, 0.08);
+  color: #ffffff;
+}
+.cal-day-pill[data-today="true"] {
+  border-color: rgba(16, 185, 129, 0.35);
+  color: #e4e4e7;
+}
+.cal-day-pill[data-active="true"] {
+  background: var(--season-accent, #f43f5e);
+  border-color: transparent;
+  color: #ffffff;
+}
+.cal-day-count {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 10px;
+  font-weight: 700;
+  padding: 0.14rem 0.38rem;
+  border-radius: 0.4rem;
+  background: rgba(255, 255, 255, 0.09);
+  color: inherit;
+}
+.cal-day-pill[data-active="true"] .cal-day-count {
+  background: rgba(0, 0, 0, 0.24);
+}
+.cal-day-panel {
+  background: var(--season-surface, #0e0f14);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 1.35rem;
+}
+.cal-today-spotlight {
+  position: relative;
+  border-color: rgba(255, 255, 255, 0.11);
+  border-left: 3px solid var(--season-accent, #f43f5e);
+}
+.cal-row-item {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  border-radius: 0.85rem;
+  background: rgba(255, 255, 255, 0.028);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  cursor: pointer;
+  transition: background-color 0.16s ease, border-color 0.16s ease;
+}
+.cal-row-item:hover {
+  background: rgba(255, 255, 255, 0.065);
+  border-color: rgba(255, 255, 255, 0.15);
+}
+.cal-row-item.is-mine {
+  background: rgba(16, 185, 129, 0.075);
+  border-color: rgba(52, 211, 153, 0.30);
+}
+.cal-row-item.is-mine:hover {
+  background: rgba(16, 185, 129, 0.12);
+  border-color: rgba(52, 211, 153, 0.50);
+}
+.ev-preset-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.2rem;
+  padding: 0.55rem 0.72rem;
+  border-radius: 0.85rem;
+  background: rgba(255, 255, 255, 0.032);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  color: #e4e4e7;
+  font-size: 12px;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+.ev-preset-btn:hover {
+  background: rgba(255, 255, 255, 0.07);
+  border-color: rgba(255, 255, 255, 0.16);
+}
+.ev-preset-btn[data-active="true"] {
+  background: rgba(244, 63, 94, 0.14);
+  border-color: var(--season-accent, rgba(244, 63, 94, 0.65));
+  color: #ffffff;
+}
+.ev-result-card {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  padding: 0.55rem 0.65rem;
+  border-radius: 0.9rem;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.075);
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+.ev-result-card:hover {
+  background: rgba(255, 255, 255, 0.07);
+  border-color: rgba(255, 255, 255, 0.18);
+}
+#eveningAdvancedFilters[open] summary svg {
+  transform: rotate(180deg);
+}
+
 /* Polished player action dock below video + animated active episode wave */
 .player-control-dock {
   background: rgba(255, 255, 255, 0.028);

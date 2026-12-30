@@ -1728,9 +1728,39 @@ async function loadHomeStreamingShelves() {
 }
 
 // -------------------------------------------------------------------------
-// 6. SMART EVENING PICKER ("ЧТО ПОСМОТРЕТЬ СЕГОДНЯ?")
+// 6. SMART EVENING PICKER ("ЧТО ПОСМОТРЕТЬ ВЕЧЕРОМ?")
 // -------------------------------------------------------------------------
-const eveningPickerState = { len: 'short', status: 'completed', mood: 'any', hideSeen: true };
+const eveningPickerState = {
+  preset: 'one_night', // 'planned' | 'top85' | 'one_night' | 'hit' | 'custom'
+  len: 'short',
+  status: 'completed',
+  mood: 'any',
+  hideSeen: true,
+  lastPickIds: []
+};
+
+function syncEveningPresetUI() {
+  const plannedCount = Object.values(state.myList || {}).filter(x => x && x.userStatus === 'planned').length;
+  const badge = document.getElementById('evPlannedCountBadge');
+  if (badge) badge.textContent = String(plannedCount);
+
+  document.querySelectorAll('[data-ev-preset]').forEach(btn => {
+    const active = btn.getAttribute('data-ev-preset') === eveningPickerState.preset;
+    btn.setAttribute('data-active', active ? 'true' : 'false');
+  });
+
+  const statusLabel = document.getElementById('omikujiTopStatus');
+  if (statusLabel) {
+    const map = {
+      planned: `Из «В планах» · ${plannedCount} в списке`,
+      top85: 'Топ 8.5+ · Проверенные шедевры',
+      one_night: 'На один вечер · короткое или фильм',
+      hit: 'Случайный хит · сюрприз на вечер',
+      custom: 'Свои фильтры · быстрый подбор'
+    };
+    statusLabel.textContent = map[eveningPickerState.preset] || 'Быстрый подбор на вечер';
+  }
+}
 
 function toggleSmartEveningPopover(e) {
   if (e) e.stopPropagation();
@@ -1740,7 +1770,17 @@ function toggleSmartEveningPopover(e) {
   document.getElementById('themeMiniMenuDropdown')?.classList.add('hidden');
   closeHeaderMiniMenu();
   card.classList.toggle('hidden');
-  if (willOpen) runSmartEveningPicker(false);
+  if (willOpen) {
+    syncEveningPresetUI();
+    runSmartEveningPicker(eveningPickerState.preset === 'hit');
+  }
+}
+
+function setEveningPreset(preset) {
+  eveningPickerState.preset = preset;
+  eveningPickerState.lastPickIds = [];
+  syncEveningPresetUI();
+  runSmartEveningPicker(preset === 'hit' || preset === 'planned');
 }
 
 function toggleEveningHideSeen(checked) {
@@ -1750,21 +1790,52 @@ function toggleEveningHideSeen(checked) {
 
 function setEveningFilter(type, value) {
   eveningPickerState[type] = value;
+  eveningPickerState.preset = 'custom';
+  eveningPickerState.lastPickIds = [];
   const attr = type === 'len' ? 'data-ev-len' : type === 'status' ? 'data-ev-status' : 'data-ev-mood';
   document.querySelectorAll(`[${attr}]`).forEach(btn => {
     const active = btn.getAttribute(attr) === value;
     btn.className = active
-      ? 'ev-chip px-2.5 py-1 rounded-lg bg-brand-600 text-white text-[11px] font-bold cursor-pointer'
-      : 'ev-chip px-2.5 py-1 rounded-lg bg-white/[0.06] text-zinc-300 text-[11px] font-semibold cursor-pointer';
+      ? 'ev-chip px-2 py-0.5 rounded-md bg-brand-600 text-white text-[11px] font-bold cursor-pointer'
+      : 'ev-chip px-2 py-0.5 rounded-md bg-white/[0.06] text-zinc-300 text-[11px] font-semibold cursor-pointer';
   });
+  syncEveningPresetUI();
   runSmartEveningPicker(false);
+}
+
+function toggleEveningCardBookmark(e, animeId) {
+  if (e) e.stopPropagation();
+  const anime = getAnimeById(animeId);
+  if (!anime) return;
+  const cur = state.myList[anime.id]?.userStatus || '';
+  if (!cur) {
+    state.myList[anime.id] = { ...anime, userStatus: 'planned', addedAt: Date.now() };
+    showToast(`Добавлено в «В планах»: ${getAnimeDisplayTitle(anime)}`);
+  } else {
+    delete state.myList[anime.id];
+    showToast('Удалено из списка');
+  }
+  saveUserScopedData();
+  syncMyListBadge();
+  syncEveningPresetUI();
+  const btn = e?.currentTarget;
+  if (btn) {
+    const nowIn = Boolean(state.myList[anime.id]);
+    btn.title = nowIn ? 'Убрать из списка' : 'В «В планах»';
+    btn.className = `shrink-0 w-7 h-7 rounded-lg inline-flex items-center justify-center border transition-colors cursor-pointer ${nowIn ? 'bg-emerald-500/20 border-emerald-400/40 text-emerald-300' : 'bg-white/[0.05] hover:bg-white/[0.14] border-white/[0.10] text-zinc-300 hover:text-white'}`;
+    btn.innerHTML = nowIn
+      ? '<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>'
+      : '<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>';
+  }
 }
 
 async function runSmartEveningPicker(shuffle = false) {
   const box = document.getElementById('smartEveningResults');
   if (!box) return;
-  box.innerHTML = `<div class="py-4 text-center text-xs text-zinc-400">Подбираем реальные тайтлы...</div>`;
+  syncEveningPresetUI();
+  box.innerHTML = `<div class="py-5 text-center text-xs text-zinc-400">Подбираем 3 варианта...</div>`;
 
+  const preset = eveningPickerState.preset || 'one_night';
   const moodKeywords = {
     action: ['экшен', 'боевик', 'сёнен', 'приключения', 'самураи', 'боевые'],
     fantasy: ['фэнтези', 'магия', 'исэкай', 'сверхъестественное'],
@@ -1774,85 +1845,157 @@ async function runSmartEveningPicker(shuffle = false) {
     cozy: ['романтика', 'повседневность', 'комедия', 'музыка']
   };
 
-  const pool = [...state.catalog, ...FALLBACK_CATALOG];
-  const uniqueMap = new Map();
-  pool.forEach(a => { if (a?.id) uniqueMap.set(a.id, a); });
+  let list = [];
+  let tagLabel = '';
 
-  if (eveningPickerState.len === 'movie') {
-    const yMov = await fetchYaniJson('/anime?limit=30&types=movie&sort=top', 4500);
-    (Array.isArray(yMov) ? yMov : []).map(normalizeYaniAnime).forEach(a => {
-      if (a?.id) uniqueMap.set(a.id, a);
-    });
-  } else if (eveningPickerState.status === 'completed') {
-    const yExtra = await fetchYaniJson('/anime?limit=30&status=released&sort=top', 4500);
-    (Array.isArray(yExtra) ? yExtra : []).map(normalizeYaniAnime).forEach(a => {
-      if (a?.id) uniqueMap.set(a.id, a);
-    });
-  }
+  if (preset === 'planned') {
+    list = Object.values(state.myList || {}).filter(item => item && item.userStatus === 'planned');
+    tagLabel = 'В твоих планах';
+    if (!list.length) {
+      box.innerHTML = `
+        <div class="py-5 px-3 text-center space-y-2.5 rounded-xl bg-white/[0.025] border border-white/[0.07]">
+          <div class="text-xs font-semibold text-zinc-200">Список «В планах» пока пуст</div>
+          <div class="text-[11px] text-zinc-400">Добавляй тайтлы кнопкой «+» на карточках, или попробуй подборку шедевров прямо сейчас.</div>
+          <button type="button" onclick="setEveningPreset('top85')" class="px-3 py-1.5 rounded-lg bg-brand-600 hover:bg-brand-500 text-xs font-bold text-white cursor-pointer">Показать Топ 8.5+</button>
+        </div>
+      `;
+      return;
+    }
+  } else {
+    const pool = [...state.catalog, ...FALLBACK_CATALOG];
+    const uniqueMap = new Map();
+    pool.forEach(a => { if (a?.id) uniqueMap.set(a.id, a); });
 
-  const seenIds = new Set();
-  const seenMalIds = new Set();
-  if (eveningPickerState.hideSeen) {
-    Object.values(state.myList || {}).forEach(item => {
-      if (item && (item.userStatus === 'completed' || item.userStatus === 'watching')) {
-        seenIds.add(item.id);
-        if (item.malId) seenMalIds.add(Number(item.malId));
-      }
-    });
-    Object.values(state.watchHistory || {}).forEach(h => {
-      if (h?.anime?.id) seenIds.add(h.anime.id);
-      if (h?.anime?.malId) seenMalIds.add(Number(h.anime.malId));
-    });
-  }
+    if (preset === 'top85' || preset === 'hit' || (preset === 'custom' && eveningPickerState.status === 'completed')) {
+      const yExtra = await fetchYaniJson('/anime?limit=35&status=released&sort=top', 4500);
+      (Array.isArray(yExtra) ? yExtra : []).map(normalizeYaniAnime).forEach(a => {
+        if (a?.id) uniqueMap.set(a.id, a);
+      });
+    } else if (preset === 'one_night') {
+      const [yMov, yRel] = await Promise.all([
+        fetchYaniJson('/anime?limit=20&types=movie&sort=top', 4000),
+        fetchYaniJson('/anime?limit=30&status=released&sort=top', 4000)
+      ]);
+      [...(Array.isArray(yMov) ? yMov : []), ...(Array.isArray(yRel) ? yRel : [])].map(normalizeYaniAnime).forEach(a => {
+        if (a?.id) uniqueMap.set(a.id, a);
+      });
+    } else if (preset === 'custom' && eveningPickerState.len === 'movie') {
+      const yMov = await fetchYaniJson('/anime?limit=30&types=movie&sort=top', 4500);
+      (Array.isArray(yMov) ? yMov : []).map(normalizeYaniAnime).forEach(a => {
+        if (a?.id) uniqueMap.set(a.id, a);
+      });
+    }
 
-  let list = Array.from(uniqueMap.values()).filter(a => {
+    const seenIds = new Set();
+    const seenMalIds = new Set();
     if (eveningPickerState.hideSeen) {
-      if (seenIds.has(a.id) || (a.malId && seenMalIds.has(Number(a.malId)))) return false;
+      Object.values(state.myList || {}).forEach(item => {
+        if (item && (item.userStatus === 'completed' || item.userStatus === 'watching')) {
+          seenIds.add(item.id);
+          if (item.malId) seenMalIds.add(Number(item.malId));
+        }
+      });
+      Object.values(state.watchHistory || {}).forEach(h => {
+        if (h?.anime?.id) seenIds.add(h.anime.id);
+        if (h?.anime?.malId) seenMalIds.add(Number(h.anime.malId));
+      });
     }
-    if (eveningPickerState.status === 'completed' && a.isOngoing) return false;
-    const eps = Number(a.episodes) || 0;
-    const isMovie = /фильм|movie|п\/ф/i.test(`${a.type || ''} ${a.title || ''}`) || eps === 1;
-    if (eveningPickerState.len === 'movie' && !isMovie) return false;
-    if (eveningPickerState.len === 'short' && (eps > 13 || isMovie)) return false;
-    if (eveningPickerState.len === 'mid' && (eps < 14 || eps > 26)) return false;
-    if (eveningPickerState.len === 'long' && eps < 27) return false;
-    if (eveningPickerState.mood !== 'any') {
-      const kws = moodKeywords[eveningPickerState.mood] || [];
-      const gs = (a.genres || []).join(' ').toLowerCase();
-      if (!kws.some(k => gs.includes(k))) return false;
+
+    const allCandidates = Array.from(uniqueMap.values()).filter(a => {
+      if (!a || a.isAnnouncement) return false;
+      if (eveningPickerState.hideSeen && (seenIds.has(a.id) || (a.malId && seenMalIds.has(Number(a.malId))))) return false;
+      return true;
+    });
+
+    if (preset === 'top85') {
+      list = allCandidates.filter(a => (parseFloat(a.rating) || 0) >= 8.5);
+      if (list.length < 3) list = allCandidates.filter(a => (parseFloat(a.rating) || 0) >= 8.0);
+      tagLabel = 'Топ-рейтинг';
+    } else if (preset === 'one_night') {
+      list = allCandidates.filter(a => {
+        if (a.isOngoing) return false;
+        const eps = Number(a.episodes) || 0;
+        const isMovie = /фильм|movie|п\/ф/i.test(`${a.type || ''} ${a.title || ''}`) || eps === 1;
+        return isMovie || (eps > 0 && eps <= 13);
+      });
+      tagLabel = 'На 1 вечер';
+    } else if (preset === 'hit') {
+      list = allCandidates.filter(a => (parseFloat(a.rating) || 0) >= 7.6 || a.poster !== POSTER_FALLBACK_SVG);
+      tagLabel = 'Хит';
+    } else {
+      list = allCandidates.filter(a => {
+        if (eveningPickerState.status === 'completed' && a.isOngoing) return false;
+        const eps = Number(a.episodes) || 0;
+        const isMovie = /фильм|movie|п\/ф/i.test(`${a.type || ''} ${a.title || ''}`) || eps === 1;
+        if (eveningPickerState.len === 'movie' && !isMovie) return false;
+        if (eveningPickerState.len === 'short' && (eps > 13 || isMovie)) return false;
+        if (eveningPickerState.len === 'mid' && (eps < 14 || eps > 26)) return false;
+        if (eveningPickerState.len === 'long' && eps < 27) return false;
+        if (eveningPickerState.mood !== 'any') {
+          const kws = moodKeywords[eveningPickerState.mood] || [];
+          const gs = (a.genres || []).join(' ').toLowerCase();
+          if (!kws.some(k => gs.includes(k))) return false;
+        }
+        return true;
+      });
+      tagLabel = 'Подбор';
     }
-    return true;
-  });
+  }
 
   if (!list.length) {
-    box.innerHTML = `<div class="py-4 text-center text-xs text-zinc-400">Под такие строгие фильтры сейчас нет совпадений — попробуй «Любой вайб», «Любая длина» или сними «Без просмотренных».</div>`;
+    box.innerHTML = `<div class="py-5 text-center text-xs text-zinc-400">Под такие фильтры нет совпадений — попробуй другой пресет или сними «Без просмотренных».</div>`;
     return;
   }
 
   list.sort((a, b) => (parseFloat(b.rating) || 0) - (parseFloat(a.rating) || 0));
-  if (shuffle && list.length > 3) {
-    const topSlice = list.slice(0, Math.min(20, list.length));
-    for (let i = topSlice.length - 1; i > 0; i--) {
+
+  const shouldShuffle = shuffle || preset === 'hit';
+  if (shouldShuffle && list.length > 3) {
+    const prevSet = new Set(eveningPickerState.lastPickIds || []);
+    let poolForShuffle = list.slice(0, Math.min(30, list.length));
+    const freshOnly = poolForShuffle.filter(a => !prevSet.has(a.id));
+    if (freshOnly.length >= 3) poolForShuffle = freshOnly;
+    for (let i = poolForShuffle.length - 1; i > 0; i--) {
       const j = Math.floor(Math.random() * (i + 1));
-      [topSlice[i], topSlice[j]] = [topSlice[j], topSlice[i]];
+      [poolForShuffle[i], poolForShuffle[j]] = [poolForShuffle[j], poolForShuffle[i]];
     }
-    list = topSlice;
+    list = poolForShuffle;
   }
 
   const picks = list.slice(0, 3);
+  eveningPickerState.lastPickIds = picks.map(a => a.id);
+
   box.innerHTML = picks.map(a => {
     registerAnime(a);
     const safeId = escapeHtml(a.id);
     const isMov = /фильм|movie|п\/ф/i.test(`${a.type || ''} ${a.title || ''}`) || Number(a.episodes) === 1;
     const lenLabel = isMov ? 'Фильм' : (a.episodes ? `${a.episodes} эп.` : '');
+    const inList = Boolean(state.myList?.[a.id]);
     return `
-      <div onclick="document.getElementById('omikujiPopoverCard').classList.add('hidden'); openAnimeById('${safeId}');" class="p-2 rounded-xl bg-dark-800 hover:bg-dark-700 border border-white/10 hover:border-brand-500/50 flex items-center gap-3 cursor-pointer transition-colors group">
-        <img src="${escapeHtml(a.poster || POSTER_FALLBACK_SVG)}" onerror="this.src='${POSTER_FALLBACK_SVG}'" alt="" class="w-10 h-14 rounded-lg object-cover shrink-0" />
-        <div class="min-w-0 flex-1">
-          <div class="text-xs font-bold text-white truncate group-hover:text-brand-300">${escapeHtml(getAnimeDisplayTitle(a))}</div>
-          <div class="text-[11px] text-amber-300 font-semibold tabular-nums mt-0.5">${a.rating ? '★ ' + escapeHtml(a.rating) + ' · ' : ''}${lenLabel}${a.year ? ' · ' + a.year : ''}</div>
-          <div class="text-[11px] text-zinc-400 truncate">${escapeHtml((a.genres || []).slice(0, 2).join(', '))}</div>
+      <div onclick="document.getElementById('omikujiPopoverCard').classList.add('hidden'); openAnimeById('${safeId}');" class="ev-result-card group">
+        <img src="${escapeHtml(a.poster || POSTER_FALLBACK_SVG)}" onerror="this.src='${POSTER_FALLBACK_SVG}'" alt="" class="w-11 h-[62px] rounded-lg object-cover shrink-0 bg-dark-800" />
+        <div class="min-w-0 flex-1 space-y-0.5">
+          <div class="text-xs font-bold text-white truncate group-hover:text-brand-300 transition-colors">${escapeHtml(getAnimeDisplayTitle(a))}</div>
+          <div class="flex items-center gap-1.5 text-[11px] tabular-nums">
+            ${a.rating ? `<span class="text-amber-300 font-bold">★ ${escapeHtml(a.rating)}</span>` : ''}
+            ${lenLabel ? `<span class="text-zinc-300">${lenLabel}</span>` : ''}
+            ${a.year ? `<span class="text-zinc-500">· ${a.year}</span>` : ''}
+          </div>
+          <div class="flex items-center gap-1.5 text-[10px] text-zinc-400 truncate">
+            ${tagLabel ? `<span class="px-1.5 py-0.5 rounded bg-white/[0.06] text-zinc-300 font-semibold shrink-0">${escapeHtml(tagLabel)}</span>` : ''}
+            <span class="truncate">${escapeHtml((a.genres || []).slice(0, 2).join(', '))}</span>
+          </div>
         </div>
+        <button
+          type="button"
+          onclick="toggleEveningCardBookmark(event, '${safeId}')"
+          title="${inList ? 'Убрать из списка' : 'В «В планах»'}"
+          class="shrink-0 w-7 h-7 rounded-lg inline-flex items-center justify-center border transition-colors cursor-pointer ${inList ? 'bg-emerald-500/20 border-emerald-400/40 text-emerald-300' : 'bg-white/[0.05] hover:bg-white/[0.14] border-white/[0.10] text-zinc-300 hover:text-white'}"
+        >
+          ${inList
+            ? '<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>'
+            : '<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>'}
+        </button>
       </div>
     `;
   }).join('');
@@ -3592,13 +3735,30 @@ function getNormalizedFriendsList() {
       frame: live?.frame || localAcc?.frame || storedObj.frame || '',
       rank: live?.rank || localAcc?.rank || storedObj.rank || 'Участник KITSUNE',
       watchingNow: live?.watchingNow || null,
+      bio: live?.bio || localAcc?.bio || storedObj.bio || '',
       showcase: live?.showcase || localAcc?.showcase || storedObj.showcase || [],
+      collection: live?.collection || localAcc?.collection || storedObj.collection || [],
+      favorites: live?.favorites || localAcc?.favorites || storedObj.favorites || [],
       collectionCount: live?.collectionCount ?? localAcc?.collection?.length ?? storedObj.collectionCount ?? 0,
       favoritesCount: live?.favoritesCount ?? localAcc?.favorites?.length ?? storedObj.favoritesCount ?? 0,
       online: isSocialFriendOnline(nk)
     });
   });
   return res;
+}
+
+function compactAnimeListForP2p(items, limit = 40) {
+  if (!Array.isArray(items)) return [];
+  return items.slice(0, limit).filter(a => a && a.id).map(a => ({
+    id: a.id,
+    title: a.title || '',
+    titleEn: a.titleEn || '',
+    poster: a.poster || '',
+    rating: a.rating || '',
+    year: a.year || '',
+    type: a.type || '',
+    genres: Array.isArray(a.genres) ? a.genres.slice(0, 3) : []
+  }));
 }
 
 function upsertFriendRecord(profileData) {
@@ -3615,9 +3775,12 @@ function upsertFriendRecord(profileData) {
     avatar: profileData.avatar || existing.avatar || '',
     frame: profileData.frame ?? existing.frame ?? '',
     rank: profileData.rank || existing.rank || 'Участник KITSUNE',
+    bio: profileData.bio || existing.bio || '',
     collectionCount: profileData.collectionCount ?? existing.collectionCount ?? 0,
     favoritesCount: profileData.favoritesCount ?? existing.favoritesCount ?? 0,
-    showcase: Array.isArray(profileData.showcase) && profileData.showcase.length ? profileData.showcase.slice(0, 3) : (existing.showcase || [])
+    showcase: Array.isArray(profileData.showcase) && profileData.showcase.length ? compactAnimeListForP2p(profileData.showcase, 3) : (existing.showcase || []),
+    collection: Array.isArray(profileData.collection) && profileData.collection.length ? compactAnimeListForP2p(profileData.collection, 40) : (existing.collection || []),
+    favorites: Array.isArray(profileData.favorites) && profileData.favorites.length ? compactAnimeListForP2p(profileData.favorites, 40) : (existing.favorites || [])
   });
   if (idx >= 0) state.friendsList[idx] = merged;
   else state.friendsList.push(merged);
@@ -3629,7 +3792,7 @@ function upsertFriendRecord(profileData) {
 function getSelfSocialHelloPacket() {
   const nick = getMySocialNickname();
   const completed = typeof getCompletedCollectionItems === 'function' ? getCompletedCollectionItems() : [];
-  const favCount = Object.keys(state.favorites || {}).length;
+  const favItems = Object.values(state.favorites || {});
   return {
     type: 'social_hello',
     nickname: nick,
@@ -3637,9 +3800,12 @@ function getSelfSocialHelloPacket() {
     avatar: getCompactAvatarForP2p(),
     frame: state.siteSettings?.avatarFrame || '',
     rank: document.getElementById('profileRankBadge')?.textContent || 'Киноман',
+    bio: state.user?.bio || '',
     collectionCount: completed.length,
-    favoritesCount: favCount,
-    showcase: (state.collectionShowcase || []).slice(0, 3).map(a => ({ id: a.id, title: a.title, poster: a.poster })),
+    favoritesCount: favItems.length,
+    showcase: compactAnimeListForP2p(state.collectionShowcase || [], 3),
+    collection: compactAnimeListForP2p(completed, 40),
+    favorites: compactAnimeListForP2p(favItems, 40),
     watchingNow: state.currentAnime && document.body.classList.contains('player-open')
       ? { id: state.currentAnime.id, title: getAnimeDisplayTitle(state.currentAnime), episode: state.currentEpisode || 1 }
       : null
@@ -3739,10 +3905,13 @@ function wireSocialDataConnection(conn, expectedNick = '') {
         avatar: msg.avatar || '',
         frame: msg.frame || '',
         rank: msg.rank || 'Участник KITSUNE',
+        bio: msg.bio || '',
         watchingNow: msg.watchingNow || null,
-        collectionCount: msg.collectionCount || 0,
-        favoritesCount: msg.favoritesCount || 0,
-        showcase: msg.showcase || [],
+        collectionCount: msg.collectionCount || (Array.isArray(msg.collection) ? msg.collection.length : 0),
+        favoritesCount: msg.favoritesCount || (Array.isArray(msg.favorites) ? msg.favorites.length : 0),
+        showcase: Array.isArray(msg.showcase) ? msg.showcase : [],
+        collection: Array.isArray(msg.collection) ? msg.collection : [],
+        favorites: Array.isArray(msg.favorites) ? msg.favorites : [],
         online: true
       });
       // Update stored avatar/profile if already in friends list
@@ -3751,6 +3920,11 @@ function wireSocialDataConnection(conn, expectedNick = '') {
       flushQueuedDmsFor(peerNickKey);
       renderFriendsTabEnhanced();
       if (socialP2p.activeDmNickKey === peerNickKey) renderActiveFriendDmHeader();
+      // Live-refresh public profile modal if currently viewing this friend
+      const pubModal = document.getElementById('publicProfileModal');
+      if (pubModal && !pubModal.classList.contains('hidden') && state.viewingPublicUser && normalizeNickKey(state.viewingPublicUser.nickname) === peerNickKey) {
+        openFriendProfileOrInvite(nick);
+      }
       syncWatchPartyInviteFriendsSelect();
       return;
     }
@@ -4045,15 +4219,72 @@ function renderMyFriendsGridEnhanced() {
 }
 
 function openFriendProfileOrInvite(nickname) {
-  const localAcc = findUserByNicknameOrEmail(nickname);
+  const clean = String(nickname || '').trim().replace(/^@+/, '');
+  if (!clean) return;
+  const localAcc = findUserByNicknameOrEmail(clean);
   if (localAcc) {
-    openPublicProfileByNickname(nickname);
+    openPublicProfileByNickname(localAcc.nickname);
     return;
   }
-  const nk = normalizeNickKey(nickname);
-  const f = getNormalizedFriendsList().find(x => x.nickKey === nk);
-  if (!f) return;
-  showToast(`@${f.nickname} · ${f.rank}${f.collectionCount ? ` · Трофеев: ${f.collectionCount}` : ''}`);
+
+  const nk = normalizeNickKey(clean);
+  const f = getNormalizedFriendsList().find(x => x.nickKey === nk) || socialP2p.liveProfiles.get(nk) || {
+    nickname: clean,
+    nickKey: nk,
+    avatar: '',
+    avatarEmoji: clean.charAt(0).toUpperCase(),
+    frame: '',
+    rank: 'Участник KITSUNE',
+    bio: '',
+    watchingNow: null,
+    showcase: [],
+    collection: [],
+    favorites: [],
+    collectionCount: 0,
+    favoritesCount: 0,
+    online: false
+  };
+
+  if (!f.online) {
+    connectToFriendByNickP2p(f.nickname);
+  }
+
+  const statusBio = f.watchingNow
+    ? `В сети · сейчас смотрит «${f.watchingNow.title}» (Серия ${f.watchingNow.episode})`
+    : (f.online
+      ? (f.bio || 'В сети · P2P профиль синхронизирован')
+      : (f.bio || 'Офлайн · данные обновятся автоматически, когда друг зайдёт на сайт'));
+
+  const userObj = {
+    nickname: f.nickname,
+    nickKey: nk,
+    email: f.email || '',
+    avatar: f.avatar || '',
+    avatarEmoji: f.avatarEmoji || f.nickname.charAt(0).toUpperCase(),
+    frame: f.frame || '',
+    rank: f.rank || 'Участник KITSUNE',
+    bio: statusBio,
+    showcase: Array.isArray(f.showcase) ? f.showcase : [],
+    collection: Array.isArray(f.collection) ? f.collection : [],
+    favorites: Array.isArray(f.favorites) ? f.favorites : [],
+    collectionCount: f.collectionCount ?? (Array.isArray(f.collection) ? f.collection.length : 0),
+    favoritesCount: f.favoritesCount ?? (Array.isArray(f.favorites) ? f.favorites.length : 0),
+    notes: {},
+    isSelf: false,
+    isRemoteFriend: true,
+    online: Boolean(f.online)
+  };
+
+  if (typeof openPublicProfileWithObject === 'function') {
+    openPublicProfileWithObject(userObj);
+  }
+}
+
+function openActiveDmFriendProfile() {
+  const nk = socialP2p.activeDmNickKey;
+  if (!nk) return;
+  const friend = getNormalizedFriendsList().find(f => f.nickKey === nk);
+  if (friend) openFriendProfileOrInvite(friend.nickname);
 }
 
 function openFriendDmChat(nickname) {

@@ -5862,14 +5862,38 @@ async function loadAndRenderFranchiseSeasons(anime, fullApiData = null) {
 // =========================================================================
 let calendarTickerInterval = null;
 const WEEKDAYS_META = [
-  { iso: 1, name: 'Понедельник', jp: '月曜日' },
-  { iso: 2, name: 'Вторник', jp: '火曜日' },
-  { iso: 3, name: 'Среда', jp: '水曜日' },
-  { iso: 4, name: 'Четверг', jp: '木曜日' },
-  { iso: 5, name: 'Пятница', jp: '金曜日' },
-  { iso: 6, name: 'Суббота', jp: '土曜日' },
-  { iso: 7, name: 'Воскресенье', jp: '日曜日' }
+  { iso: 1, name: 'Понедельник', short: 'Пн', jp: '月曜日' },
+  { iso: 2, name: 'Вторник', short: 'Вт', jp: '火曜日' },
+  { iso: 3, name: 'Среда', short: 'Ср', jp: '水曜日' },
+  { iso: 4, name: 'Четверг', short: 'Чт', jp: '木曜日' },
+  { iso: 5, name: 'Пятница', short: 'Пт', jp: '金曜日' },
+  { iso: 6, name: 'Суббота', short: 'Сб', jp: '土曜日' },
+  { iso: 7, name: 'Воскресенье', short: 'Вс', jp: '日曜日' }
 ];
+
+let selectedCalendarDay = 'all';
+
+function selectCalendarDay(dayVal) {
+  selectedCalendarDay = dayVal === 'all' ? 'all' : Number(dayVal);
+  renderCalendarPage();
+}
+
+function toggleCalendarQuickBookmark(e, animeId) {
+  if (e) e.stopPropagation();
+  const anime = getAnimeById(animeId);
+  if (!anime) return;
+  const cur = state.myList[anime.id]?.userStatus || '';
+  if (!cur) {
+    state.myList[anime.id] = { ...anime, userStatus: 'planned', addedAt: Date.now() };
+    showToast(`Добавлено в «В планах»: ${getAnimeDisplayTitle(anime)}`);
+  } else {
+    delete state.myList[anime.id];
+    showToast('Удалено из списка');
+  }
+  saveUserScopedData();
+  syncMyListBadge();
+  renderCalendarPage();
+}
 
 function getCurrentIsoWeekday(now = new Date()) {
   const d = now.getDay();
@@ -5915,8 +5939,8 @@ async function loadRealAniLibriaSchedule(force = false) {
             <div class="skeleton-box h-5 w-14 rounded-full"></div>
           </div>
           <div class="space-y-2.5">
-            <div class="flex items-center gap-3"><div class="skeleton-box w-11 h-15 rounded-xl shrink-0"></div><div class="flex-1 space-y-1.5"><div class="skeleton-box h-3 w-4/5 rounded"></div><div class="skeleton-box h-2.5 w-1/2 rounded"></div></div></div>
-            <div class="flex items-center gap-3"><div class="skeleton-box w-11 h-15 rounded-xl shrink-0"></div><div class="flex-1 space-y-1.5"><div class="skeleton-box h-3 w-3/4 rounded"></div><div class="skeleton-box h-2.5 w-2/5 rounded"></div></div></div>
+            <div class="flex items-center gap-3"><div class="skeleton-box w-11 h-16 rounded-xl shrink-0"></div><div class="flex-1 space-y-1.5"><div class="skeleton-box h-3 w-4/5 rounded"></div><div class="skeleton-box h-2.5 w-1/2 rounded"></div></div></div>
+            <div class="flex items-center gap-3"><div class="skeleton-box w-11 h-16 rounded-xl shrink-0"></div><div class="flex-1 space-y-1.5"><div class="skeleton-box h-3 w-3/4 rounded"></div><div class="skeleton-box h-2.5 w-2/5 rounded"></div></div></div>
           </div>
         </div>
       `).join('');
@@ -5950,6 +5974,8 @@ function getCalendarUserMatchForAnime(anime) {
 
 function renderCalendarPage() {
   const grid = document.getElementById('calendarDaysGrid');
+  const ribbon = document.getElementById('calendarDayRibbon');
+  const todaySpotlight = document.getElementById('calendarTodaySpotlight');
   const modeBtn = document.getElementById('calendarViewModeBtn');
   const myOnlyBtn = document.getElementById('calendarMyOnlyBtn');
   const mySummaryBar = document.getElementById('calendarMySummaryBar');
@@ -5964,21 +5990,24 @@ function renderCalendarPage() {
   const classicBtn = document.getElementById('calendarClassicToggleBtn');
 
   if (modeBtn) {
-    modeBtn.textContent = hidePast ? 'Скрыть прошедшие: Вкл' : 'Показана вся неделя';
+    modeBtn.textContent = hidePast ? 'С сегодня' : 'Вся неделя';
+    modeBtn.className = hidePast
+      ? 'px-3 py-2 rounded-xl bg-white/[0.09] border border-white/[0.16] text-xs font-semibold text-white transition-colors cursor-pointer'
+      : 'px-3 py-2 rounded-xl bg-white/[0.04] hover:bg-white/[0.09] border border-white/[0.09] text-xs font-semibold text-zinc-300 transition-colors cursor-pointer';
   }
   if (myOnlyBtn) {
     myOnlyBtn.className = myOnly
-      ? 'px-3.5 py-2.5 rounded-xl bg-emerald-500/20 border border-emerald-400/45 text-xs font-bold text-emerald-200 cursor-pointer'
-      : 'px-3.5 py-2.5 rounded-xl bg-white/[0.06] hover:bg-emerald-500/20 border border-white/10 text-xs font-semibold text-zinc-200 cursor-pointer';
+      ? 'px-3 py-2 rounded-xl bg-emerald-500/20 border border-emerald-400/45 text-xs font-bold text-emerald-200 transition-colors cursor-pointer'
+      : 'px-3 py-2 rounded-xl bg-white/[0.05] hover:bg-emerald-500/15 border border-white/[0.09] text-xs font-semibold text-zinc-200 transition-colors cursor-pointer';
   }
 
   const sched = Array.isArray(state.scheduleWeekData) ? state.scheduleWeekData : [];
   if (!sched.length) {
-    grid.innerHTML = `<div class="col-span-full py-12 text-center text-sm text-zinc-400 bg-dark-900 rounded-2xl border border-white/10">Не удалось получить расписание с сервера AniLibria. Нажмите «Обновить».</div>`;
+    if (todaySpotlight) todaySpotlight.classList.add('hidden');
+    grid.innerHTML = `<div class="col-span-full py-12 text-center text-sm text-zinc-400 bg-dark-900 rounded-2xl border border-white/[0.08]">Не удалось получить расписание с сервера AniLibria. Нажмите «Обновить».</div>`;
     return;
   }
 
-  // Group REAL releases by publish_day.value (1..7), pinning user's watching/planned ongoings to the TOP of each day!
   const byDay = { 1: [], 2: [], 3: [], 4: [], 5: [], 6: [], 7: [] };
   let visibleCount = 0;
   let classicRedubCount = 0;
@@ -6019,14 +6048,16 @@ function renderCalendarPage() {
   Object.values(byDay).forEach(arr => {
     arr.sort((a, b) => {
       const rank = (s) => (s === 'watching' ? 2 : s === 'planned' ? 1 : 0);
-      return rank(b.myStatus) - rank(a.myStatus);
+      const diff = rank(b.myStatus) - rank(a.myStatus);
+      if (diff !== 0) return diff;
+      return (b.publishedEp ? 1 : 0) - (a.publishedEp ? 1 : 0);
     });
   });
 
   if (myOnlyBtn) {
     myOnlyBtn.textContent = myOnly
-      ? `Мои онгоинги (${myWeekCount}): Вкл`
-      : `Только мои онгоинги${myWeekCount ? ` (${myWeekCount})` : ''}`;
+      ? `Мои онгоинги (${myWeekCount})`
+      : `Мои онгоинги${myWeekCount ? ` · ${myWeekCount}` : ''}`;
   }
   if (mySummaryBar) {
     if (myWeekCount > 0) {
@@ -6034,9 +6065,9 @@ function renderCalendarPage() {
       mySummaryBar.innerHTML = `
         <div class="flex items-center gap-2 font-semibold">
           <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
-          <span>Твои онгоинги на этой неделе: <strong class="text-white tabular-nums">${myWeekCount}</strong>${myTodayCount ? ` · Выходят сегодня: <strong class="text-emerald-300 tabular-nums">${myTodayCount}</strong>` : ''}</span>
+          <span>Твои онгоинги на неделе: <strong class="text-white tabular-nums">${myWeekCount}</strong>${myTodayCount ? ` · Сегодня: <strong class="text-emerald-300 tabular-nums">${myTodayCount}</strong>` : ''}</span>
         </div>
-        <span class="text-[11px] text-emerald-300/80">Закреплены сверху каждого дня</span>
+        <span class="text-[11px] text-emerald-300/75">Закреплены сверху каждого дня</span>
       `;
     } else {
       mySummaryBar.classList.add('hidden');
@@ -6045,71 +6076,194 @@ function renderCalendarPage() {
 
   if (classicBtn) {
     classicBtn.textContent = hideClassic
-      ? `Переозвучка классики (${classicRedubCount}): Скрыта`
-      : `Переозвучка классики (${classicRedubCount}): Показана`;
+      ? `Классика (${classicRedubCount}): Скрыта`
+      : `Классика (${classicRedubCount}): Вкл`;
   }
 
-  const visibleDays = hidePast ? WEEKDAYS_META.filter(d => d.iso >= currentIso) : WEEKDAYS_META;
   if (subInfo) {
-    const classicNote = hideClassic && classicRedubCount > 0
-      ? ` · Скрыто переозвучек старых аниме: ${classicRedubCount}`
-      : '';
+    const classicNote = hideClassic && classicRedubCount > 0 ? ` · без переозвучек: ${classicRedubCount}` : '';
     subInfo.textContent = myOnly
-      ? `Показаны только твои онгоинги из «Смотрю» и «В планах» (${visibleCount} на неделе).`
-      : `Актуальные онгоинги AniLibria (${visibleCount} тайтлов на этой неделе${classicNote}). Сегодня — ${WEEKDAYS_META[currentIso - 1].name}.`;
+      ? `Показаны твои онгоинги из «Смотрю» и «В планах» (${visibleCount} на неделе).`
+      : `${visibleCount} релизов на неделе${classicNote} · Сегодня — ${WEEKDAYS_META[currentIso - 1].name}.`;
   }
 
-  grid.innerHTML = visibleDays.map(dayObj => {
-    const isToday = dayObj.iso === currentIso;
-    const isTomorrow = dayObj.iso === currentIso + 1;
-    const dayDate = new Date(now);
-    dayDate.setDate(now.getDate() + (dayObj.iso - currentIso));
-    const dateFmt = dayDate.toLocaleDateString('ru-RU', { day: 'numeric', month: 'short' });
-    const items = byDay[dayObj.iso] || [];
+  // Render interactive 7-day ribbon
+  if (ribbon) {
+    const allActive = selectedCalendarDay === 'all';
+    const pills = [
+      `<button type="button" onclick="selectCalendarDay('all')" class="cal-day-pill" data-active="${allActive}">
+        <span class="font-bold">Вся сетка</span>
+        <span class="cal-day-count">${visibleCount}</span>
+      </button>`
+    ];
+    WEEKDAYS_META.forEach(d => {
+      const items = byDay[d.iso] || [];
+      const isToday = d.iso === currentIso;
+      const isPast = d.iso < currentIso;
+      const hasMy = items.some(x => Boolean(x.myStatus));
+      const isAct = selectedCalendarDay === d.iso;
+      const dayDate = new Date(now);
+      dayDate.setDate(now.getDate() + (d.iso - currentIso));
+      const dd = dayDate.getDate();
+      pills.push(`
+        <button type="button" onclick="selectCalendarDay(${d.iso})" class="cal-day-pill ${isPast && !isAct ? 'opacity-65' : ''}" data-active="${isAct}" data-today="${isToday}">
+          <span class="inline-flex items-center gap-1.5">
+            ${isToday ? '<span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>' : (hasMy ? '<span class="w-1.5 h-1.5 rounded-full bg-brand-400"></span>' : '')}
+            <span class="font-bold">${d.short}</span>
+            <span class="text-[11px] opacity-60 tabular-nums">${dd}</span>
+          </span>
+          <span class="cal-day-count">${items.length}</span>
+        </button>
+      `);
+    });
+    ribbon.innerHTML = pills.join('');
+  }
+
+  const renderReleaseRow = (entry, large = false) => {
+    const a = entry.anime;
+    const safeId = escapeHtml(a.id);
+    const airEntry = a.malId ? getCachedAiringEntry(a.malId) : null;
+    const epText = entry.publishedEp
+      ? `Вышла ${entry.publishedEp} серия`
+      : (airEntry ? formatAiringCountdown(airEntry, true) : (entry.nextEp ? `Ожидается ${entry.nextEp} серия` : (entry.fullReleased ? 'Сезон полностью' : 'В эфире')));
+    const inList = Boolean(state.myList?.[a.id]) || (a.malId && Object.values(state.myList || {}).some(x => x && Number(x.malId) === Number(a.malId)));
+    const myBadge = entry.myStatus === 'watching'
+      ? '<span class="shrink-0 px-1.5 py-0.5 rounded-md bg-emerald-500/20 border border-emerald-400/35 text-[10px] font-bold text-emerald-300">Смотрю</span>'
+      : (entry.myStatus === 'planned' ? '<span class="shrink-0 px-1.5 py-0.5 rounded-md bg-amber-500/15 border border-amber-400/30 text-[10px] font-bold text-amber-200">В планах</span>' : '');
 
     return `
-      <div class="bg-dark-900 border ${isToday ? 'border-brand-500 ring-1 ring-brand-500/35' : 'border-white/10'} rounded-2xl p-5 space-y-3.5">
-        <div class="flex items-center justify-between gap-2 border-b border-white/10 pb-3">
-          <div>
-            <div class="flex items-center gap-2">
-              <span class="font-display font-bold text-base ${isToday ? 'text-brand-400' : 'text-white'}">${dayObj.name}</span>
-              ${isToday ? '<span class="text-xs font-bold text-emerald-400">Сегодня</span>' : (isTomorrow ? '<span class="text-xs font-semibold text-zinc-400">Завтра</span>' : '')}
-            </div>
-            <div class="text-xs text-zinc-400">${dateFmt} · ${dayObj.jp}</div>
+      <div onclick="openAnimeById('${safeId}')" class="cal-row-item ${entry.myStatus ? 'is-mine' : ''} ${large ? 'p-3' : 'p-2.5'} group">
+        <img src="${escapeHtml(a.poster)}" onerror="this.src='${POSTER_FALLBACK_SVG}'" alt="" class="${large ? 'w-12 h-[68px]' : 'w-10 h-14'} rounded-lg object-cover shrink-0 bg-dark-800" />
+        <div class="min-w-0 flex-1 space-y-0.5">
+          <div class="flex items-center gap-1.5 min-w-0">
+            <div class="${large ? 'text-[13px]' : 'text-xs'} font-bold text-white truncate group-hover:text-brand-300 transition-colors">${escapeHtml(getAnimeDisplayTitle(a))}</div>
+            ${myBadge}
+            ${entry.isClassicRedub ? `<span class="shrink-0 px-1.5 py-0.5 rounded-md bg-sky-500/15 border border-sky-400/25 text-[10px] font-semibold text-sky-300 tabular-nums">${a.year}</span>` : ''}
           </div>
-          <span class="text-xs font-semibold text-zinc-400 tabular-nums">${items.length} релиз.</span>
+          <div class="text-[11px] ${entry.publishedEp ? 'text-emerald-400' : 'text-zinc-300'} font-semibold tabular-nums flex items-center gap-1.5">
+            ${entry.publishedEp ? '<span class="w-1.5 h-1.5 rounded-full bg-emerald-400 shrink-0"></span>' : ''}
+            <span class="truncate">${escapeHtml(epText)}</span>
+          </div>
+          <div class="text-[11px] text-zinc-500 tabular-nums truncate">${a.rating ? '★ ' + escapeHtml(a.rating) + ' · ' : ''}${escapeHtml((a.genres || []).slice(0, 2).join(', '))}</div>
         </div>
-
-        <div class="space-y-2.5">
-          ${items.length ? items.map(entry => {
-            const a = entry.anime;
-            const safeId = escapeHtml(a.id);
-            const airEntry = a.malId ? getCachedAiringEntry(a.malId) : null;
-            const epText = entry.publishedEp
-              ? `Вышла серия ${entry.publishedEp}`
-              : (airEntry ? formatAiringCountdown(airEntry, true) : (entry.nextEp ? `Ожидается серия ${entry.nextEp}` : (entry.fullReleased ? 'Сезон полностью' : 'В эфире')));
-            const myBadge = entry.myStatus === 'watching'
-              ? '<span class="shrink-0 px-1.5 py-0.5 rounded bg-emerald-500/20 border border-emerald-400/40 text-[10px] font-bold text-emerald-300">Смотрю</span>'
-              : (entry.myStatus === 'planned' ? '<span class="shrink-0 px-1.5 py-0.5 rounded bg-amber-500/15 border border-amber-400/35 text-[10px] font-bold text-amber-200">В планах</span>' : '');
-            return `
-              <div onclick="openAnimeById('${safeId}')" class="flex items-center gap-3 p-2.5 rounded-xl ${entry.myStatus ? 'bg-emerald-500/[0.08] border-emerald-400/35 hover:border-emerald-300/60' : 'bg-dark-800/85 hover:bg-dark-700 border-white/[0.06] hover:border-brand-500/45'} border cursor-pointer transition-colors group">
-                <img src="${escapeHtml(a.poster)}" onerror="this.src='${POSTER_FALLBACK_SVG}'" alt="" class="w-12 h-16 rounded-lg object-cover shrink-0" />
-                <div class="min-w-0 flex-1 space-y-0.5">
-                  <div class="flex items-center gap-1.5 min-w-0">
-                    <div class="text-xs font-bold text-white truncate group-hover:text-brand-300">${escapeHtml(getAnimeDisplayTitle(a))}</div>
-                    ${myBadge}
-                    ${entry.isClassicRedub ? `<span class="shrink-0 px-1.5 py-0.5 rounded bg-sky-500/15 border border-sky-400/30 text-[10px] font-semibold text-sky-300 tabular-nums">Переозвучка ${a.year}</span>` : ''}
-                  </div>
-                  <div class="text-xs ${entry.publishedEp ? 'text-emerald-400' : 'text-zinc-300'} font-semibold tabular-nums">${escapeHtml(epText)}</div>
-                  <div class="text-[11px] text-zinc-400 tabular-nums">${a.rating ? '★ ' + escapeHtml(a.rating) + ' · ' : ''}${escapeHtml((a.genres || []).slice(0, 2).join(', '))}</div>
-                </div>
-              </div>
-            `;
-          }).join('') : `<div class="text-xs text-zinc-500 py-4 text-center">${myOnly ? 'Твоих онгоингов в этот день нет' : 'На этот день релизов не запланировано'}</div>`}
-        </div>
+        <button
+          type="button"
+          onclick="toggleCalendarQuickBookmark(event, '${safeId}')"
+          title="${inList ? 'Убрать из списка' : 'Добавить в «В планах»'}"
+          class="shrink-0 w-7 h-7 rounded-lg inline-flex items-center justify-center border transition-colors cursor-pointer ${inList ? 'bg-emerald-500/20 border-emerald-400/40 text-emerald-300' : 'bg-white/[0.04] hover:bg-white/[0.12] border-white/[0.08] text-zinc-400 hover:text-white opacity-80 group-hover:opacity-100'}"
+        >
+          ${inList
+            ? '<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>'
+            : '<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>'}
+        </button>
       </div>
     `;
-  }).join('');
+  };
+
+  // Single selected day view -> focused cinema grid
+  if (selectedCalendarDay !== 'all') {
+    if (todaySpotlight) todaySpotlight.classList.add('hidden');
+    const dayObj = WEEKDAYS_META.find(d => d.iso === selectedCalendarDay) || WEEKDAYS_META[currentIso - 1];
+    const items = byDay[dayObj.iso] || [];
+    const isToday = dayObj.iso === currentIso;
+    const dayDate = new Date(now);
+    dayDate.setDate(now.getDate() + (dayObj.iso - currentIso));
+    const dateFmt = dayDate.toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' });
+
+    grid.className = 'grid grid-cols-1 gap-4';
+    grid.innerHTML = `
+      <div class="cal-day-panel ${isToday ? 'cal-today-spotlight' : ''} p-5 sm:p-6 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-3 pb-3.5 border-b border-white/[0.07]">
+          <div class="flex items-center gap-3">
+            ${isToday ? '<span class="w-2 h-2 rounded-full bg-emerald-400"></span>' : ''}
+            <div>
+              <div class="flex items-center gap-2">
+                <h3 class="font-display font-extrabold text-xl text-white">${dayObj.name}</h3>
+                ${isToday ? '<span class="px-2 py-0.5 rounded-md bg-emerald-500/15 border border-emerald-400/35 text-[11px] font-bold text-emerald-300">Сегодня в эфире</span>' : ''}
+              </div>
+              <div class="text-xs text-zinc-400 mt-0.5">${dateFmt} · ${dayObj.jp}</div>
+            </div>
+          </div>
+          <div class="flex items-center gap-2">
+            <span class="text-xs font-mono text-zinc-400 tabular-nums">${items.length} релиз.</span>
+            <button type="button" onclick="selectCalendarDay('all')" class="px-3 py-1.5 rounded-xl bg-white/[0.05] hover:bg-white/[0.11] border border-white/[0.09] text-xs font-semibold text-zinc-200 cursor-pointer">Показать всю сетку</button>
+          </div>
+        </div>
+        ${items.length
+          ? `<div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2.5">${items.map(entry => renderReleaseRow(entry, true)).join('')}</div>`
+          : `<div class="py-10 text-center text-sm text-zinc-500">${myOnly ? 'Твоих онгоингов в этот день нет' : 'На этот день релизов не запланировано'}</div>`}
+      </div>
+    `;
+    if (allNorms.length) fetchAiringCountdownsForAnimes(allNorms.slice(0, 25));
+    updateRealtimeCalendarClock();
+    return;
+  }
+
+  // Full week view: Featured "Выходит сегодня" spotlight on top + clean 3-column grid for remaining days
+  const todayObj = WEEKDAYS_META[currentIso - 1];
+  const todayItems = byDay[currentIso] || [];
+  const todayDateFmt = now.toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' });
+
+  if (todaySpotlight) {
+    todaySpotlight.classList.remove('hidden');
+    todaySpotlight.innerHTML = `
+      <div class="cal-day-panel cal-today-spotlight p-5 sm:p-6 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-white/[0.07]">
+          <div class="flex items-center gap-2.5">
+            <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+            <h3 class="font-display font-extrabold text-lg sm:text-xl text-white tracking-[-0.015em]">Выходит сегодня · ${todayObj.name}</h3>
+            <span class="text-xs text-zinc-400 hidden sm:inline">${todayDateFmt} · ${todayObj.jp}</span>
+          </div>
+          <span class="px-2.5 py-1 rounded-lg bg-white/[0.05] border border-white/[0.08] text-xs font-mono font-semibold text-zinc-300 tabular-nums">${todayItems.length} релиз.</span>
+        </div>
+        ${todayItems.length
+          ? `<div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2.5">${todayItems.map(entry => renderReleaseRow(entry, true)).join('')}</div>`
+          : `<div class="py-5 text-center text-xs text-zinc-500">${myOnly ? 'Твоих онгоингов на сегодня нет' : 'На сегодня релизов пока не запланировано'}</div>`}
+      </div>
+    `;
+  }
+
+  const remainingDays = (hidePast ? WEEKDAYS_META.filter(d => d.iso > currentIso) : WEEKDAYS_META.filter(d => d.iso !== currentIso));
+  grid.className = 'grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4';
+
+  if (!remainingDays.length) {
+    grid.innerHTML = `
+      <div class="col-span-full py-6 px-5 rounded-2xl bg-dark-900 border border-white/[0.07] flex flex-wrap items-center justify-between gap-3 text-xs text-zinc-400">
+        <span>Сегодня воскресенье — последний день этой недели.</span>
+        <button type="button" onclick="toggleCalendarMode()" class="px-3 py-1.5 rounded-xl bg-white/[0.07] hover:bg-white/[0.14] text-white font-semibold cursor-pointer">Показать всю неделю</button>
+      </div>
+    `;
+  } else {
+    grid.innerHTML = remainingDays.map(dayObj => {
+      const isTomorrow = dayObj.iso === currentIso + 1;
+      const isPast = dayObj.iso < currentIso;
+      const dayDate = new Date(now);
+      dayDate.setDate(now.getDate() + (dayObj.iso - currentIso));
+      const dateFmt = dayDate.toLocaleDateString('ru-RU', { day: 'numeric', month: 'short' });
+      const items = byDay[dayObj.iso] || [];
+
+      return `
+        <div class="cal-day-panel p-4 sm:p-5 space-y-3 ${isPast ? 'opacity-80' : ''}">
+          <div class="flex items-center justify-between gap-2 pb-2.5 border-b border-white/[0.07]">
+            <div>
+              <div class="flex items-center gap-2">
+                <button type="button" onclick="selectCalendarDay(${dayObj.iso})" class="font-display font-bold text-base text-white hover:text-brand-300 transition-colors cursor-pointer">${dayObj.name}</button>
+                ${isTomorrow ? '<span class="px-1.5 py-0.5 rounded bg-white/[0.07] text-[10px] font-semibold text-zinc-300">Завтра</span>' : ''}
+              </div>
+              <div class="text-[11px] text-zinc-500 mt-0.5">${dateFmt} · ${dayObj.jp}</div>
+            </div>
+            <span class="px-2 py-0.5 rounded-md bg-white/[0.04] text-[11px] font-mono text-zinc-400 tabular-nums">${items.length}</span>
+          </div>
+
+          <div class="space-y-2">
+            ${items.length
+              ? items.map(entry => renderReleaseRow(entry, false)).join('')
+              : `<div class="text-xs text-zinc-500 py-5 text-center">${myOnly ? 'Твоих онгоингов нет' : 'Нет релизов'}</div>`}
+          </div>
+        </div>
+      `;
+    }).join('');
+  }
 
   if (allNorms.length) fetchAiringCountdownsForAnimes(allNorms.slice(0, 25));
   updateRealtimeCalendarClock();
@@ -7712,7 +7866,19 @@ function computeHonestCompatibility(otherUser) {
 
 function openPublicProfileByNickname(nickname) {
   const userObj = findUserByNicknameOrEmail(nickname);
-  if (!userObj) { showToast(`Аккаунт «${nickname}» не найден`); return; }
+  if (userObj) {
+    openPublicProfileWithObject(userObj);
+    return;
+  }
+  if (typeof openFriendProfileOrInvite === 'function') {
+    openFriendProfileOrInvite(nickname);
+    return;
+  }
+  showToast(`Аккаунт «${nickname}» не найден`);
+}
+
+function openPublicProfileWithObject(userObj) {
+  if (!userObj) return;
   state.viewingPublicUser = userObj;
 
   const modal = document.getElementById('publicProfileModal');
@@ -7722,19 +7888,24 @@ function openPublicProfileByNickname(nickname) {
   const av = document.getElementById('pubProfileAvatar');
   if (av) {
     av.className = `w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-brand-600 text-white flex items-center justify-center font-display font-black text-2xl overflow-hidden shrink-0 ${userObj.frame || ''}`;
-    av.innerHTML = userObj.avatar ? `<img src="${escapeHtml(userObj.avatar)}" alt="" class="w-full h-full object-cover" />` : escapeHtml(userObj.avatarEmoji);
+    av.innerHTML = userObj.avatar ? `<img src="${escapeHtml(userObj.avatar)}" alt="" class="w-full h-full object-cover" />` : escapeHtml(userObj.avatarEmoji || (userObj.nickname || 'K').charAt(0).toUpperCase());
   }
+  const collTotal = Math.max(userObj.collection?.length || 0, Number(userObj.collectionCount) || 0);
+  const favTotal = Math.max(userObj.favorites?.length || 0, Number(userObj.favoritesCount) || 0);
+
   document.getElementById('pubProfileName').textContent = userObj.nickname;
-  document.getElementById('pubProfileRankBadge').textContent = userObj.rank;
-  document.getElementById('pubProfileBio').textContent = userObj.bio;
-  document.getElementById('pubProfileStatsLine').textContent = `Трофеев: ${userObj.collection.length} · Избранных: ${userObj.favorites.length}`;
-  document.getElementById('pubCollectionCount').textContent = String(userObj.collection.length);
-  document.getElementById('pubFavoritesCount').textContent = String(userObj.favorites.length);
+  document.getElementById('pubProfileRankBadge').textContent = userObj.rank || 'Участник KITSUNE';
+  document.getElementById('pubProfileBio').textContent = userObj.bio || '';
+  document.getElementById('pubProfileStatsLine').textContent = `Трофеев: ${collTotal} · Избранных: ${favTotal}`;
+  document.getElementById('pubCollectionCount').textContent = String(collTotal);
+  document.getElementById('pubFavoritesCount').textContent = String(favTotal);
 
   const compat = computeHonestCompatibility(userObj);
   const compatEl = document.getElementById('pubProfileCompatibility');
   if (compatEl) {
-    compatEl.textContent = compat === null ? 'Недостаточно данных для сравнения вкусов' : `Совместимость вкусов: ${compat}%`;
+    compatEl.textContent = compat === null
+      ? (userObj.isRemoteFriend && !userObj.online ? 'Ожидаем синхронизацию вкусов (друг офлайн)' : 'Недостаточно данных для сравнения вкусов')
+      : `Совместимость вкусов: ${compat}%`;
   }
 
   syncPublicProfileFriendButton();
@@ -7744,16 +7915,48 @@ function openPublicProfileByNickname(nickname) {
 
 function syncPublicProfileFriendButton() {
   const btn = document.getElementById('pubProfileFriendActionBtn');
+  const dmBtn = document.getElementById('pubProfileDmBtn');
   const u = state.viewingPublicUser;
   if (!btn || !u) return;
-  if (u.isSelf) { btn.classList.add('hidden'); return; }
+  if (u.isSelf) {
+    btn.classList.add('hidden');
+    if (dmBtn) dmBtn.classList.add('hidden');
+    return;
+  }
   btn.classList.remove('hidden');
-  const isFr = isUserInFriends(u.nickname);
+  if (dmBtn) dmBtn.classList.remove('hidden');
+  const nk = normalizeNickKey(u.nickname);
+  const isFr = isUserInFriends(u.nickname) || (state.friendsList || []).some(f => normalizeNickKey(typeof f === 'string' ? f : f?.nickname) === nk);
   btn.textContent = isFr ? 'В друзьях (Убрать)' : '+ Добавить в друзья';
 }
 
 function toggleFriendFromPublicModal() {
-  if (state.viewingPublicUser) toggleFriendByNickname(state.viewingPublicUser.nickname);
+  const u = state.viewingPublicUser;
+  if (!u) return;
+  const localAcc = findUserByNicknameOrEmail(u.nickname);
+  if (localAcc) {
+    toggleFriendByNickname(u.nickname);
+    return;
+  }
+  const nk = normalizeNickKey(u.nickname);
+  const isFr = (state.friendsList || []).some(f => normalizeNickKey(typeof f === 'string' ? f : f?.nickname) === nk);
+  if (isFr) {
+    if (typeof removeFriendByNickKey === 'function') removeFriendByNickKey(nk);
+  } else if (typeof upsertFriendRecord === 'function') {
+    upsertFriendRecord(u);
+    if (typeof renderFriendsTabEnhanced === 'function') renderFriendsTabEnhanced();
+    showToast(`@${u.nickname} добавлен в друзья!`);
+  }
+  syncPublicProfileFriendButton();
+}
+
+function openDmFromPublicProfileModal() {
+  const u = state.viewingPublicUser;
+  if (!u) return;
+  closePublicProfileModal();
+  navigateTo('profile');
+  switchProfileTab('friends');
+  if (typeof openFriendDmChat === 'function') openFriendDmChat(u.nickname);
 }
 function closePublicProfileModal() {
   animateCloseModal('publicProfileModal');
@@ -7775,6 +7978,10 @@ function renderPublicProfileContents(userObj) {
   const collEl = document.getElementById('pubContent-collection');
   const favEl = document.getElementById('pubContent-favorites');
 
+  const offlineHint = userObj.isRemoteFriend && !userObj.online
+    ? 'Друг сейчас офлайн — витрина и коллекция синхронизируются автоматически, как только вы оба откроете сайт.'
+    : '';
+
   if (showEl) {
     const list = (userObj.showcase || []).slice(0, 3);
     showEl.innerHTML = list.length ? list.map((item, idx) => {
@@ -7790,7 +7997,7 @@ function renderPublicProfileContents(userObj) {
           </div>
         </div>
       `;
-    }).join('') : `<div class="col-span-full py-8 text-center text-xs text-zinc-400 bg-dark-800/50 rounded-2xl">Витрина пуста</div>`;
+    }).join('') : `<div class="col-span-full py-8 px-4 text-center text-xs text-zinc-400 bg-dark-800/50 rounded-2xl">${offlineHint || 'Витрина Топ-3 пока пуста'}</div>`;
   }
 
   const renderCards = (arr, withNotes, empty) => arr.length ? arr.map(a => {
@@ -7809,7 +8016,7 @@ function renderPublicProfileContents(userObj) {
         </div>
       </div>
     `;
-  }).join('') : `<div class="col-span-full py-8 text-center text-xs text-zinc-400 bg-dark-800/50 rounded-2xl">${empty}</div>`;
+  }).join('') : `<div class="col-span-full py-8 px-4 text-center text-xs text-zinc-400 bg-dark-800/50 rounded-2xl">${offlineHint || empty}</div>`;
 
   if (collEl) collEl.innerHTML = renderCards(userObj.collection || [], true, 'Коллекция пуста');
   if (favEl) favEl.innerHTML = renderCards(userObj.favorites || [], false, 'Избранное пусто');
