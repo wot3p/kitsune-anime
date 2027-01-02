@@ -2314,7 +2314,7 @@
           onprogress="syncCustomHudBuffered()"
           onplay="syncCustomHudPlayState()"
           onpause="saveCurrentWatchProgress(true); syncCustomHudPlayState();"
-          onseeked="if(typeof syncWatchPartyFromLocalAction==='function') syncWatchPartyFromLocalAction('seek');"
+          onseeked="handlePlayerTimeUpdate(); if(typeof syncWatchPartyFromLocalAction==='function') syncWatchPartyFromLocalAction('seek');"
           onloadedmetadata="syncCustomHudProgress(); syncTimelineSkipSegments(); if(typeof applyPendingWatchPartyTarget==='function') applyPendingWatchPartyTarget();"
           oncanplay="if(typeof applyPendingWatchPartyTarget==='function') applyPendingWatchPartyTarget();"
           onended="handleCustomVideoEnded()"
@@ -3535,9 +3535,9 @@
   </svg>
 
   <script src="js/themes.js?v=2026.40"></script>
-  <script src="js/app.js?v=2026.51"></script>
+  <script src="js/app.js?v=2026.52"></script>
   <script src="js/cinema-pro.js?v=2026.51"></script>
   <script src="js/upscaler.js?v=2026.49"></script>
-  <script src="js/player-pro.js?v=2026.40"></script>
+  <script src="js/player-pro.js?v=2026.52"></script>
 </body>
 </html>

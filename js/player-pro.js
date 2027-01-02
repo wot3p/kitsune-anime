@@ -221,10 +221,23 @@
       return false;
     }
 
+    const op = appState?.activeEpisodeSkipData?.op;
+    const inOp = Boolean(op && curTime >= op.start && curTime < op.stop);
+    if (inOp || curTime < duration * 0.68) {
+      if (nextEpState.visible) hideNextEpOverlay();
+      return false;
+    }
+
     const ed = appState?.activeEpisodeSkipData?.ed;
-    const inExactEd = Boolean(ed && ed.exact && curTime >= ed.start && curTime < Math.max(ed.stop, duration - 0.5));
     const rem = duration - curTime;
-    const inFinalTail = rem > 0.5 && rem <= 18 && curTime > 60;
+    // Only trust an ending timestamp if it truly sits in the final third of the episode (never on an opening or mid-episode!)
+    const validEnding = Boolean(
+      ed && ed.exact &&
+      ed.start >= duration * 0.65 &&
+      (duration - ed.start) <= 240
+    );
+    const inExactEd = Boolean(validEnding && curTime >= ed.start && curTime < Math.max(ed.stop, duration - 0.5) && rem <= 240);
+    const inFinalTail = rem > 0.5 && rem <= 18 && curTime >= Math.max(60, duration * 0.75);
 
     if (inExactEd || inFinalTail) {
       showNextEpOverlay(curEp + 1, Math.min(rem, 10));

@@ -4477,10 +4477,14 @@ async function resolveEpisodeSkipTimestamps(epObj, extEpObj = null) {
       }
       return null;
     };
+    const epDur = Number(epObj?.duration) || Number(document.getElementById('animeVideoElement')?.duration) || 0;
+    const isPlausibleOp = (seg) => Boolean(seg && (!epDur || epDur < 180 || seg.start < epDur * 0.55));
+    const isPlausibleEd = (seg) => Boolean(seg && (!epDur || epDur < 180 || (seg.start >= epDur * 0.62 && (epDur - seg.start) <= 260)));
+
     const nativeOp = parseRange(epObj.opening);
     const nativeEd = parseRange(epObj.ending);
-    if (!state.activeEpisodeSkipData.op && nativeOp) state.activeEpisodeSkipData.op = nativeOp;
-    if (!state.activeEpisodeSkipData.ed && nativeEd) state.activeEpisodeSkipData.ed = nativeEd;
+    if (!state.activeEpisodeSkipData.op && isPlausibleOp(nativeOp)) state.activeEpisodeSkipData.op = nativeOp;
+    if (!state.activeEpisodeSkipData.ed && isPlausibleEd(nativeEd)) state.activeEpisodeSkipData.ed = nativeEd;
   }
 
   updateSkipToolbarHint();
@@ -4492,10 +4496,11 @@ async function resolveEpisodeSkipTimestamps(epObj, extEpObj = null) {
     const targetAnimeId = state.currentAnime?.id;
     const aniSkip = await fetchAniSkipTimestamps(malId, epOrd, epObj?.duration || 0);
     if (aniSkip && state.currentAnime?.id === targetAnimeId && state.currentEpisode === epOrd) {
-      if (!state.activeEpisodeSkipData.op && aniSkip.op) {
+      const epDurNow = Number(epObj?.duration) || Number(document.getElementById('animeVideoElement')?.duration) || 0;
+      if (!state.activeEpisodeSkipData.op && aniSkip.op && (!epDurNow || epDurNow < 180 || aniSkip.op.start < epDurNow * 0.55)) {
         state.activeEpisodeSkipData.op = aniSkip.op;
       }
-      if (!state.activeEpisodeSkipData.ed && aniSkip.ed) {
+      if (!state.activeEpisodeSkipData.ed && aniSkip.ed && (!epDurNow || epDurNow < 180 || (aniSkip.ed.start >= epDurNow * 0.62 && (epDurNow - aniSkip.ed.start) <= 260))) {
         state.activeEpisodeSkipData.ed = aniSkip.ed;
       }
       updateSkipToolbarHint();
@@ -4776,7 +4781,8 @@ function getActiveSegmentForTime(curTime, duration) {
   if (op && curTime >= op.start && curTime < op.stop - 1) {
     return { type: 'op', ...op };
   }
-  if (ed && curTime >= ed.start && curTime < ed.stop - 1) {
+  const edIsInFinalThird = !duration || duration < 180 || (ed && ed.start >= duration * 0.62 && curTime >= duration * 0.62);
+  if (ed && edIsInFinalThird && curTime >= ed.start && curTime < ed.stop - 1) {
     return { type: 'ed', ...ed };
   }
   // If episode has NO exact OP timestamps, gently show manual skip button during standard opening window (5s..95s)
