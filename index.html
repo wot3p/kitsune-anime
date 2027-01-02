@@ -58,7 +58,7 @@
     };
   </script>
 
-  <link rel="stylesheet" href="css/styles.css?v=2026.50" />
+  <link rel="stylesheet" href="css/styles.css?v=2026.51" />
 </head>
 <body data-season-theme="winter_obsidian" data-ui-morph="winter_obsidian" class="min-h-screen flex flex-col font-sans selection:bg-brand-500 selection:text-white anim-60fps pb-20 lg:pb-0">
 
@@ -2301,9 +2301,10 @@
         id="playerVideoContainer"
         onclick="handleCustomVideoSurfaceClick(event)"
         ondblclick="handleCustomVideoDoubleClick(event)"
-        onmousemove="revealFullscreenOverlay()"
-        ontouchstart="revealFullscreenOverlay()"
-        class="cinema-stage-viewport relative aspect-video bg-black group select-none overflow-hidden"
+        onmousemove="handlePlayerContainerMouseMove(event)"
+        onmouseleave="handlePlayerContainerMouseLeave()"
+        ontouchstart="revealFullscreenOverlay(true)"
+        class="cinema-stage-viewport relative aspect-video bg-black group select-none overflow-hidden cursor-default"
       >
         <video
           id="animeVideoElement"
@@ -2317,7 +2318,7 @@
           onloadedmetadata="syncCustomHudProgress(); syncTimelineSkipSegments(); if(typeof applyPendingWatchPartyTarget==='function') applyPendingWatchPartyTarget();"
           oncanplay="if(typeof applyPendingWatchPartyTarget==='function') applyPendingWatchPartyTarget();"
           onended="handleCustomVideoEnded()"
-          class="w-full h-full object-contain bg-black cursor-pointer outline-none"
+          class="w-full h-full object-contain bg-black outline-none"
         ></video>
 
         <!-- GPU WEBGL2 FALLBACK CANVAS + WEBGPU ANIME4K CNN NEURAL UPSCALER CANVAS -->
@@ -3534,8 +3535,8 @@
   </svg>
 
   <script src="js/themes.js?v=2026.40"></script>
-  <script src="js/app.js?v=2026.50"></script>
-  <script src="js/cinema-pro.js?v=2026.50"></script>
+  <script src="js/app.js?v=2026.51"></script>
+  <script src="js/cinema-pro.js?v=2026.51"></script>
   <script src="js/upscaler.js?v=2026.49"></script>
   <script src="js/player-pro.js?v=2026.40"></script>
 </body>

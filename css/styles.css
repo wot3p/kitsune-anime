@@ -3010,8 +3010,12 @@ body.is-scrolling #seasonParticlesLayer * {
 #playerVideoContainer.fs-cursor-hidden *,
 #playerVideoContainer:fullscreen.fs-cursor-hidden,
 #playerVideoContainer:fullscreen.fs-cursor-hidden *,
+#playerVideoContainer:-moz-full-screen.fs-cursor-hidden,
+#playerVideoContainer:-moz-full-screen.fs-cursor-hidden *,
 #playerVideoContainer:-webkit-full-screen.fs-cursor-hidden,
-#playerVideoContainer:-webkit-full-screen.fs-cursor-hidden * {
+#playerVideoContainer:-webkit-full-screen.fs-cursor-hidden *,
+body.player-cursor-hidden #playerVideoContainer,
+body.player-cursor-hidden #playerVideoContainer * {
   cursor: none !important;
 }
 #playerVideoContainer:hover #customVideoControls:not(.hud-idle),

@@ -4182,6 +4182,7 @@ function closePlayerModal(fromHistory = false) {
 
   const container = document.getElementById('playerVideoContainer');
   const modal = document.getElementById('playerModal');
+  setPlayerCursorHidden(false);
   if (container) container.classList.remove('pseudo-fullscreen', 'fs-cursor-hidden');
   if (modal) modal.classList.remove('fs-active', 'theater-active', 'cinema-dim-active', 'wp-split-active');
   if (typeof watchPartyState === 'undefined' || !watchPartyState.roomCode) {
@@ -5181,6 +5182,10 @@ function syncFullscreenButtonState() {
   if (btn) btn.textContent = active ? 'Выйти (Esc)' : 'Полный экран (F)';
 }
 
+let _lastPlayerMouseX = -9999;
+let _lastPlayerMouseY = -9999;
+let _cursorHiddenSinceTs = 0;
+
 function hasOpenPlayerPopover() {
   const ids = ['fsEpisodeDropdownList', 'upscalerPopover', 'cinemaSettingsPopover', 'sleepTimerMenu'];
   return ids.some(id => {
@@ -5189,27 +5194,66 @@ function hasOpenPlayerPopover() {
   });
 }
 
-function revealFullscreenOverlay() {
-  const bar = document.getElementById('fullscreenEpisodeBar');
+function setPlayerCursorHidden(hidden) {
   const container = document.getElementById('playerVideoContainer');
-  if (typeof revealCustomHudControls === 'function') revealCustomHudControls();
-  if (container) {
-    container.classList.remove('fs-cursor-hidden');
-    container.style.cursor = '';
+  const video = document.getElementById('animeVideoElement');
+  if (hidden) {
+    _cursorHiddenSinceTs = Date.now();
+    document.body.classList.add('player-cursor-hidden');
+    if (container) {
+      container.classList.add('fs-cursor-hidden');
+      container.style.cursor = 'none';
+    }
+    if (video) video.style.cursor = 'none';
+  } else {
+    document.body.classList.remove('player-cursor-hidden');
+    if (container) {
+      container.classList.remove('fs-cursor-hidden');
+      container.style.cursor = '';
+    }
+    if (video) video.style.cursor = '';
   }
-  if (!bar) return;
-  bar.classList.remove('opacity-0');
-  bar.classList.add('opacity-100');
+}
+
+function handlePlayerContainerMouseMove(e) {
+  if (e && typeof e.clientX === 'number' && typeof e.clientY === 'number') {
+    const dx = Math.abs(e.clientX - _lastPlayerMouseX);
+    const dy = Math.abs(e.clientY - _lastPlayerMouseY);
+    // Ignore Chrome synthetic mousemove events fired when HUD/cursor hides, plus tiny mouse sensor jitter!
+    if (dx < 4 && dy < 4) return;
+    if (Date.now() - _cursorHiddenSinceTs < 180 && dx < 10 && dy < 10) return;
+    _lastPlayerMouseX = e.clientX;
+    _lastPlayerMouseY = e.clientY;
+  }
+  revealFullscreenOverlay(true);
+}
+
+function handlePlayerContainerMouseLeave() {
+  _lastPlayerMouseX = -9999;
+  _lastPlayerMouseY = -9999;
+  setPlayerCursorHidden(false);
+}
+
+function revealFullscreenOverlay(forceWake = false) {
+  const bar = document.getElementById('fullscreenEpisodeBar');
+  if (typeof revealCustomHudControls === 'function') revealCustomHudControls();
+  if (forceWake !== false) setPlayerCursorHidden(false);
+  if (bar) {
+    bar.classList.remove('opacity-0');
+    bar.classList.add('opacity-100');
+  }
   clearTimeout(window._fsBarTimer);
   window._fsBarTimer = setTimeout(() => {
     if (hasOpenPlayerPopover()) return;
     const video = document.getElementById('animeVideoElement');
     const isPausedNative = isNativeVideoVoiceSource() && video && video.paused;
-    bar.classList.remove('opacity-100');
-    bar.classList.add('opacity-0');
-    if (container && isPlayerInFullscreen() && !isPausedNative) {
-      container.classList.add('fs-cursor-hidden');
-      container.style.cursor = 'none';
+    const isScrubbing = typeof isTimelineScrubbing !== 'undefined' && isTimelineScrubbing;
+    if (bar) {
+      bar.classList.remove('opacity-100');
+      bar.classList.add('opacity-0');
+    }
+    if (!isPausedNative && !isScrubbing && isNativeVideoVoiceSource()) {
+      setPlayerCursorHidden(true);
     }
   }, 2200);
 }
@@ -5269,9 +5313,9 @@ function enterPseudoFullscreen() {
 function exitPseudoFullscreen() {
   const container = document.getElementById('playerVideoContainer');
   const modal = document.getElementById('playerModal');
+  setPlayerCursorHidden(false);
   if (container) {
-    container.classList.remove('pseudo-fullscreen', 'fs-cursor-hidden');
-    container.style.cursor = '';
+    container.classList.remove('pseudo-fullscreen');
   }
   if (modal) modal.classList.remove('fs-active');
   syncFullscreenButtonState();
@@ -5328,12 +5372,11 @@ document.addEventListener('fullscreenchange', () => {
     }).catch(() => {});
     return;
   }
-  if (!fsEl && container) {
-    container.classList.remove('fs-cursor-hidden');
-    container.style.cursor = '';
+  if (!fsEl) {
+    setPlayerCursorHidden(false);
   }
   syncFullscreenButtonState();
-  revealFullscreenOverlay();
+  revealFullscreenOverlay(true);
 });
 
 function handleVideoSurfaceClick(e) {
