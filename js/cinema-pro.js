@@ -420,8 +420,15 @@ function revealCustomHudControls() {
         return el && !el.classList.contains('hidden');
       });
       if (anyPopoverOpen) return;
-      if (!video.paused && !isTimelineScrubbing) hud.classList.add('hud-idle');
-    }, 2600);
+      if (!video.paused && !isTimelineScrubbing) {
+        hud.classList.add('hud-idle');
+        const container = document.getElementById('playerVideoContainer');
+        if (container && typeof isPlayerInFullscreen === 'function' && isPlayerInFullscreen()) {
+          container.classList.add('fs-cursor-hidden');
+          container.style.cursor = 'none';
+        }
+      }
+    }, 2200);
   }
 }
 
@@ -439,12 +446,14 @@ function syncCustomHudPlayState() {
       hud.classList.add('hud-pinned');
     }
     if (centerPlay && isNative && video.readyState >= 1) centerPlay.classList.remove('hidden');
+    document.getElementById('playerVideoContainer')?.classList.remove('fs-cursor-hidden');
     if (typeof clearCinemaDim === 'function') clearCinemaDim();
   } else {
     btn.innerHTML = `<svg class="w-4 h-4 fill-current" viewBox="0 0 24 24"><rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/></svg>`;
     if (hud) hud.classList.remove('hud-pinned');
     if (centerPlay) centerPlay.classList.add('hidden');
     revealCustomHudControls();
+    if (typeof revealFullscreenOverlay === 'function') revealFullscreenOverlay();
     if (typeof scheduleCinemaDim === 'function') scheduleCinemaDim(1600);
   }
   syncWatchPartyFromLocalAction(video.paused ? 'pause' : 'play');

@@ -3006,6 +3006,14 @@ body.is-scrolling #seasonParticlesLayer * {
   opacity: 0;
   pointer-events: none;
 }
+#playerVideoContainer.fs-cursor-hidden,
+#playerVideoContainer.fs-cursor-hidden *,
+#playerVideoContainer:fullscreen.fs-cursor-hidden,
+#playerVideoContainer:fullscreen.fs-cursor-hidden *,
+#playerVideoContainer:-webkit-full-screen.fs-cursor-hidden,
+#playerVideoContainer:-webkit-full-screen.fs-cursor-hidden * {
+  cursor: none !important;
+}
 #playerVideoContainer:hover #customVideoControls:not(.hud-idle),
 #customVideoControls.hud-pinned {
   opacity: 1;
